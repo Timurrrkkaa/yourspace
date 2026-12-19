@@ -56,11 +56,12 @@ async function getDoc(path: string): Promise<FsDoc | null> {
 }
 
 /** Who is calling? Verifies the Firebase ID token with Google. */
-async function verifyToken(token: string): Promise<string | null> {
+async function verifyToken(token: string): Promise<{ uid: string; verified: boolean } | null> {
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${API_KEY}`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: token }),
   });
-  return r.ok ? ((await r.json()) as { users?: { localId: string }[] }).users?.[0]?.localId ?? null : null;
+  const u = r.ok ? ((await r.json()) as { users?: { localId: string; emailVerified?: boolean }[] }).users?.[0] : undefined;
+  return u ? { uid: u.localId, verified: !!u.emailVerified } : null;
 }
 
 const HIDE_AT = 3;
@@ -74,8 +75,10 @@ export default async function handler(req: any, res: any) {
   if (!token || !/^[A-Za-z0-9]{10,40}$/.test(postId)) { res.status(400).json({ error: 'Bad request' }); return; }
 
   try {
-    const uid = await verifyToken(token);
-    if (!uid) { res.status(401).json({ error: 'Please sign in again.' }); return; }
+    const who = await verifyToken(token);
+    if (!who) { res.status(401).json({ error: 'Please sign in again.' }); return; }
+    if (!who.verified) { res.status(403).json({ error: 'Please verify your email address before reporting.' }); return; }
+    const uid = who.uid;
     const post = await getDoc(`posts/${postId}`);
     if (!post || str(post.fields?.authorId) === uid) { res.status(200).json({ hidden: false }); return; }
 

@@ -117,6 +117,10 @@ async function run(req: any, res: any) {
   const other = members.find(m => m !== uid);
   if (!other) { res.status(204).end(); return; }
 
+  // One push per message: refuse replays of the same message.
+  if (Number(chat.fields?.notifiedAt?.integerValue ?? 0) >= lastAt) { res.status(200).json({ sent: 0, skipped: 'already notified' }); return; }
+  await fs('PATCH', `/chats/${chatId}?updateMask.fieldPaths=notifiedAt`, { fields: { notifiedAt: { integerValue: String(lastAt) } } }).catch(() => null);
+
   // Skip the push when the recipient is looking at this very conversation right now.
   const presence = await getDoc(`presence/${other}`);
   if (presence && str(presence.fields?.chat) === chatId && Date.now() - Number(presence.fields?.at?.integerValue ?? 0) < 45_000) {

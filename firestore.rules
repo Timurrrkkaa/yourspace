@@ -9,7 +9,7 @@ service cloud.firestore {
         return d.get('name', '') is string && d.get('name', '').size() <= 80
           && d.get('username', '').size() <= 30
           && d.get('bio', '').size() <= 400
-          && (d.get('photo', null) == null || d.photo.size() <= 700000)
+          && (d.get('photo', null) == null || (d.photo is string && d.photo.size() <= 700000 && d.photo.matches('data:image/.*')))
           && d.get('friends', []).size() <= 1000
           && d.get('blocked', []).size() <= 500;
       }
@@ -25,7 +25,9 @@ service cloud.firestore {
     // Username reservations (unique usernames).
     match /usernames/{username} {
       allow get: if request.auth != null;
-      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      // A username can only be reserved by the account whose profile carries that exact username (no squatting).
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == username;
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
       allow update: if false;
     }
@@ -84,6 +86,7 @@ service cloud.firestore {
       allow update: if request.auth != null
         && request.auth.uid in resource.data.members
         && request.resource.data.members == resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastAt', 'lastFrom', 'reads'])
         && notBlockedBy(request.resource.data);
       allow delete: if false;
 
@@ -96,8 +99,14 @@ service cloud.firestore {
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 1000;
-        allow update, delete: if false;
+        allow update: if false;
+        // You can delete your own messages (used when you delete your account).
+        allow delete: if request.auth != null && resource.data.from == request.auth.uid;
       }
+    }
+
+    match /userReports/{id} {
+      allow read, write: if false;
     }
   }
 }

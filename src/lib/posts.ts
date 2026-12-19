@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDocs, query, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
 async function call(path: string, body: unknown) {
@@ -14,9 +14,23 @@ async function call(path: string, body: unknown) {
 
 export const publishPost = (p: { image: string; ratio: number; caption: string; cat: string }) => call('/api/post', p);
 export const reportPost = (postId: string) => call('/api/report', { postId });
+export const reportUser = (userId: string, reason: string) => call('/api/report-user', { userId, reason });
 export const deletePost = (postId: string) => deleteDoc(doc(db, 'posts', postId));
 
 export async function deleteUserPosts(uid: string) {
   const snap = await getDocs(query(collection(db, 'posts'), where('authorId', '==', uid)));
   for (const d of snap.docs) await deleteDoc(d.ref);
+}
+
+/** Everything that belongs to a user outside their profile, boards and photos: push data, presence and their messages. */
+export async function deleteUserLeftovers(uid: string) {
+  await Promise.allSettled([deleteDoc(doc(db, 'pushSubs', uid)), deleteDoc(doc(db, 'presence', uid))]);
+  try {
+    const chats = await getDocs(query(collection(db, 'chats'), where('members', 'array-contains', uid)));
+    for (const c of chats.docs) {
+      const mine = await getDocs(query(collection(db, 'chats', c.id, 'messages'), where('from', '==', uid)));
+      await Promise.allSettled(mine.docs.map(m => deleteDoc(m.ref)));
+      if (c.get('lastFrom') === uid) await updateDoc(c.ref, { lastMessage: '' }).catch(() => {});
+    }
+  } catch { /* best effort: do not block account deletion */ }
 }

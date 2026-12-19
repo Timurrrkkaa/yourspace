@@ -13,7 +13,7 @@ import { FeedCard, useItemUI } from '../components/feed';
 import { CATS } from '../data/feed';
 import { useNews } from '../context/NewsContext';
 import { usePosts } from '../context/PostsContext';
-import { deletePost, deleteUserPosts } from '../lib/posts';
+import { deletePost, deleteUserLeftovers, deleteUserPosts } from '../lib/posts';
 import { CITIES } from '../lib/weather';
 import { coverSrc } from '../lib/cover';
 import { readImage } from '../lib/image';
@@ -93,6 +93,7 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
       else await reauthenticateWithPopup(user, new GoogleAuthProvider());
       await deleteUserBoards(user.uid);
       await deleteUserPosts(user.uid);
+      await deleteUserLeftovers(user.uid);
       await deleteDoc(doc(db, 'usernames', profile.username));
       await deleteDoc(doc(db, 'users', user.uid));
       await deleteUser(auth.currentUser!);

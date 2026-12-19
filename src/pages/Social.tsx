@@ -9,6 +9,7 @@ import { Modal } from '../components/Modal';
 import { coverSrc } from '../lib/cover';
 import { useChatsCtx } from '../context/ChatsContext';
 import { Messages } from './Messages';
+import { reportUser } from '../lib/posts';
 import type { Board, Person, UserDoc } from '../types';
 
 const toPerson = (id: string, d: Partial<UserDoc>): Person => ({
@@ -49,6 +50,9 @@ export function usePeople(friendIds: string[], selfId: string) {
 
 function PersonModal({ p, isFriend, onToggle, onMessage, onBlock, onClose }: { p: Person; isFriend: boolean; onToggle: () => void; onMessage: () => void; onBlock: () => void; onClose: () => void }) {
   const [boards, setBoards] = useState<Board[] | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const [sent, setSent] = useState('');
+  const send = async (reason: string) => { try { await reportUser(p.id, reason); setSent('Thanks, we will review this report.'); setReporting(false); } catch (e) { setSent(e instanceof Error ? e.message : 'Could not send the report.'); } };
   useEffect(() => {
     getDocs(query(collection(db, 'boards'), where('ownerId', '==', p.id), where('visibility', '==', 'public')))
       .then(s => setBoards(s.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Board, 'id'>) }))))
@@ -67,7 +71,10 @@ function PersonModal({ p, isFriend, onToggle, onMessage, onBlock, onClose }: { p
         {isFriend ? <button className="btn pri" onClick={onMessage}><Icon name="msg" size={16} /> Message</button> : <span className="sub" style={{ fontSize: 13 }}>Add as a friend to send a message.</span>}
         <button className={`btn ${isFriend ? '' : 'pri'}`} onClick={onToggle}>{isFriend ? 'Remove friend' : <><Icon name="uplus" size={16} /> Add friend</>}</button>
         <button className="btn ghost" onClick={onBlock}><Icon name="ban" size={16} /> Block</button>
+        <button className="btn ghost" onClick={() => setReporting(!reporting)}>Report</button>
       </div>
+      {reporting && <div className="chips" style={{ flexWrap: 'wrap', marginBottom: 10 }}>{['spam', 'harassment', 'inappropriate', 'other'].map(x => <button key={x} className="chip" onClick={() => send(x)}>{x}</button>)}</div>}
+      {sent && <p className="sub" role="status" style={{ marginBottom: 10 }}>{sent}</p>}
       <h3 style={{ marginBottom: 10 }}>Public boards</h3>
       {boards === null && <p className="sub">Loading…</p>}
       {boards && (boards.length ? (

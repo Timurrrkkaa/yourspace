@@ -106,6 +106,9 @@ export default async function handler(req: any, res: any) {
     res.status(400).json({ code: 'bad-request', error: 'Invalid photo or category.' }); return;
   }
 
+  const head = Buffer.from(image.slice('data:image/jpeg;base64,'.length, 'data:image/jpeg;base64,'.length + 40), 'base64');
+  if (!(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)) { res.status(400).json({ code: 'bad-request', error: 'This file is not a valid JPEG photo.' }); return; }
+
   try {
     const who = await verifyToken(token);
     if (!who) { res.status(401).json({ code: 'auth', error: 'Please sign in again.' }); return; }
