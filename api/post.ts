@@ -58,11 +58,12 @@ async function getDoc(path: string): Promise<FsDoc | null> {
 }
 
 /** Who is calling? Verifies the Firebase ID token with Google. */
-async function verifyToken(token: string): Promise<string | null> {
+async function verifyToken(token: string): Promise<{ uid: string; verified: boolean } | null> {
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${API_KEY}`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: token }),
   });
-  return r.ok ? ((await r.json()) as { users?: { localId: string }[] }).users?.[0]?.localId ?? null : null;
+  const u = r.ok ? ((await r.json()) as { users?: { localId: string; emailVerified?: boolean }[] }).users?.[0] : undefined;
+  return u ? { uid: u.localId, verified: !!u.emailVerified } : null;
 }
 
 const CATS = ['Lifestyle', 'Motivation', 'Business', 'Technology', 'Travel', 'Sports', 'Culture', 'Education', 'Photography', 'Personal development'];
@@ -106,8 +107,10 @@ export default async function handler(req: any, res: any) {
   }
 
   try {
-    const uid = await verifyToken(token);
-    if (!uid) { res.status(401).json({ code: 'auth', error: 'Please sign in again.' }); return; }
+    const who = await verifyToken(token);
+    if (!who) { res.status(401).json({ code: 'auth', error: 'Please sign in again.' }); return; }
+    if (!who.verified) { res.status(403).json({ code: 'unverified', error: 'Please verify your email address first (check your inbox), then try again.' }); return; }
+    const uid = who.uid;
 
     // Rate limit: how many photos in the last 24 h?
     const q = await fs('POST', ':runQuery', { structuredQuery: {

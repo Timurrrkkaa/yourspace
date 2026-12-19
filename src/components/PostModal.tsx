@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { sendEmailVerification } from 'firebase/auth';
+import { auth } from '../lib/firebase';
 import { Modal } from './Modal';
 import { Icon } from './Icon';
 import { CATS } from '../data/feed';
@@ -17,6 +19,18 @@ export function PostModal({ onClose }: { onClose: () => void }) {
   const [cat, setCat] = useState<Category>('Photography');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [verified, setVerified] = useState(!!auth.currentUser?.emailVerified);
+  const [sent, setSent] = useState(false);
+
+  async function sendMail() {
+    try { if (auth.currentUser) await sendEmailVerification(auth.currentUser); setSent(true); }
+    catch { setError('Could not send the email. Try again in a few minutes.'); }
+  }
+  async function check() {
+    await auth.currentUser?.reload();
+    setVerified(!!auth.currentUser?.emailVerified);
+    if (!auth.currentUser?.emailVerified) setError('Your email is not verified yet.');
+  }
 
   async function pick(f?: File) {
     setError('');
@@ -40,6 +54,16 @@ export function PostModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title="Share a photo" subtitle="Your photo appears in the Feed for everyone. It is checked automatically before it goes live." onClose={onClose}>
+      {!verified && (
+        <div className="card" style={{ padding: 14, marginTop: 14 }}>
+          <b>Verify your email to post</b>
+          <p className="sub" style={{ margin: '4px 0 10px' }}>This keeps spam accounts out. We send you a link, you click it, and you can post.</p>
+          <div className="row wrap">
+            <button className="btn sm pri" onClick={sendMail}>{sent ? 'Email sent, send again' : 'Send verification email'}</button>
+            <button className="btn sm" onClick={check}>I verified it</button>
+          </div>
+        </div>
+      )}
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => pick(e.target.files?.[0])} />
       <div style={{ marginTop: 14 }}>
         {img
@@ -57,7 +81,7 @@ export function PostModal({ onClose }: { onClose: () => void }) {
       {error && <p role="alert" style={{ color: '#ff8a9a', margin: '0 0 10px' }}>{error}</p>}
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn ghost" onClick={onClose}>Cancel</button>
-        <button className="btn pri" disabled={!img || busy} onClick={publish}>{busy ? 'Checking & publishing…' : 'Publish'}</button>
+        <button className="btn pri" disabled={!img || busy || !verified} onClick={publish}>{busy ? 'Checking & publishing…' : 'Publish'}</button>
       </div>
     </Modal>
   );

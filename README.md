@@ -84,3 +84,12 @@ photo and erase its image. Authors can delete their photos (Profile → My photo
 Vercel env vars (type Secret): `FIREBASE_SERVICE_ACCOUNT` (the whole service-account JSON), `OPENAI_API_KEY`.
 Known limits: automatic checks are not perfect (OpenAI's image model does not classify sexual content involving
 minors), so keep the report button and review reports; add Terms/contact before a public launch.
+
+## Security hardening (Dec 2026)
+
+- Private profiles are enforced by Firestore rules (hidden from Discover; readable only by owner and people they added).
+- A first message needs the recipient to be in your friends list (rules), so strangers cannot cold-message.
+- Profile fields have size limits in rules. Pin links are only rendered if they start with http(s).
+- Posting photos requires a verified email (checked on the server).
+- `vercel.json` sets security headers (HSTS, nosniff, no framing, referrer policy). Not yet done: strict CSP, Firebase App Check,
+  user blocking, Terms/Privacy pages.

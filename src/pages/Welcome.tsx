@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import {
   createUserWithEmailAndPassword, GoogleAuthProvider, sendPasswordResetEmail,
-  signInWithEmailAndPassword, signInWithPopup, updateProfile,
+  sendEmailVerification, signInWithEmailAndPassword, signInWithPopup, updateProfile,
 } from 'firebase/auth';
 import { auth } from '../lib/firebase';
 import { authMessage } from '../lib/authErrors';
@@ -36,6 +36,7 @@ export function Welcome() {
     run(async () => {
       const cred = await createUserWithEmailAndPassword(auth, email, pw);
       await updateProfile(cred.user, { displayName: name });
+      sendEmailVerification(cred.user).catch(() => {});
     });
   };
 

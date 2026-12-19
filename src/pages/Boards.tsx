@@ -166,7 +166,7 @@ function PinModal({ boardId, pin, onClose }: { boardId: string; pin: Pin; onClos
     <Modal title={pin.title} onClose={onClose}>
       {pin.type !== 'note' && <div className="hero" style={{ marginTop: 12 }}><img src={src} alt="" /></div>}
       <p className="sub">{pin.source}{pin.type !== 'image' ? ` · ${pin.type}` : ''}</p>
-      {pin.url && <p style={{ marginTop: 8 }}><a href={pin.url} target="_blank" rel="noopener noreferrer">{pin.url} ↗</a></p>}
+      {pin.url && /^https?:\/\//i.test(pin.url) && <p style={{ marginTop: 8 }}><a href={pin.url} target="_blank" rel="noopener noreferrer">{pin.url} ↗</a></p>}
       <label className="f" htmlFor="pnote">Your note</label>
       <textarea className="ta" id="pnote" maxLength={500} value={note} onChange={e => setNote(e.target.value)} />
       <div className="row wrap" style={{ marginTop: 18, justifyContent: 'space-between' }}>

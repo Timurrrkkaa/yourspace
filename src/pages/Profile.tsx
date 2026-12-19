@@ -185,7 +185,7 @@ export function Profile() {
           <div className="card">
             <h3>Privacy</h3>
             <div className="row between" style={{ marginTop: 12 }}>
-              <span>Private profile<br /><span className="sub">Only friends see your boards (enforced in Phase 2)</span></span>
+              <span>Private profile<br /><span className="sub">Hidden from Discover; only people you added can open your profile</span></span>
               <button className="sw2" aria-pressed={profile.private} aria-label="Private profile" onClick={() => patch({ private: !profile.private })} />
             </div>
           </div>

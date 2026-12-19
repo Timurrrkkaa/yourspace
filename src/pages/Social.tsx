@@ -21,7 +21,7 @@ export function usePeople(friendIds: string[], selfId: string) {
     let off = false;
     (async () => {
       try {
-        const snap = await getDocs(query(collection(db, 'users'), limit(40)));
+        const snap = await getDocs(query(collection(db, 'users'), where('private', '==', false), limit(40)));
         if (off) return;
         const m: Record<string, Person> = {};
         snap.docs.forEach(d => { if (d.id !== selfId) m[d.id] = toPerson(d.id, d.data() as Partial<UserDoc>); });
@@ -64,7 +64,7 @@ function PersonModal({ p, isFriend, onToggle, onMessage, onClose }: { p: Person;
       {p.bio && <p style={{ margin: '14px 0' }}>{p.bio}</p>}
       <div className="chips" style={{ flexWrap: 'wrap' }}>{p.interests.map(i => <span key={i} className="chip on">{i}</span>)}</div>
       <div className="row wrap" style={{ margin: '16px 0' }}>
-        <button className="btn pri" onClick={onMessage}><Icon name="msg" size={16} /> Message</button>
+        {isFriend ? <button className="btn pri" onClick={onMessage}><Icon name="msg" size={16} /> Message</button> : <span className="sub" style={{ fontSize: 13 }}>Add as a friend to send a message.</span>}
         <button className={`btn ${isFriend ? '' : 'pri'}`} onClick={onToggle}>{isFriend ? 'Remove friend' : <><Icon name="uplus" size={16} /> Add friend</>}</button>
       </div>
       <h3 style={{ marginBottom: 10 }}>Public boards</h3>
