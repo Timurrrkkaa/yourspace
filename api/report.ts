@@ -1,9 +1,9 @@
 // Reports a community photo. Three different reporters hide it (the image data is erased).
-import { cert, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 
-const HIDE_AT = 3;
+import { createSign } from 'node:crypto';
+
+// ---- Minimal Firebase access with a service account (no firebase-admin: lighter and reliable on Vercel) ----
+const API_KEY = process.env.VITE_FIREBASE_API_KEY ?? '';
 
 function serviceAccount() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT ?? '';
@@ -20,10 +20,50 @@ function serviceAccount() {
   return { projectId: sa.project_id, clientEmail: sa.client_email, privateKey: sa.private_key.replace(/\\n/g, '\n') };
 }
 
-function admin() {
-  if (!getApps().length) initializeApp({ credential: cert(serviceAccount()) });
-  return { auth: getAuth(), db: getFirestore() };
+let cached: { token: string; exp: number } | null = null;
+async function accessToken(): Promise<string> {
+  if (cached && cached.exp > Date.now() + 60_000) return cached.token;
+  const { clientEmail, privateKey } = serviceAccount();
+  const now = Math.floor(Date.now() / 1000);
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iss: clientEmail, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 })}`;
+  const sig = createSign('RSA-SHA256').update(unsigned).sign(privateKey, 'base64url');
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${sig}` }),
+  });
+  if (!r.ok) throw new Error(`token-exchange-failed-${r.status}`);
+  const j = (await r.json()) as { access_token: string; expires_in?: number };
+  cached = { token: j.access_token, exp: Date.now() + (j.expires_in ?? 3600) * 1000 };
+  return cached.token;
 }
+
+type FsValue = { stringValue?: string; integerValue?: string; doubleValue?: number; nullValue?: null; arrayValue?: { values?: FsValue[] } };
+type FsDoc = { name?: string; fields?: Record<string, FsValue> };
+const docsUrl = () => `https://firestore.googleapis.com/v1/projects/${serviceAccount().projectId}/databases/(default)/documents`;
+const str = (v?: FsValue) => v?.stringValue ?? '';
+
+async function fs(method: string, path: string, body?: unknown): Promise<Response> {
+  return fetch(`${docsUrl()}${path}`, {
+    method, headers: { authorization: `Bearer ${await accessToken()}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
+  });
+}
+async function getDoc(path: string): Promise<FsDoc | null> {
+  const r = await fs('GET', `/${path}`);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`firestore-get-${r.status}`);
+  return (await r.json()) as FsDoc;
+}
+
+/** Who is calling? Verifies the Firebase ID token with Google. */
+async function verifyToken(token: string): Promise<string | null> {
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${API_KEY}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: token }),
+  });
+  return r.ok ? ((await r.json()) as { users?: { localId: string }[] }).users?.[0]?.localId ?? null : null;
+}
+
+const HIDE_AT = 3;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default async function handler(req: any, res: any) {
@@ -34,24 +74,30 @@ export default async function handler(req: any, res: any) {
   if (!token || !/^[A-Za-z0-9]{10,40}$/.test(postId)) { res.status(400).json({ error: 'Bad request' }); return; }
 
   try {
-    const { auth, db } = admin();
-    const uid = (await auth.verifyIdToken(token)).uid;
-    const postRef = db.doc(`posts/${postId}`);
-    const repRef = db.doc(`postReports/${postId}`);
-    const hidden = await db.runTransaction(async tx => {
-      const [post, rep] = await Promise.all([tx.get(postRef), tx.get(repRef)]);
-      if (!post.exists || post.get('authorId') === uid) return false;
-      const who: string[] = rep.exists ? (rep.get('by') as string[]) : [];
-      if (who.includes(uid)) return post.get('status') !== 'approved';
-      const n = who.length + 1;
-      tx.set(repRef, { by: FieldValue.arrayUnion(uid) }, { merge: true });
-      if (n >= HIDE_AT) { tx.update(postRef, { reportCount: n, status: 'hidden', img: null }); return true; }
-      tx.update(postRef, { reportCount: n });
-      return false;
-    });
-    res.status(200).json({ hidden });
+    const uid = await verifyToken(token);
+    if (!uid) { res.status(401).json({ error: 'Please sign in again.' }); return; }
+    const post = await getDoc(`posts/${postId}`);
+    if (!post || str(post.fields?.authorId) === uid) { res.status(200).json({ hidden: false }); return; }
+
+    const rep = await getDoc(`postReports/${postId}`);
+    const by = (rep?.fields?.by?.arrayValue?.values ?? []).map(str);
+    if (by.includes(uid)) { res.status(200).json({ hidden: str(post.fields?.status) !== 'approved' }); return; }
+    by.push(uid);
+
+    const w = await fs('PATCH', `/postReports/${postId}`, { fields: { by: { arrayValue: { values: by.map(s => ({ stringValue: s })) } } } });
+    if (!w.ok) throw new Error(`firestore-report-${w.status}`);
+
+    const hide = by.length >= HIDE_AT;
+    const mask = ['reportCount', ...(hide ? ['status', 'img'] : [])].map(f => `updateMask.fieldPaths=${f}`).join('&');
+    const u = await fs('PATCH', `/posts/${postId}?${mask}`, { fields: {
+      reportCount: { integerValue: String(by.length) },
+      ...(hide ? { status: { stringValue: 'hidden' }, img: { nullValue: null } } : {}),
+    } });
+    if (!u.ok) throw new Error(`firestore-update-${u.status}`);
+    res.status(200).json({ hidden: hide });
   } catch (e) {
-    console.error('report failed', e instanceof Error ? e.message : e);
-    res.status(500).json({ error: 'Could not send the report.', detail: (e instanceof Error ? e.message : '').slice(0, 160) });
+    const msg = e instanceof Error ? e.message : '';
+    console.error('report failed', msg);
+    res.status(500).json({ error: 'Could not send the report.', detail: msg.slice(0, 160) });
   }
 }
