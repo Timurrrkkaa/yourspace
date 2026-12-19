@@ -11,6 +11,18 @@ function key(b64: string) {
   return Uint8Array.from(raw, c => c.charCodeAt(0));
 }
 
+export type PushStatus = 'unconfigured' | 'unsupported' | 'denied' | 'off' | 'on';
+
+/** What is the state of push on this device? */
+export async function pushStatus(): Promise<PushStatus> {
+  if (!VAPID) return 'unconfigured';
+  if (!pushSupported()) return 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  if (Notification.permission !== 'granted') return 'off';
+  const reg = await navigator.serviceWorker.getRegistration('/sw.js');
+  return (await reg?.pushManager.getSubscription()) ? 'on' : 'off';
+}
+
 /** Ask permission, subscribe this device and save the subscription so friends' messages can reach it. */
 export async function enablePush(uid: string): Promise<'granted' | 'denied' | 'default'> {
   const perm = await Notification.requestPermission();

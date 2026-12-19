@@ -3,7 +3,7 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { useToast } from '../context/ToastContext';
 import { useChatsCtx } from '../context/ChatsContext';
-import { enablePush, pushSupported } from '../lib/push';
+import { enablePush, pushStatus, type PushStatus } from '../lib/push';
 import { chatIdFor, sendMessage, useMessages, type Chat } from '../lib/chat';
 import type { Person } from '../types';
 
@@ -12,7 +12,12 @@ interface Props { selfId: string; chats: Chat[]; people: Record<string, Person>;
 export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const toast = useToast();
   const { isUnread, markRead } = useChatsCtx();
-  const [perm, setPerm] = useState<NotificationPermission | 'none'>('Notification' in window ? Notification.permission : 'none');
+  const [ps, setPs] = useState<PushStatus | null>(null);
+  useEffect(() => { pushStatus().then(setPs).catch(() => setPs('unsupported')); }, []);
+  async function turnOn() {
+    try { await enablePush(selfId); setPs(await pushStatus()); }
+    catch (e) { toast('Could not turn on notifications: ' + (e instanceof Error ? e.message : 'unknown error')); setPs(await pushStatus().catch(() => 'unsupported' as const)); }
+  }
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(!!current);
   const [busy, setBusy] = useState(false);
@@ -39,10 +44,17 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     try { await sendMessage(selfId, cur, t); setDraft(''); } catch { toast('Message not sent. Please try again.'); } finally { setBusy(false); }
   }
 
-  const banner = perm === 'default' && (
+  const msgFor: Record<PushStatus, string> = {
+    unconfigured: 'Push is not set up on this site yet (missing VITE_VAPID_PUBLIC_KEY in Vercel, then Redeploy).',
+    unsupported: 'This browser cannot receive push notifications (on iPhone, add the site to the Home Screen first).',
+    denied: 'Notifications are blocked for this site. Allow them in your browser settings, then reload.',
+    off: 'Get a notification when a friend writes to you, even when YourSpace is closed.',
+    on: 'Notifications are on for this device ✓',
+  };
+  const banner = ps && (
     <div className="card row between wrap" style={{ padding: 14, marginBottom: 12 }}>
-      <span>Get a notification when a friend writes to you, even when YourSpace is closed.</span>
-      <button className="btn sm pri" onClick={() => (pushSupported() ? enablePush(selfId) : Notification.requestPermission()).then(setPerm).catch(() => toast('Could not turn on notifications.'))}>Turn on notifications</button>
+      <span style={{ opacity: ps === 'on' ? 0.7 : 1 }}>{msgFor[ps]}</span>
+      {ps === 'off' && <button className="btn sm pri" onClick={turnOn}>Turn on notifications</button>}
     </div>
   );
   if (!rows.length) return <>{banner}<div className="empty">No conversations yet. Open a profile in Friends or Discover and tap Message.</div></>;
