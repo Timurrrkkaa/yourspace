@@ -6,6 +6,8 @@ import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { CATS } from '../data/feed';
 import { useNews } from '../context/NewsContext';
+import { usePosts } from '../context/PostsContext';
+import { PostModal } from '../components/PostModal';
 import { hash } from '../lib/hash';
 import type { Category, FeedItem } from '../types';
 
@@ -14,6 +16,8 @@ export function Feed() {
   const prefs = usePrefs();
   const ui = useItemUI();
   const news = useNews();
+  const posts = usePosts();
+  const [posting, setPosting] = useState(false);
   const [cat, setCat] = useState<'All' | Category>('All');
   const [q, setQ] = useState('');
   const [count, setCount] = useState(12);
@@ -24,8 +28,8 @@ export function Feed() {
   const interestsKey = profile?.interests.join(',') ?? '';
   const list = useMemo<FeedItem[]>(() => {
     if (!profile) return [];
-    let l = news.items.filter(i => !profile.hidden.includes(i.id))
-      .map(i => ({ i, s: (profile.interests.includes(i.cat) ? 3 : 0) + (profile.catAdj[i.cat] ?? 0) + (hash(i.id + 'x') % 100) / 70 }))
+    let l = [...posts.items, ...news.items].filter(i => !profile.hidden.includes(i.id))
+      .map(i => ({ i, s: (profile.interests.includes(i.cat) ? 3 : 0) + (profile.catAdj[i.cat] ?? 0) + (i.community ? 2.5 : 0) + (hash(i.id + 'x') % 100) / 70 }))
       .sort((a, b) => b.s - a.s).map(x => x.i);
     if (cat !== 'All') l = l.filter(i => i.cat === cat);
     const query = q.trim().toLowerCase();
@@ -36,7 +40,7 @@ export function Feed() {
     }
     return l;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [news.items, cat, q, interestsKey, profile?.hidden.length, prefs.premium, prefs.mute]);
+  }, [news.items, posts.items, cat, q, interestsKey, profile?.hidden.length, prefs.premium, prefs.mute]);
 
   useEffect(() => { setCount(12); }, [cat, q]);
 
@@ -55,7 +59,10 @@ export function Feed() {
     <>
       <header className="hd">
         <div><p className="eyebrow">For you</p><h1>Feed</h1></div>
-        <button className="btn" onClick={() => setCustom(true)}><Icon name="sliders" size={16} /> Customize</button>
+        <div className="row">
+          <button className="btn pri" onClick={() => setPosting(true)}><Icon name="plus" size={16} /> Post</button>
+          <button className="btn" onClick={() => setCustom(true)}><Icon name="sliders" size={16} /> Customize</button>
+        </div>
       </header>
       <div className="row wrap" style={{ marginBottom: 12 }}>
         <div className="search">
@@ -92,6 +99,7 @@ export function Feed() {
           <div className="row" style={{ marginTop: 20, justifyContent: 'flex-end' }}><button className="btn pri" onClick={() => setCustom(false)}>Done</button></div>
         </Modal>
       )}
+      {posting && <PostModal onClose={() => setPosting(false)} />}
       {ui.modals}
     </>
   );

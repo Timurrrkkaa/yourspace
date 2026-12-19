@@ -73,3 +73,14 @@ Web Push with VAPID keys, no Firebase billing plan needed. `public/sw.js` shows 
 ID token so security rules apply. Vercel env vars: `VITE_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`
 (generate with `npx web-push generate-vapid-keys`). Users opt in from Social → Messages.
 On iPhone, push only works once the site is added to the Home Screen (iOS 16.4+).
+
+## Community photos (Pinterest-style)
+
+Members publish photos from Feed → Post. Flow: the browser shrinks the photo (≈900 px JPEG, stored in Firestore)
+→ `POST /api/post` → the server checks it with OpenAI's free `omni-moderation-latest` (fails closed if the check
+is unavailable) → only then writes `posts/{id}` with the Firebase Admin SDK. Firestore rules forbid creating posts
+from the browser, so the check cannot be bypassed. Other members can report (`/api/report`); 3 reports hide the
+photo and erase its image. Authors can delete their photos (Profile → My photos). Limit: 10 photos/day/user.
+Vercel env vars (type Secret): `FIREBASE_SERVICE_ACCOUNT` (the whole service-account JSON), `OPENAI_API_KEY`.
+Known limits: automatic checks are not perfect (OpenAI's image model does not classify sexual content involving
+minors), so keep the report button and review reports; add Terms/contact before a public launch.

@@ -18,6 +18,9 @@ export interface FeedItem {
   url?: string;
   summary?: string;
   date?: string;
+  /** Photo published by a member (not a news article). */
+  community?: boolean;
+  authorId?: string;
 }
 
 export interface Cover { seed?: string; motif?: Motif; img?: string }

@@ -1,0 +1,64 @@
+import { useRef, useState } from 'react';
+import { Modal } from './Modal';
+import { Icon } from './Icon';
+import { CATS } from '../data/feed';
+import { readImage } from '../lib/image';
+import { publishPost } from '../lib/posts';
+import { usePosts } from '../context/PostsContext';
+import { useToast } from '../context/ToastContext';
+import type { Category } from '../types';
+
+export function PostModal({ onClose }: { onClose: () => void }) {
+  const toast = useToast();
+  const posts = usePosts();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [img, setImg] = useState<{ data: string; ratio: number } | null>(null);
+  const [caption, setCaption] = useState('');
+  const [cat, setCat] = useState<Category>('Photography');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function pick(f?: File) {
+    setError('');
+    if (!f) return;
+    if (!f.type.startsWith('image/')) { setError('Please choose an image file.'); return; }
+    const r = await readImage(f, 900, 420_000);
+    if (!r) { setError('Could not read this image.'); return; }
+    setImg(r);
+  }
+
+  async function publish() {
+    if (!img || busy) return;
+    setBusy(true); setError('');
+    try {
+      await publishPost({ image: img.data, ratio: img.ratio, caption: caption.trim(), cat });
+      toast('Photo published ✨');
+      posts.reload();
+      onClose();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not publish.'); } finally { setBusy(false); }
+  }
+
+  return (
+    <Modal title="Share a photo" subtitle="Your photo appears in the Feed for everyone. It is checked automatically before it goes live." onClose={onClose}>
+      <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => pick(e.target.files?.[0])} />
+      <div style={{ marginTop: 14 }}>
+        {img
+          ? <div className="hero"><img src={img.data} alt="Preview" style={{ maxHeight: 340, objectFit: 'contain' }} /></div>
+          : <button className="btn" style={{ width: '100%', padding: 28 }} onClick={() => fileRef.current?.click()}><Icon name="plus" size={18} /> Choose a photo</button>}
+        {img && <button className="btn sm ghost" style={{ marginTop: 8 }} onClick={() => fileRef.current?.click()}>Change photo</button>}
+      </div>
+      <label className="sub" style={{ display: 'block', margin: '14px 0 6px' }} htmlFor="cap">Caption (optional)</label>
+      <input id="cap" className="input" maxLength={140} placeholder="Say something about it…" value={caption} onChange={e => setCaption(e.target.value)} />
+      <p className="sub" style={{ margin: '14px 0 6px' }}>Category</p>
+      <div className="chips" style={{ flexWrap: 'wrap' }}>
+        {CATS.map(c => <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}
+      </div>
+      <p className="sub" style={{ fontSize: 12, margin: '14px 0' }}>Only post photos you took or have the right to share. No nudity, graphic violence or self-harm. Other members can report a photo, and it is hidden after several reports.</p>
+      {error && <p role="alert" style={{ color: '#ff8a9a', margin: '0 0 10px' }}>{error}</p>}
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn ghost" onClick={onClose}>Cancel</button>
+        <button className="btn pri" disabled={!img || busy} onClick={publish}>{busy ? 'Checking & publishing…' : 'Publish'}</button>
+      </div>
+    </Modal>
+  );
+}

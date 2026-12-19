@@ -12,6 +12,8 @@ import { Modal } from '../components/Modal';
 import { FeedCard, useItemUI } from '../components/feed';
 import { CATS } from '../data/feed';
 import { useNews } from '../context/NewsContext';
+import { usePosts } from '../context/PostsContext';
+import { deletePost, deleteUserPosts } from '../lib/posts';
 import { CITIES } from '../lib/weather';
 import { coverSrc } from '../lib/cover';
 import { readImage } from '../lib/image';
@@ -90,6 +92,7 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
       if (usesPassword) await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email!, pw));
       else await reauthenticateWithPopup(user, new GoogleAuthProvider());
       await deleteUserBoards(user.uid);
+      await deleteUserPosts(user.uid);
       await deleteDoc(doc(db, 'usernames', profile.username));
       await deleteDoc(doc(db, 'users', user.uid));
       await deleteUser(auth.currentUser!);
@@ -115,15 +118,17 @@ export function Profile() {
   const prefs = usePrefs();
   const ui = useItemUI();
   const news = useNews();
-  const [tab, setTab] = useState<'boards' | 'saved' | 'friends' | 'settings'>('boards');
+  const posts = usePosts();
+  const [tab, setTab] = useState<'boards' | 'saved' | 'photos' | 'friends' | 'settings'>('boards');
   const [modal, setModal] = useState<'edit' | 'delete' | null>(null);
   const people = usePeople(profile?.friends ?? [], user?.uid ?? '');
 
   if (!profile || !user) return null;
   const pub = boards.filter(b => b.visibility === 'public');
-  const saved = profile.bookmarks.map(id => news.byId(id)).filter((x): x is FeedItem => !!x);
+  const saved = profile.bookmarks.map(id => news.byId(id) ?? posts.byId(id)).filter((x): x is FeedItem => !!x);
+  const mine = posts.items.filter(i => i.authorId === user.uid);
   const friends = profile.friends.map(id => people[id]).filter(Boolean);
-  const tabs = [['boards', 'Public boards'], ['saved', 'Saved'], ['friends', 'Friends'], ['settings', 'Settings']] as const;
+  const tabs = [['boards', 'Public boards'], ['saved', 'Saved'], ['photos', 'My photos'], ['friends', 'Friends'], ['settings', 'Settings']] as const;
 
   return (
     <>
@@ -159,6 +164,15 @@ export function Profile() {
       {tab === 'saved' && (saved.length ? (
         <div className="masonry">{saved.map(it => <FeedCard key={it.id} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} />)}</div>
       ) : <div className="empty">Bookmark things in your Feed and they show up here.</div>)}
+
+      {tab === 'photos' && (mine.length ? (
+        <div className="masonry">{mine.map(it => (
+          <div key={it.id}>
+            <FeedCard item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} />
+            <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={async () => { try { await deletePost(it.id.replace(/^post_/, '')); posts.reload(); } catch { /* shown by empty state */ } }}>Delete this photo</button>
+          </div>
+        ))}</div>
+      ) : <div className="empty">You have not shared any photo yet. Use “Post” in the Feed.</div>)}
 
       {tab === 'friends' && (friends.length ? (
         <div className="ug">{friends.map(p => (

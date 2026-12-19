@@ -1,6 +1,7 @@
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { BoardsProvider } from './context/BoardsContext';
 import { ChatsProvider, useChatsCtx } from './context/ChatsContext';
+import { PostsProvider } from './context/PostsContext';
 import { NewsProvider } from './context/NewsContext';
 import { PrefsProvider } from './context/PrefsContext';
 import { ToastProvider } from './context/ToastContext';
@@ -36,6 +37,7 @@ function Shell() {
   return (
     <BoardsProvider>
       <ChatsProvider>
+      <PostsProvider>
       <div className="app">
         <aside className="side" aria-label="Main navigation">
           <div className="logo"><i aria-hidden="true">✦</i>YourSpace</div>
@@ -56,6 +58,7 @@ function Shell() {
         </div>
       </div>
       <nav className="bottom" aria-label="Main navigation"><NavButtons page={page} /></nav>
+      </PostsProvider>
       </ChatsProvider>
     </BoardsProvider>
   );
