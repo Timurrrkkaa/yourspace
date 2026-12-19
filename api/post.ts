@@ -9,12 +9,23 @@ const CATS = ['Lifestyle', 'Motivation', 'Business', 'Technology', 'Travel', 'Sp
 const MAX_IMAGE_CHARS = 450_000;
 const MAX_PER_DAY = 10;
 
-function admin() {
-  if (!getApps().length) {
-    const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT ?? '{}');
-    if (sa.private_key) sa.private_key = String(sa.private_key).replace(/\\n/g, '\n');
-    initializeApp({ credential: cert(sa) });
+function serviceAccount() {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT ?? '';
+  let sa: { project_id?: string; client_email?: string; private_key?: string } = {};
+  try { sa = JSON.parse(raw); } catch {
+    // Pasted with real line breaks inside the key: pull the three fields out by hand.
+    sa = {
+      project_id: raw.match(/"project_id"\s*:\s*"([^"]+)"/)?.[1],
+      client_email: raw.match(/"client_email"\s*:\s*"([^"]+)"/)?.[1],
+      private_key: raw.match(/-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----/)?.[0],
+    };
   }
+  if (!sa.project_id || !sa.client_email || !sa.private_key) throw new Error('service-account-invalid');
+  return { projectId: sa.project_id, clientEmail: sa.client_email, privateKey: sa.private_key.replace(/\\n/g, '\n') };
+}
+
+function admin() {
+  if (!getApps().length) initializeApp({ credential: cert(serviceAccount()) });
   return { auth: getAuth(), db: getFirestore() };
 }
 
@@ -80,8 +91,8 @@ export default async function handler(req: any, res: any) {
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';
     if (msg === 'moderation-unavailable') { res.status(503).json({ code: 'moderation', error: 'The safety check is unavailable right now. Please try again later.' }); return; }
-    if (/token|auth/i.test(msg)) { res.status(401).json({ code: 'auth', error: 'Please sign in again.' }); return; }
+    if (/id token|argument "idtoken"|auth\/|decoding/i.test(msg)) { res.status(401).json({ code: 'auth', error: 'Please sign in again.' }); return; }
     console.error('post failed', msg);
-    res.status(500).json({ code: 'server', error: 'Could not publish the photo.' });
+    res.status(500).json({ code: 'server', error: 'Could not publish the photo.', detail: msg.slice(0, 160) });
   }
 }

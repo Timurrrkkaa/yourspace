@@ -5,12 +5,23 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 
 const HIDE_AT = 3;
 
-function admin() {
-  if (!getApps().length) {
-    const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT ?? '{}');
-    if (sa.private_key) sa.private_key = String(sa.private_key).replace(/\\n/g, '\n');
-    initializeApp({ credential: cert(sa) });
+function serviceAccount() {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT ?? '';
+  let sa: { project_id?: string; client_email?: string; private_key?: string } = {};
+  try { sa = JSON.parse(raw); } catch {
+    // Pasted with real line breaks inside the key: pull the three fields out by hand.
+    sa = {
+      project_id: raw.match(/"project_id"\s*:\s*"([^"]+)"/)?.[1],
+      client_email: raw.match(/"client_email"\s*:\s*"([^"]+)"/)?.[1],
+      private_key: raw.match(/-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----/)?.[0],
+    };
   }
+  if (!sa.project_id || !sa.client_email || !sa.private_key) throw new Error('service-account-invalid');
+  return { projectId: sa.project_id, clientEmail: sa.client_email, privateKey: sa.private_key.replace(/\\n/g, '\n') };
+}
+
+function admin() {
+  if (!getApps().length) initializeApp({ credential: cert(serviceAccount()) });
   return { auth: getAuth(), db: getFirestore() };
 }
 
@@ -41,6 +52,6 @@ export default async function handler(req: any, res: any) {
     res.status(200).json({ hidden });
   } catch (e) {
     console.error('report failed', e instanceof Error ? e.message : e);
-    res.status(500).json({ error: 'Could not send the report.' });
+    res.status(500).json({ error: 'Could not send the report.', detail: (e instanceof Error ? e.message : '').slice(0, 160) });
   }
 }
