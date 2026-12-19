@@ -6,9 +6,16 @@ self.addEventListener('push', event => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { /* not JSON */ }
   event.waitUntil((async () => {
-    // Is this very conversation open and visible right now? The chat id is in the page URL (#social/<chatId>).
+    // Is this very conversation open and visible right now?
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const viewing = !!d.tag && wins.some(c => c.visibilityState === 'visible' && c.url.includes('#social/' + d.tag));
+    // Ask every visible page whether it is showing this conversation right now (400 ms max).
+    const answers = await Promise.all(wins.filter(c => c.visibilityState === 'visible').map(c => new Promise(resolve => {
+      const ch = new MessageChannel();
+      const timer = setTimeout(() => resolve(false), 400);
+      ch.port1.onmessage = e => { clearTimeout(timer); resolve(!!e.data); };
+      try { c.postMessage({ type: 'viewing?', tag: d.tag }, [ch.port2]); } catch (err) { clearTimeout(timer); resolve(false); }
+    })));
+    const viewing = !!d.tag && answers.some(Boolean);
     // Chromium lets us skip the notification when a page is visible; Safari insists on one, so we hide it right away.
     if (viewing && /Chrome|Chromium|Edg\//.test(self.navigator.userAgent)) return;
     await self.registration.showNotification(d.title || 'YourSpace', {

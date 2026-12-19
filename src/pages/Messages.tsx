@@ -3,7 +3,7 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { useToast } from '../context/ToastContext';
 import { useChatsCtx } from '../context/ChatsContext';
-import { enablePush, pushStatus, testPush, type PushStatus } from '../lib/push';
+import { enablePush, pushStatus, setViewingChat, testPush, type PushStatus } from '../lib/push';
 import { chatIdFor, sendMessage, useMessages, type Chat } from '../lib/chat';
 import type { Person } from '../types';
 
@@ -34,8 +34,10 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   // Tell the service worker which conversation is on screen (it lives in the URL hash), so no push is shown for it.
   useEffect(() => {
     if (!cur) return;
-    window.history.replaceState(null, '', `#social/${chatIdFor(selfId, cur)}`);
-    return () => { if (window.location.hash.startsWith('#social/')) window.history.replaceState(null, '', '#social'); };
+    const id = chatIdFor(selfId, cur);
+    setViewingChat(id);
+    window.history.replaceState(null, '', `#social/${id}`);
+    return () => { setViewingChat(null); if (window.location.hash.startsWith('#social/')) window.history.replaceState(null, '', '#social'); };
   }, [cur, selfId]);
   const curChat = chats.find(c => c.members.includes(cur ?? '#'));
   const curUnread = !!curChat && isUnread(curChat) && open;

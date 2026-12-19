@@ -13,6 +13,17 @@ function key(b64: string) {
 
 export type PushStatus = 'unconfigured' | 'unsupported' | 'denied' | 'off' | 'on';
 
+/** The conversation currently on screen (set by the Messages page); the service worker asks about it. */
+let viewingChat: string | null = null;
+export const setViewingChat = (id: string | null) => { viewingChat = id; };
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.onmessage = e => {
+    if (e.data?.type !== 'viewing?' || !e.ports[0]) return;
+    e.ports[0].postMessage(!!viewingChat && viewingChat === e.data.tag && document.visibilityState === 'visible' && document.hasFocus());
+  };
+}
+
 /** What is the state of push on this device? */
 export async function pushStatus(): Promise<PushStatus> {
   if (!VAPID) return 'unconfigured';

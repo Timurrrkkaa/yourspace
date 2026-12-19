@@ -20,7 +20,7 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
     for (const c of chats) {
       if (c.lastFrom === uid || c.lastAt <= startedAt.current || c.lastAt <= (notified.current.get(c.id) ?? 0)) continue;
       notified.current.set(c.id, c.lastAt);
-      const watching = !document.hidden && window.location.hash.startsWith(`#social/${c.id}`);
+      const watching = !document.hidden && document.hasFocus() && window.location.hash.startsWith(`#social/${c.id}`);
       if (!watching && 'Notification' in window && Notification.permission === 'granted') {
         try { new Notification('New message on YourSpace', { body: c.lastMessage, tag: c.id }); } catch { /* unsupported */ }
       }
