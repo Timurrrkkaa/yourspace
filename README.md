@@ -93,3 +93,13 @@ minors), so keep the report button and review reports; add Terms/contact before 
 - Posting photos requires a verified email (checked on the server).
 - `vercel.json` sets security headers (HSTS, nosniff, no framing, referrer policy). Not yet done: strict CSP, Firebase App Check,
   user blocking, Terms/Privacy pages.
+
+## Security hardening, part 2
+
+- **Blocking:** `users/{uid}.blocked`. Blocked people cannot message you (rules), and their photos/chats are hidden for you.
+- **Legal pages:** `#terms` and `#privacy` (templates, not legal advice). Set `VITE_CONTACT_EMAIL` and `VITE_OPERATOR_NAME` in Vercel.
+- **App Check:** set `VITE_RECAPTCHA_SITE_KEY`; in the Firebase console register the reCAPTCHA v3 secret and keep "Unenforced"
+  until the metrics look healthy, then enforce Firestore. Server functions use the service account, which App Check does not block.
+- **CSP:** shipped as `Content-Security-Policy-Report-Only` in `vercel.json`. Browse the app, then check Profile → Settings →
+  "Legal & security" for blocked resources; fix the policy, then rename the header to `Content-Security-Policy`.
+- `api/notify.ts` now reads Firestore with the service account; `pushSubs` and `presence` are owner-only in the rules.

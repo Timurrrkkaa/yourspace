@@ -28,7 +28,7 @@ export function Feed() {
   const interestsKey = profile?.interests.join(',') ?? '';
   const list = useMemo<FeedItem[]>(() => {
     if (!profile) return [];
-    let l = [...posts.items, ...news.items].filter(i => !profile.hidden.includes(i.id))
+    let l = [...posts.items, ...news.items].filter(i => !profile.hidden.includes(i.id) && !(i.authorId && profile.blocked.includes(i.authorId)))
       .map(i => ({ i, s: (profile.interests.includes(i.cat) ? 3 : 0) + (profile.catAdj[i.cat] ?? 0) + (i.community ? 2.5 : 0) + (hash(i.id + 'x') % 100) / 70 }))
       .sort((a, b) => b.s - a.s).map(x => x.i);
     if (cat !== 'All') l = l.filter(i => i.cat === cat);

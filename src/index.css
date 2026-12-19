@@ -229,3 +229,13 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--mu);margin:14px
     .chat{height:calc(100dvh - 330px);min-height:360px}
   }
 }
+
+@layer components {
+  .legal{min-height:100vh;padding:28px 18px;background:var(--bg)}
+  .legal-in{max-width:760px;margin:0 auto;line-height:1.65}
+  .legal-in h1{font-size:32px;margin-bottom:4px}
+  .legal-in h2{font-size:18px;margin:22px 0 6px}
+  .legal-in ul{margin:8px 0 8px 20px;list-style:disc}
+  .legal-in li{margin:5px 0}
+  .legal-in a{color:var(--ac2);text-decoration:underline}
+}

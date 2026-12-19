@@ -1,27 +1,87 @@
-// Sends a web-push notification to the other person of a chat. No service account needed:
-// everything is read through the Firestore REST API with the caller's own ID token, so the
-// Firestore rules decide what the caller may see (they must be a member of the chat).
+// Sends a web-push notification to the other person of a chat. Everything is read with the server's service
+// account, so membership is checked here in code and the Firestore rules can keep push data owner-only.
 import { sendNotification, setVapidDetails } from 'web-push';
+import { createSign } from 'node:crypto';
 
+// ---- Minimal Firebase access with a service account (no firebase-admin: lighter and reliable on Vercel) ----
 const API_KEY = process.env.VITE_FIREBASE_API_KEY ?? '';
-const PROJECT = process.env.VITE_FIREBASE_PROJECT_ID ?? '';
-const DOCS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents`;
 
-type FsValue = { stringValue?: string; integerValue?: string; arrayValue?: { values?: FsValue[] } };
-type FsDoc = { fields?: Record<string, FsValue> };
-
-async function getDoc(path: string, token: string): Promise<FsDoc | null> {
-  const r = await fetch(`${DOCS}/${path}`, { headers: { authorization: `Bearer ${token}` } });
-  return r.ok ? ((await r.json()) as FsDoc) : null;
+function serviceAccount() {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT ?? '';
+  let sa: { project_id?: string; client_email?: string; private_key?: string } = {};
+  try { sa = JSON.parse(raw); } catch {
+    // Pasted with real line breaks inside the key: pull the three fields out by hand.
+    sa = {
+      project_id: raw.match(/"project_id"\s*:\s*"([^"]+)"/)?.[1],
+      client_email: raw.match(/"client_email"\s*:\s*"([^"]+)"/)?.[1],
+      private_key: raw.match(/-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----/)?.[0],
+    };
+  }
+  if (!sa.project_id || !sa.client_email || !sa.private_key) throw new Error('service-account-invalid');
+  return { projectId: sa.project_id, clientEmail: sa.client_email, privateKey: sa.private_key.replace(/\\n/g, '\n') };
 }
+
+let cached: { token: string; exp: number } | null = null;
+async function accessToken(): Promise<string> {
+  if (cached && cached.exp > Date.now() + 60_000) return cached.token;
+  const { clientEmail, privateKey } = serviceAccount();
+  const now = Math.floor(Date.now() / 1000);
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iss: clientEmail, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 })}`;
+  const sig = createSign('RSA-SHA256').update(unsigned).sign(privateKey, 'base64url');
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${sig}` }),
+  });
+  if (!r.ok) throw new Error(`token-exchange-failed-${r.status}`);
+  const j = (await r.json()) as { access_token: string; expires_in?: number };
+  cached = { token: j.access_token, exp: Date.now() + (j.expires_in ?? 3600) * 1000 };
+  return cached.token;
+}
+
+type FsValue = { stringValue?: string; integerValue?: string; doubleValue?: number; nullValue?: null; arrayValue?: { values?: FsValue[] } };
+type FsDoc = { name?: string; fields?: Record<string, FsValue> };
+const docsUrl = () => `https://firestore.googleapis.com/v1/projects/${serviceAccount().projectId}/databases/(default)/documents`;
 const str = (v?: FsValue) => v?.stringValue ?? '';
+
+async function fs(method: string, path: string, body?: unknown): Promise<Response> {
+  return fetch(`${docsUrl()}${path}`, {
+    method, headers: { authorization: `Bearer ${await accessToken()}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
+  });
+}
+async function getDoc(path: string): Promise<FsDoc | null> {
+  const r = await fs('GET', `/${path}`);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`firestore-get-${r.status}`);
+  return (await r.json()) as FsDoc;
+}
+
+/** Who is calling? Verifies the Firebase ID token with Google. */
+async function verifyToken(token: string): Promise<{ uid: string; verified: boolean } | null> {
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${API_KEY}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: token }),
+  });
+  const u = r.ok ? ((await r.json()) as { users?: { localId: string; emailVerified?: boolean }[] }).users?.[0] : undefined;
+  return u ? { uid: u.localId, verified: !!u.emailVerified } : null;
+}
+
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default async function handler(req: any, res: any) {
+  try {
+    await run(req, res);
+  } catch (e) {
+    console.error('notify failed', e instanceof Error ? e.message : e);
+    res.status(500).json({ error: 'Push failed', detail: (e instanceof Error ? e.message : '').slice(0, 160) });
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function run(req: any, res: any) {
   if (req.method !== 'POST') { res.status(405).end(); return; }
   const pub = process.env.VITE_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
-  if (!pub || !priv || !API_KEY || !PROJECT) { res.status(503).json({ error: 'Push not configured' }); return; }
+  if (!pub || !priv || !API_KEY || !process.env.FIREBASE_SERVICE_ACCOUNT) { res.status(503).json({ error: 'Push not configured' }); return; }
 
   const token = String(req.headers.authorization ?? '').replace(/^Bearer /i, '');
   const isTest = req.body?.test === true;
@@ -29,15 +89,13 @@ export default async function handler(req: any, res: any) {
   if (!token || (!isTest && !/^[A-Za-z0-9_-]{10,200}$/.test(chatId))) { res.status(400).json({ error: 'Bad request' }); return; }
 
   // 1. Who is calling?
-  const who = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${API_KEY}`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: token }),
-  });
-  const uid: string | undefined = who.ok ? ((await who.json()) as { users?: { localId: string }[] }).users?.[0]?.localId : undefined;
-  if (!uid) { res.status(401).json({ error: 'Not signed in' }); return; }
+  const who = await verifyToken(token);
+  if (!who) { res.status(401).json({ error: 'Not signed in' }); return; }
+  const uid = who.uid;
 
   if (isTest) {
     // Self-test: push to the caller's own devices and report what happened.
-    const mine = await getDoc(`pushSubs/${uid}`, token);
+    const mine = await getDoc(`pushSubs/${uid}`);
     const list = (mine?.fields?.subs?.arrayValue?.values ?? []).map(str).filter(Boolean).slice(-5);
     setVapidDetails('mailto:noreply@yourspace.app', pub, priv);
     const out = await Promise.allSettled(list.map(s => sendNotification(JSON.parse(s), JSON.stringify({ title: 'YourSpace', body: 'Test notification: it works!', tag: 'test', url: '/#social' }), { TTL: 600 })));
@@ -50,7 +108,7 @@ export default async function handler(req: any, res: any) {
   }
 
   // 2. The chat must exist, include the caller, and the caller must have just written the last message.
-  const chat = await getDoc(`chats/${chatId}`, token);
+  const chat = await getDoc(`chats/${chatId}`);
   const members = (chat?.fields?.members?.arrayValue?.values ?? []).map(str);
   const lastAt = Number(chat?.fields?.lastAt?.integerValue ?? 0);
   if (!chat || !members.includes(uid) || str(chat.fields?.lastFrom) !== uid || Date.now() - lastAt > 60_000) {
@@ -60,13 +118,13 @@ export default async function handler(req: any, res: any) {
   if (!other) { res.status(204).end(); return; }
 
   // Skip the push when the recipient is looking at this very conversation right now.
-  const presence = await getDoc(`presence/${other}`, token);
+  const presence = await getDoc(`presence/${other}`);
   if (presence && str(presence.fields?.chat) === chatId && Date.now() - Number(presence.fields?.at?.integerValue ?? 0) < 45_000) {
     res.status(200).json({ sent: 0, skipped: 'recipient is viewing the chat' }); return;
   }
 
   // 3. Recipient subscriptions + sender name.
-  const [subDoc, me] = await Promise.all([getDoc(`pushSubs/${other}`, token), getDoc(`users/${uid}`, token)]);
+  const [subDoc, me] = await Promise.all([getDoc(`pushSubs/${other}`), getDoc(`users/${uid}`)]);
   const subs = (subDoc?.fields?.subs?.arrayValue?.values ?? []).map(str).filter(Boolean).slice(-5);
   const payload = JSON.stringify({ title: str(me?.fields?.name) || 'New message', body: str(chat.fields?.lastMessage), tag: chatId, url: '/#social' });
 

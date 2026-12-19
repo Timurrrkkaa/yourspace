@@ -13,7 +13,9 @@ import { Boards } from './pages/Boards';
 import { Feed } from './pages/Feed';
 import { Social } from './pages/Social';
 import { Profile } from './pages/Profile';
+import { Legal } from './pages/Legal';
 import { go, useRoute, type Page } from './lib/router';
+import { useEffect, useState } from 'react';
 
 const NAV: [Page, string, IconName][] = [
   ['today', 'Today', 'sun'], ['boards', 'Boards', 'grid'], ['feed', 'Feed', 'compass'], ['social', 'Social', 'users'], ['profile', 'Profile', 'user'],
@@ -83,7 +85,20 @@ function Gate() {
   return <Shell />;
 }
 
+function useLegal() {
+  const read = () => { const h = window.location.hash.replace(/^#\/?/, ''); return h === 'terms' || h === 'privacy' ? h : null; };
+  const [k, setK] = useState<'terms' | 'privacy' | null>(read);
+  useEffect(() => {
+    const on = () => { setK(read()); window.scrollTo({ top: 0 }); };
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  return k;
+}
+
 export default function App() {
+  const legal = useLegal();
+  if (legal) return <Legal kind={legal} />;
   return (
     <ToastProvider>
       <PrefsProvider>

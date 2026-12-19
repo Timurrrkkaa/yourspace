@@ -52,7 +52,7 @@ export function Setup() {
     try {
       const profile: Omit<UserDoc, 'uid'> = {
         name: user.displayName || name, username, bio: bio.trim(), interests, city, hue, photo, private: false,
-        liked: [], bookmarks: [], hidden: [], catAdj: {}, reminders: [], friends: [], createdAt: Date.now(),
+        liked: [], bookmarks: [], hidden: [], catAdj: {}, reminders: [], friends: [], blocked: [], createdAt: Date.now(),
       };
       await runTransaction(db, async tx => {
         const uref = doc(db, 'usernames', username);

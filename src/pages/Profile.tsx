@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { deleteUser, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup } from 'firebase/auth';
-import { deleteDoc, doc } from 'firebase/firestore';
+import { arrayRemove, deleteDoc, doc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { useBoards } from '../context/BoardsContext';
@@ -121,7 +121,8 @@ export function Profile() {
   const posts = usePosts();
   const [tab, setTab] = useState<'boards' | 'saved' | 'photos' | 'friends' | 'settings'>('boards');
   const [modal, setModal] = useState<'edit' | 'delete' | null>(null);
-  const people = usePeople(profile?.friends ?? [], user?.uid ?? '');
+  const people = usePeople([...(profile?.friends ?? []), ...(profile?.blocked ?? [])], user?.uid ?? '');
+  const [csp] = useState<string[]>(() => { try { return JSON.parse(sessionStorage.getItem('ys_csp') ?? '[]'); } catch { return []; } });
 
   if (!profile || !user) return null;
   const pub = boards.filter(b => b.visibility === 'public');
@@ -197,6 +198,22 @@ export function Profile() {
             <div className={`dots ${prefs.premium ? '' : 'lock'}`}>
               {ACCENTS.map(([a, c]) => <button key={a} style={{ background: c }} disabled={!prefs.premium} aria-label={`${a} theme`} aria-pressed={prefs.accent === a} onClick={() => prefs.setAccent(a)} />)}
             </div>
+          </div>
+          <div className="card">
+            <h3>Blocked people</h3>
+            {profile.blocked.length === 0 && <p className="sub" style={{ marginTop: 8 }}>You have not blocked anyone.</p>}
+            {profile.blocked.map(id => (
+              <div className="row between" key={id} style={{ marginTop: 10 }}>
+                <span>{people[id]?.name ?? 'Member'}<span className="sub" style={{ display: 'block', fontSize: 12 }}>{people[id] ? '@' + people[id].username : ''}</span></span>
+                <button className="btn sm" onClick={() => patch({ blocked: arrayRemove(id) })}>Unblock</button>
+              </div>
+            ))}
+          </div>
+          <div className="card">
+            <h3>Legal & security</h3>
+            <p style={{ margin: '8px 0' }}><a href="#terms" target="_blank" rel="noopener">Terms of Use</a> · <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
+            <p className="sub" style={{ fontSize: 13 }}>Security check: {csp.length ? `${csp.length} blocked resource(s) (browse around, then send them to support):` : 'no problem detected in this session.'}</p>
+            {csp.length > 0 && <ul style={{ fontSize: 12, margin: '6px 0 0 16px' }}>{csp.slice(0, 8).map((c, i) => <li key={i} style={{ wordBreak: 'break-all' }}>{c}</li>)}</ul>}
           </div>
           <div className="card">
             <h3>Account</h3>

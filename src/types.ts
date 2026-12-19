@@ -71,6 +71,7 @@ export interface UserDoc {
   catAdj: Record<string, number>;
   reminders: Reminder[];
   friends: string[];
+  blocked: string[];
   createdAt: number;
 }
 

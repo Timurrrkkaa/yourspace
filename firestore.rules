@@ -10,7 +10,8 @@ service cloud.firestore {
           && d.get('username', '').size() <= 30
           && d.get('bio', '').size() <= 400
           && (d.get('photo', null) == null || d.photo.size() <= 700000)
-          && d.get('friends', []).size() <= 1000;
+          && d.get('friends', []).size() <= 1000
+          && d.get('blocked', []).size() <= 500;
       }
       allow get: if request.auth != null
         && (request.auth.uid == uid
@@ -44,22 +45,13 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/boards/$(boardId)).data.ownerId == request.auth.uid;
       }
     }
-    // Web-push subscriptions: only the owner writes; only people you already chat with can read them.
+    // Web-push subscriptions and presence: only the owner touches them from the browser. The server reads them
+    // with its service account (api/notify.ts).
     match /pushSubs/{uid} {
-      allow write: if request.auth != null && request.auth.uid == uid;
-      allow read: if request.auth != null
-        && (request.auth.uid == uid
-            || exists(/databases/$(database)/documents/chats/$(request.auth.uid + '_' + uid))
-            || exists(/databases/$(database)/documents/chats/$(uid + '_' + request.auth.uid)));
+      allow read, write: if request.auth != null && request.auth.uid == uid;
     }
-
-    // Presence: which chat someone is looking at right now (so we do not notify them for it).
     match /presence/{uid} {
-      allow write: if request.auth != null && request.auth.uid == uid;
-      allow read: if request.auth != null
-        && (request.auth.uid == uid
-            || exists(/databases/$(database)/documents/chats/$(request.auth.uid + '_' + uid))
-            || exists(/databases/$(database)/documents/chats/$(uid + '_' + request.auth.uid)));
+      allow read, write: if request.auth != null && request.auth.uid == uid;
     }
 
     // Community photos: created and reported only through the server (/api/post, /api/report) after the
@@ -75,17 +67,24 @@ service cloud.firestore {
 
     // Direct messages: chat id is "<uidA>_<uidB>" (sorted), only the two members can read or write.
     match /chats/{chatId} {
+      // The other member of the chat (the one who is not the caller), and whether they blocked the caller.
+      function otherMember(d) { return d.members[0] == request.auth.uid ? d.members[1] : d.members[0]; }
+      function notBlockedBy(d) {
+        return !(request.auth.uid in get(/databases/$(database)/documents/users/$(otherMember(d))).data.get('blocked', []));
+      }
       allow read: if request.auth != null && request.auth.uid in resource.data.members;
       // First message: you can only start a chat with someone you added as a friend (stops cold spam).
       allow create: if request.auth != null
         && request.resource.data.members.size() == 2
         && request.auth.uid in request.resource.data.members
         && request.resource.data.members.hasAny(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.friends)
+        && notBlockedBy(request.resource.data)
         && chatId in [request.resource.data.members[0] + '_' + request.resource.data.members[1],
                       request.resource.data.members[1] + '_' + request.resource.data.members[0]];
       allow update: if request.auth != null
         && request.auth.uid in resource.data.members
-        && request.resource.data.members == resource.data.members;
+        && request.resource.data.members == resource.data.members
+        && notBlockedBy(request.resource.data);
       allow delete: if false;
 
       match /messages/{messageId} {

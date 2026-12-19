@@ -38,6 +38,7 @@ function normalize(uid: string, d: Partial<UserDoc>): UserDoc {
     catAdj: d.catAdj ?? {},
     reminders: d.reminders ?? [],
     friends: d.friends ?? [],
+    blocked: d.blocked ?? [],
     createdAt: d.createdAt ?? 0,
   };
 }

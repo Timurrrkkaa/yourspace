@@ -7,9 +7,10 @@ const Ctx = createContext<ChatsCtx>(null as unknown as ChatsCtx);
 export const useChatsCtx = () => useContext(Ctx);
 
 export function ChatsProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const uid = user?.uid ?? '';
-  const chats = useChats(uid);
+  const blocked = profile?.blocked ?? [];
+  const chats = useChats(uid).filter(c => !blocked.includes(c.members.find(m => m !== uid) ?? ''));
   const isUnread = (c: Chat) => c.lastFrom !== uid && c.lastAt > (c.reads?.[uid] ?? 0);
   const unreadCount = chats.filter(isUnread).length;
 

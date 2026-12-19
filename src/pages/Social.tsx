@@ -47,7 +47,7 @@ export function usePeople(friendIds: string[], selfId: string) {
   return real;
 }
 
-function PersonModal({ p, isFriend, onToggle, onMessage, onClose }: { p: Person; isFriend: boolean; onToggle: () => void; onMessage: () => void; onClose: () => void }) {
+function PersonModal({ p, isFriend, onToggle, onMessage, onBlock, onClose }: { p: Person; isFriend: boolean; onToggle: () => void; onMessage: () => void; onBlock: () => void; onClose: () => void }) {
   const [boards, setBoards] = useState<Board[] | null>(null);
   useEffect(() => {
     getDocs(query(collection(db, 'boards'), where('ownerId', '==', p.id), where('visibility', '==', 'public')))
@@ -66,6 +66,7 @@ function PersonModal({ p, isFriend, onToggle, onMessage, onClose }: { p: Person;
       <div className="row wrap" style={{ margin: '16px 0' }}>
         {isFriend ? <button className="btn pri" onClick={onMessage}><Icon name="msg" size={16} /> Message</button> : <span className="sub" style={{ fontSize: 13 }}>Add as a friend to send a message.</span>}
         <button className={`btn ${isFriend ? '' : 'pri'}`} onClick={onToggle}>{isFriend ? 'Remove friend' : <><Icon name="uplus" size={16} /> Add friend</>}</button>
+        <button className="btn ghost" onClick={onBlock}><Icon name="ban" size={16} /> Block</button>
       </div>
       <h3 style={{ marginBottom: 10 }}>Public boards</h3>
       {boards === null && <p className="sub">Loading…</p>}
@@ -90,12 +91,17 @@ export function Social() {
   const friendIds = profile?.friends ?? [];
   const partnerIds = chats.map(c => c.members.find(m => m !== user?.uid) ?? '').filter(Boolean);
   const real = usePeople([...friendIds, ...partnerIds], user?.uid ?? '');
-  const friends = friendIds.map(id => real[id]).filter(Boolean);
-  const discover = Object.values(real).filter(p => !friendIds.includes(p.id));
+  const blocked = profile?.blocked ?? [];
+  const friends = friendIds.map(id => real[id]).filter(p => p && !blocked.includes(p.id));
+  const discover = Object.values(real).filter(p => !friendIds.includes(p.id) && !blocked.includes(p.id));
   const match = (p: Person) => { const s = q.trim().toLowerCase(); return !s || `${p.name} ${p.username} ${p.interests.join(' ')}`.toLowerCase().includes(s); };
   if (!profile) return null;
 
   const addFriend = async (p: Person) => { try { await patch({ friends: arrayUnion(p.id) }); toast(`${p.name} added`); } catch { toast('Could not add friend.'); } };
+  const blockUser = async (p: Person) => {
+    if (!window.confirm(`Block ${p.name}? They will not be able to message you, and you will no longer see them or their photos.`)) return;
+    try { await patch({ blocked: arrayUnion(p.id), friends: arrayRemove(p.id) }); setView(null); toast(`${p.name} blocked`); } catch { toast('Could not block this person.'); }
+  };
   const openChat = (id: string) => { setChatWith(id); setTab('messages'); setView(null); };
   const removeFriend = async (p: Person) => { try { await patch({ friends: arrayRemove(p.id) }); toast(`${p.name} removed`); } catch { toast('Could not remove friend.'); } };
 
@@ -141,7 +147,7 @@ export function Social() {
       {tab === 'messages' && user && <Messages selfId={user.uid} chats={chats} people={real} current={chatWith} onSelect={setChatWith} />}
 
       {view && <PersonModal p={view} isFriend={friendIds.includes(view.id)} onClose={() => setView(null)}
-        onToggle={() => (friendIds.includes(view.id) ? removeFriend(view) : addFriend(view))} onMessage={() => openChat(view.id)} />}
+        onToggle={() => (friendIds.includes(view.id) ? removeFriend(view) : addFriend(view))} onMessage={() => openChat(view.id)} onBlock={() => blockUser(view)} />}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
@@ -22,6 +23,9 @@ let dbInstance: Firestore | undefined;
 
 if (firebaseConfigured) {
   app = initializeApp(config);
+  // App Check proves requests come from this real site (reCAPTCHA v3). Active only when the site key is set.
+  const siteKey = env.VITE_RECAPTCHA_SITE_KEY as string | undefined;
+  if (siteKey) initializeAppCheck(app, { provider: new ReCaptchaV3Provider(siteKey), isTokenAutoRefreshEnabled: true });
   authInstance = getAuth(app);
   dbInstance = getFirestore(app);
 }

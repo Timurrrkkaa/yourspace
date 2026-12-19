@@ -133,7 +133,7 @@ export function Welcome() {
                 {pwField('password', 'new-password')}
                 <label className="row" style={{ marginTop: 16, gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
                   <input type="checkbox" name="terms" style={{ marginTop: 4 }} />
-                  <span className="sub" style={{ fontSize: 13 }}>I am 18 or older and accept the Terms and Privacy Policy.</span>
+                  <span className="sub" style={{ fontSize: 13 }}>I am 18 or older and accept the <a href="#terms" target="_blank" rel="noopener">Terms</a> and <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
                 </label>
                 <Msg />
                 <button className="btn pri big" disabled={busy}>{busy ? 'Creating…' : 'Continue'}</button>
