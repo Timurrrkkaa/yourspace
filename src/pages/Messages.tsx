@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { useToast } from '../context/ToastContext';
+import { useChatsCtx } from '../context/ChatsContext';
 import { chatIdFor, sendMessage, useMessages, type Chat } from '../lib/chat';
 import type { Person } from '../types';
 
@@ -9,6 +10,8 @@ interface Props { selfId: string; chats: Chat[]; people: Record<string, Person>;
 
 export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const toast = useToast();
+  const { isUnread, markRead } = useChatsCtx();
+  const [perm, setPerm] = useState<NotificationPermission | 'none'>('Notification' in window ? Notification.permission : 'none');
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(!!current);
   const [busy, setBusy] = useState(false);
@@ -22,6 +25,9 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const curPerson = cur ? people[cur] : undefined;
 
   useEffect(() => { setOpen(!!current); }, [current]);
+  const curChat = chats.find(c => c.members.includes(cur ?? '#'));
+  const curUnread = !!curChat && isUnread(curChat) && open;
+  useEffect(() => { if (curUnread && curChat) markRead(curChat.id); }, [curUnread, curChat?.lastAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, cur]);
 
   async function send(e: FormEvent) {
@@ -32,9 +38,17 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     try { await sendMessage(selfId, cur, t); setDraft(''); } catch { toast('Message not sent. Please try again.'); } finally { setBusy(false); }
   }
 
-  if (!rows.length) return <div className="empty">No conversations yet. Open a profile in Friends or Discover and tap Message.</div>;
+  const banner = perm === 'default' && (
+    <div className="card row between wrap" style={{ padding: 14, marginBottom: 12 }}>
+      <span>Get a notification when a friend writes to you.</span>
+      <button className="btn sm pri" onClick={() => Notification.requestPermission().then(setPerm)}>Turn on notifications</button>
+    </div>
+  );
+  if (!rows.length) return <>{banner}<div className="empty">No conversations yet. Open a profile in Friends or Discover and tap Message.</div></>;
 
   return (
+    <>
+    {banner}
     <div className={`chat ${open ? 'open' : ''}`}>
       <div className="cl">
         {rows.map(r => {
@@ -42,7 +56,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
           return (
             <button key={r.id} className={`cr ${r.id === cur ? 'on' : ''}`} onClick={() => { onSelect(r.id); setOpen(true); }}>
               <Avatar name={p?.name ?? '?'} hue={p?.hue ?? 265} photo={p?.photo ?? null} size={42} />
-              <span className="grow"><b>{p?.name ?? 'Member'}</b><br /><span className="sub" style={{ fontSize: 13, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.last ? (r.last.lastFrom === selfId ? 'You: ' : '') + r.last.lastMessage : 'Say hi'}</span></span>
+              <span className="grow"><b>{p?.name ?? 'Member'}</b>{r.last && isUnread(r.last) && <i className="udot" aria-label="Unread" />}<br /><span className="sub" style={{ fontSize: 13, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.last ? (r.last.lastFrom === selfId ? 'You: ' : '') + r.last.lastMessage : 'Say hi'}</span></span>
             </button>
           );
         })}
@@ -62,5 +76,6 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
         </form>
       </div>
     </div>
+    </>
   );
 }

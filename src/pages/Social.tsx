@@ -7,7 +7,7 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { coverSrc } from '../lib/cover';
-import { useChats } from '../lib/chat';
+import { useChatsCtx } from '../context/ChatsContext';
 import { Messages } from './Messages';
 import type { Board, Person, UserDoc } from '../types';
 
@@ -85,7 +85,7 @@ export function Social() {
   const [q, setQ] = useState('');
   const [view, setView] = useState<Person | null>(null);
   const [chatWith, setChatWith] = useState<string | null>(null);
-  const chats = useChats(user?.uid ?? '');
+  const { chats, unreadCount } = useChatsCtx();
 
   const friendIds = profile?.friends ?? [];
   const partnerIds = chats.map(c => c.members.find(m => m !== user?.uid) ?? '').filter(Boolean);
@@ -116,7 +116,7 @@ export function Social() {
     );
   };
 
-  const tabs = [['friends', `Friends (${friendIds.length})`], ['discover', 'Discover'], ['messages', 'Messages']] as const;
+  const tabs = [['friends', `Friends (${friendIds.length})`], ['discover', 'Discover'], ['messages', unreadCount ? `Messages (${unreadCount})` : 'Messages']] as const;
   const list = (tab === 'friends' ? friends : discover).filter(match);
 
   return (

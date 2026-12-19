@@ -1,8 +1,8 @@
-import { collection, doc, limit, onSnapshot, orderBy, query, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, limit, updateDoc, onSnapshot, orderBy, query, where, writeBatch } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { db } from './firebase';
 
-export interface Chat { id: string; members: string[]; lastMessage: string; lastAt: number; lastFrom: string }
+export interface Chat { id: string; members: string[]; lastMessage: string; lastAt: number; lastFrom: string; reads?: Record<string, number> }
 export interface Message { id: string; from: string; text: string; createdAt: number }
 
 export const chatIdFor = (a: string, b: string) => [a, b].sort().join('_');
@@ -14,6 +14,10 @@ export async function sendMessage(me: string, other: string, text: string) {
   batch.set(doc(db, 'chats', id), { members: [me, other].sort(), lastMessage: text.slice(0, 120), lastAt: now, lastFrom: me }, { merge: true });
   batch.set(doc(collection(db, 'chats', id, 'messages')), { from: me, text, createdAt: now });
   await batch.commit();
+}
+
+export async function markChatRead(chatId: string, uid: string) {
+  await updateDoc(doc(db, 'chats', chatId), { [`reads.${uid}`]: Date.now() });
 }
 
 export function useChats(uid: string) {

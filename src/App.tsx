@@ -1,5 +1,6 @@
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { BoardsProvider } from './context/BoardsContext';
+import { ChatsProvider, useChatsCtx } from './context/ChatsContext';
 import { NewsProvider } from './context/NewsContext';
 import { PrefsProvider } from './context/PrefsContext';
 import { ToastProvider } from './context/ToastContext';
@@ -18,11 +19,12 @@ const NAV: [Page, string, IconName][] = [
 ];
 
 function NavButtons({ page }: { page: Page }) {
+  const { unreadCount } = useChatsCtx();
   return (
     <>
       {NAV.map(([k, label, icon]) => (
         <button key={k} className="navbtn" aria-current={page === k ? 'page' : undefined} onClick={() => go(k)}>
-          <Icon name={icon} size={21} /><span>{label}</span>
+          <Icon name={icon} size={21} /><span>{label}</span>{k === 'social' && unreadCount > 0 && <i className="nbadge" aria-label={`${unreadCount} unread`}>{unreadCount}</i>}
         </button>
       ))}
     </>
@@ -33,6 +35,7 @@ function Shell() {
   const { page, id } = useRoute();
   return (
     <BoardsProvider>
+      <ChatsProvider>
       <div className="app">
         <aside className="side" aria-label="Main navigation">
           <div className="logo"><i aria-hidden="true">✦</i>YourSpace</div>
@@ -53,6 +56,7 @@ function Shell() {
         </div>
       </div>
       <nav className="bottom" aria-label="Main navigation"><NavButtons page={page} /></nav>
+      </ChatsProvider>
     </BoardsProvider>
   );
 }
