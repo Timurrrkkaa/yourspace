@@ -40,6 +40,15 @@ service cloud.firestore {
             || exists(/databases/$(database)/documents/chats/$(uid + '_' + request.auth.uid)));
     }
 
+    // Presence: which chat someone is looking at right now (so we do not notify them for it).
+    match /presence/{uid} {
+      allow write: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null
+        && (request.auth.uid == uid
+            || exists(/databases/$(database)/documents/chats/$(request.auth.uid + '_' + uid))
+            || exists(/databases/$(database)/documents/chats/$(uid + '_' + request.auth.uid)));
+    }
+
     // Direct messages: chat id is "<uidA>_<uidB>" (sorted), only the two members can read or write.
     match /chats/{chatId} {
       allow read: if request.auth != null && request.auth.uid in resource.data.members;

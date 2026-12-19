@@ -3,6 +3,7 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { useToast } from '../context/ToastContext';
 import { useChatsCtx } from '../context/ChatsContext';
+import { trackPresence } from '../lib/presence';
 import { enablePush, pushStatus, setViewingChat, testPush, type PushStatus } from '../lib/push';
 import { chatIdFor, sendMessage, useMessages, type Chat } from '../lib/chat';
 import type { Person } from '../types';
@@ -36,8 +37,9 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     if (!cur) return;
     const id = chatIdFor(selfId, cur);
     setViewingChat(id);
+    const stopPresence = trackPresence(selfId, id);
     window.history.replaceState(null, '', `#social/${id}`);
-    return () => { setViewingChat(null); if (window.location.hash.startsWith('#social/')) window.history.replaceState(null, '', '#social'); };
+    return () => { stopPresence(); setViewingChat(null); if (window.location.hash.startsWith('#social/')) window.history.replaceState(null, '', '#social'); };
   }, [cur, selfId]);
   const curChat = chats.find(c => c.members.includes(cur ?? '#'));
   const curUnread = !!curChat && isUnread(curChat) && open;

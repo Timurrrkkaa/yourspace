@@ -59,6 +59,12 @@ export default async function handler(req: any, res: any) {
   const other = members.find(m => m !== uid);
   if (!other) { res.status(204).end(); return; }
 
+  // Skip the push when the recipient is looking at this very conversation right now.
+  const presence = await getDoc(`presence/${other}`, token);
+  if (presence && str(presence.fields?.chat) === chatId && Date.now() - Number(presence.fields?.at?.integerValue ?? 0) < 45_000) {
+    res.status(200).json({ sent: 0, skipped: 'recipient is viewing the chat' }); return;
+  }
+
   // 3. Recipient subscriptions + sender name.
   const [subDoc, me] = await Promise.all([getDoc(`pushSubs/${other}`, token), getDoc(`users/${uid}`, token)]);
   const subs = (subDoc?.fields?.subs?.arrayValue?.values ?? []).map(str).filter(Boolean).slice(-5);
