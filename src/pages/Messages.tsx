@@ -3,6 +3,7 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { useToast } from '../context/ToastContext';
 import { useChatsCtx } from '../context/ChatsContext';
+import { enablePush, pushSupported } from '../lib/push';
 import { chatIdFor, sendMessage, useMessages, type Chat } from '../lib/chat';
 import type { Person } from '../types';
 
@@ -40,8 +41,8 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
 
   const banner = perm === 'default' && (
     <div className="card row between wrap" style={{ padding: 14, marginBottom: 12 }}>
-      <span>Get a notification when a friend writes to you.</span>
-      <button className="btn sm pri" onClick={() => Notification.requestPermission().then(setPerm)}>Turn on notifications</button>
+      <span>Get a notification when a friend writes to you, even when YourSpace is closed.</span>
+      <button className="btn sm pri" onClick={() => (pushSupported() ? enablePush(selfId) : Notification.requestPermission()).then(setPerm).catch(() => toast('Could not turn on notifications.'))}>Turn on notifications</button>
     </div>
   );
   if (!rows.length) return <>{banner}<div className="empty">No conversations yet. Open a profile in Friends or Discover and tap Message.</div></>;

@@ -65,3 +65,11 @@ Known limits / next steps:
 returns clean JSON and is cached for 30 minutes. Feed, "World in 5" and "Daily discovery" all use it, so content
 refreshes by itself. It only exists on Vercel (use `vercel dev` locally). Feed list: edit `SOURCES` in `api/news.ts`.
 Social shows real members only. Messaging is real-time (Firestore `chats/{uidA_uidB}/messages`); re-publish `firestore.rules` after pulling.
+
+## Push notifications (app closed)
+
+Web Push with VAPID keys, no Firebase billing plan needed. `public/sw.js` shows notifications;
+`api/notify.ts` (Vercel) sends them after a message is written, reading Firestore through the caller's own
+ID token so security rules apply. Vercel env vars: `VITE_VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`
+(generate with `npx web-push generate-vapid-keys`). Users opt in from Social → Messages.
+On iPhone, push only works once the site is added to the Home Screen (iOS 16.4+).
