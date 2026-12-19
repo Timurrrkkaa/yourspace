@@ -1,0 +1,265 @@
+import { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { useBoards, usePins } from '../context/BoardsContext';
+import { useToast } from '../context/ToastContext';
+import { Icon } from '../components/Icon';
+import { Modal } from '../components/Modal';
+import { art, motifFor } from '../lib/art';
+import { hash } from '../lib/hash';
+import { COVERS, coverSrc } from '../lib/cover';
+import { readImage } from '../lib/image';
+import { addPinDoc, createBoardDoc, deleteBoardDoc, deletePinDoc, setPinNote, updateBoardDoc, type BoardInput } from '../lib/boards';
+import { go } from '../lib/router';
+import type { Board, Cover, Pin } from '../types';
+
+const visIcon = (v: Board['visibility']) => <Icon name={v === 'public' ? 'globe' : 'lock'} size={14} />;
+
+/* ---------- board form ---------- */
+function BoardForm({ board, onClose }: { board?: Board; onClose: () => void }) {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [name, setName] = useState(board?.name ?? '');
+  const [description, setDescription] = useState(board?.description ?? '');
+  const [cover, setCover] = useState<Cover>(board?.cover ?? COVERS[0]);
+  const [visibility, setVisibility] = useState<Board['visibility']>(board?.visibility ?? 'private');
+  const [collaborative, setCollaborative] = useState(board?.collaborative ?? false);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    const n = name.trim();
+    if (!n) return toast('Give your board a name');
+    if (!user) return;
+    const data: BoardInput = { name: n, description: description.trim(), visibility, collaborative, cover };
+    setBusy(true);
+    try {
+      if (board) { await updateBoardDoc(board.id, data); toast('Board updated'); onClose(); }
+      else { const id = await createBoardDoc(user.uid, data); toast('Board created'); onClose(); go('boards', id); }
+    } catch { toast('Could not save the board. Please try again.'); setBusy(false); }
+  }
+
+  return (
+    <Modal title={board ? 'Edit board' : 'New board'} onClose={onClose}>
+      <label className="f" htmlFor="bn">Name</label>
+      <input className="input" id="bn" maxLength={40} placeholder="e.g. Dream Life" value={name} onChange={e => setName(e.target.value)} autoFocus />
+      <label className="f" htmlFor="bd">Description</label>
+      <textarea className="ta" id="bd" maxLength={200} placeholder="What is this board about?" value={description} onChange={e => setDescription(e.target.value)} />
+      <label className="f">Cover</label>
+      <div className="sw">
+        {COVERS.map((c, i) => (
+          <button key={c.seed} type="button" aria-label={`Cover style ${i + 1}`} aria-pressed={!cover.img && cover.seed === c.seed} onClick={() => setCover(c)}>
+            <img src={art(c.seed, c.motif, 200, 150)} alt="" />
+          </button>
+        ))}
+      </div>
+      <div className="row" style={{ marginTop: 10 }}>
+        <label className="btn sm" htmlFor="covFile"><Icon name="image" size={15} /> Upload cover</label>
+        <input type="file" id="covFile" accept="image/*" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; const r = await readImage(f, 700); if (r) setCover({ img: r.data }); }} />
+        {cover.img && <span className="sub">Custom image selected</span>}
+      </div>
+      <label className="f">Visibility</label>
+      <div className="seg">
+        <button type="button" aria-pressed={visibility === 'private'} onClick={() => setVisibility('private')}><Icon name="lock" size={16} /> Private</button>
+        <button type="button" aria-pressed={visibility === 'public'} onClick={() => setVisibility('public')}><Icon name="globe" size={16} /> Public</button>
+      </div>
+      <label className="row" style={{ marginTop: 16, gap: 10, cursor: 'pointer' }}>
+        <input type="checkbox" checked={collaborative} onChange={e => setCollaborative(e.target.checked)} />
+        <span>Collaborative board <span className="sub">(inviting friends arrives in Phase 2)</span></span>
+      </label>
+      <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
+        <button className="btn ghost" onClick={onClose}>Cancel</button>
+        <button className="btn pri" onClick={save} disabled={busy}>{board ? 'Save changes' : 'Create board'}</button>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------- add pin ---------- */
+function AddPin({ boardId, onClose }: { boardId: string; onClose: () => void }) {
+  const toast = useToast();
+  const [type, setType] = useState<'image' | 'link' | 'article' | 'note'>('image');
+  const [img, setImg] = useState<{ data: string; ratio: number } | null>(null);
+  const [title, setTitle] = useState('');
+  const [url, setUrl] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    if (type === 'image' && !img) return toast('Choose an image first');
+    if ((type === 'link' || type === 'article') && !url.trim()) return toast('Paste a URL');
+    if (type === 'note' && !note.trim() && !title.trim()) return toast('Write something');
+    const fullUrl = url.trim() && !/^https?:\/\//i.test(url.trim()) ? 'https://' + url.trim() : url.trim();
+    const ttl = title.trim() || (type === 'note' ? 'Note' : fullUrl.replace(/^https?:\/\//, '').split('/')[0]);
+    setBusy(true);
+    try {
+      await addPinDoc(boardId, {
+        src: null, title: ttl, type, url: fullUrl, note: note.trim(), img: type === 'image' ? img!.data : null,
+        ratio: type === 'image' ? img!.ratio : [1.2, 1, 1.3][hash(ttl) % 3], seed: 'u' + ttl, motif: motifFor(ttl), source: '',
+      });
+      toast('Added to board'); onClose();
+    } catch { toast('Could not add the item. Images must be small — try another one.'); setBusy(false); }
+  }
+
+  const types = [['image', 'Image', 'image'], ['link', 'Link', 'link'], ['article', 'Article', 'link'], ['note', 'Note', 'note']] as const;
+  return (
+    <Modal title="Add to board" onClose={onClose}>
+      <div className="seg" style={{ margin: '10px 0 0' }}>
+        {types.map(([t, label, icon]) => <button key={t} type="button" aria-pressed={type === t} onClick={() => setType(t)}><Icon name={icon} size={15} />{label}</button>)}
+      </div>
+      {type === 'image' && (
+        <div>
+          <label className="f">Image</label>
+          <label className="btn" htmlFor="pf"><Icon name="image" size={16} /> Choose image</label>
+          <input id="pf" type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; const r = await readImage(f); if (r) { setImg(r); if (!title) setTitle(f.name.replace(/\.[^.]+$/, '')); } }} />
+          {img && <div style={{ marginTop: 10 }}><img src={img.data} alt="Preview" style={{ maxWidth: '100%', maxHeight: 160, borderRadius: 12 }} /></div>}
+        </div>
+      )}
+      {(type === 'link' || type === 'article') && (
+        <div><label className="f" htmlFor="pu">URL</label><input className="input" id="pu" placeholder="https://…" inputMode="url" value={url} onChange={e => setUrl(e.target.value)} /></div>
+      )}
+      <label className="f" htmlFor="pt">Title</label>
+      <input className="input" id="pt" maxLength={80} placeholder="Give it a name" value={title} onChange={e => setTitle(e.target.value)} />
+      <label className="f" htmlFor="pn">Personal note</label>
+      <textarea className="ta" id="pn" maxLength={500} placeholder="Why does this matter to you?" value={note} onChange={e => setNote(e.target.value)} />
+      <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
+        <button className="btn ghost" onClick={onClose}>Cancel</button>
+        <button className="btn pri" onClick={save} disabled={busy}>Add</button>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------- pin card + modal ---------- */
+function PinCard({ pin, onOpen }: { pin: Pin; onOpen: () => void }) {
+  const domain = pin.url ? pin.url.replace(/^https?:\/\//, '').split('/')[0] : '';
+  if (pin.type === 'note' && !pin.img) {
+    return (
+      <article className="mc">
+        <div className="note" role="button" tabIndex={0} onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen(); }}>
+          <span className="eyebrow">Note</span><h3 style={{ marginTop: 6 }}>{pin.title}</h3><p>{pin.note}</p>
+        </div>
+      </article>
+    );
+  }
+  const src = pin.img || art(pin.seed, pin.motif, 400, Math.round(400 * pin.ratio));
+  return (
+    <article className="mc">
+      <div className="im" role="button" tabIndex={0} aria-label={`Open ${pin.title}`} style={{ aspectRatio: `1/${pin.ratio}` }} onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen(); }}>
+        <img src={src} alt="" />
+        {pin.type === 'video' && <span className="play"><span><Icon name="play" size={20} /></span></span>}
+        {pin.type !== 'image' && <span className="badge">{pin.type}</span>}
+      </div>
+      <div className="body">
+        <button className="ttl" onClick={onOpen}>{pin.title}</button>
+        <p className="meta">{pin.source || domain || 'Saved by you'}</p>
+        {pin.note && <p className="meta" style={{ color: 'var(--tx)', opacity: 0.8, margin: '6px 0' }}>“{pin.note.slice(0, 90)}{pin.note.length > 90 ? '…' : ''}”</p>}
+      </div>
+      <div style={{ height: 8 }} />
+    </article>
+  );
+}
+
+function PinModal({ boardId, pin, onClose }: { boardId: string; pin: Pin; onClose: () => void }) {
+  const toast = useToast();
+  const [note, setNote] = useState(pin.note);
+  const src = pin.img || art(pin.seed, pin.motif, 400, Math.round(400 * pin.ratio));
+  return (
+    <Modal title={pin.title} onClose={onClose}>
+      {pin.type !== 'note' && <div className="hero" style={{ marginTop: 12 }}><img src={src} alt="" /></div>}
+      <p className="sub">{pin.source}{pin.type !== 'image' ? ` · ${pin.type}` : ''}</p>
+      {pin.url && <p style={{ marginTop: 8 }}><a href={pin.url} target="_blank" rel="noopener noreferrer">{pin.url} ↗</a></p>}
+      <label className="f" htmlFor="pnote">Your note</label>
+      <textarea className="ta" id="pnote" maxLength={500} value={note} onChange={e => setNote(e.target.value)} />
+      <div className="row wrap" style={{ marginTop: 18, justifyContent: 'space-between' }}>
+        <button className="btn danger" onClick={async () => { try { await deletePinDoc(boardId, pin); toast('Removed from board'); onClose(); } catch { toast('Could not remove the item.'); } }}><Icon name="trash" size={16} /> Remove</button>
+        <button className="btn pri" onClick={async () => { try { await setPinNote(boardId, pin.id, note.trim()); toast('Note saved'); onClose(); } catch { toast('Could not save the note.'); } }}>Save note</button>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------- board detail ---------- */
+function BoardDetail({ board }: { board: Board }) {
+  const { pins, loading } = usePins(board.id);
+  const toast = useToast();
+  const [modal, setModal] = useState<'edit' | 'add' | 'delete' | null>(null);
+  const [open, setOpen] = useState<Pin | null>(null);
+
+  return (
+    <>
+      <button className="btn sm ghost" onClick={() => go('boards')} style={{ marginBottom: 14 }}><Icon name="back" size={16} /> All boards</button>
+      <header className="hd">
+        <div style={{ maxWidth: 640 }}>
+          <div className="row" style={{ gap: 8, marginBottom: 8 }}>
+            <span className="proto">{visIcon(board.visibility)} {board.visibility}</span>
+            {board.collaborative && <span className="proto"><Icon name="users" size={13} /> collaborative</span>}
+          </div>
+          <h1>{board.name}</h1>
+          {board.description && <p className="sub" style={{ marginTop: 8, fontSize: 15 }}>{board.description}</p>}
+        </div>
+        <div className="row wrap">
+          <button className="btn pri" onClick={() => setModal('add')}><Icon name="plus" size={18} /> Add item</button>
+          <button className="btn" onClick={() => setModal('edit')}><Icon name="edit" size={16} /> Edit</button>
+          <button className="ib" style={{ color: '#fda4af' }} aria-label="Delete board" onClick={() => setModal('delete')}><Icon name="trash" /></button>
+        </div>
+      </header>
+
+      {loading ? <p className="sub">Loading…</p> : pins.length ? (
+        <div className="masonry">{pins.map(p => <PinCard key={p.id} pin={p} onOpen={() => setOpen(p)} />)}</div>
+      ) : (
+        <div className="empty">
+          <h3>This board is empty</h3>
+          <p className="sub" style={{ margin: '6px 0 16px' }}>Add an image, link, article or note — or save something from your Feed.</p>
+          <button className="btn pri" onClick={() => setModal('add')}><Icon name="plus" size={16} /> Add item</button>{' '}
+          <button className="btn" onClick={() => go('feed')}>Browse Feed</button>
+        </div>
+      )}
+
+      {modal === 'edit' && <BoardForm board={board} onClose={() => setModal(null)} />}
+      {modal === 'add' && <AddPin boardId={board.id} onClose={() => setModal(null)} />}
+      {modal === 'delete' && (
+        <Modal title="Delete board?" onClose={() => setModal(null)}>
+          <p style={{ margin: '10px 0 20px' }}>“{board.name}” and its {board.pinCount} items will be removed. This cannot be undone.</p>
+          <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn ghost" onClick={() => setModal(null)}>Cancel</button>
+            <button className="btn danger" onClick={async () => { try { await deleteBoardDoc(board.id); toast('Board deleted'); go('boards'); } catch { toast('Could not delete the board.'); } }}>Delete</button>
+          </div>
+        </Modal>
+      )}
+      {open && <PinModal boardId={board.id} pin={open} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
+/* ---------- page ---------- */
+export function Boards({ id }: { id?: string }) {
+  const { boards, ready } = useBoards();
+  const [creating, setCreating] = useState(false);
+  const board = id ? boards.find(b => b.id === id) : undefined;
+
+  if (id) {
+    if (!ready) return <p className="sub">Loading…</p>;
+    if (!board) return <div className="empty"><h3>Board not found</h3><button className="btn" style={{ marginTop: 12 }} onClick={() => go('boards')}>Back to boards</button></div>;
+    return <BoardDetail board={board} />;
+  }
+
+  return (
+    <>
+      <header className="hd">
+        <div><p className="eyebrow">Your collections</p><h1>Boards</h1></div>
+        <button className="btn pri" onClick={() => setCreating(true)}><Icon name="plus" size={18} /> New board</button>
+      </header>
+      <div className="bgrid">
+        {boards.map(b => (
+          <button key={b.id} className="bc" aria-label={`Open board ${b.name}`} onClick={() => go('boards', b.id)}>
+            <div className="cv"><img src={coverSrc(b.cover)} alt="" /><span className="t">{b.name}</span></div>
+            <div className="m"><span>{b.pinCount} item{b.pinCount === 1 ? '' : 's'}{b.collaborative ? ' · collaborative' : ''}</span><span className="row" style={{ gap: 6 }}>{visIcon(b.visibility)} {b.visibility}</span></div>
+          </button>
+        ))}
+        <button className="newb" onClick={() => setCreating(true)}>
+          <span style={{ textAlign: 'center' }}><Icon name="plus" size={30} /><br /><b>Create a board</b><br /><span className="sub">No friends needed</span></span>
+        </button>
+      </div>
+      {creating && <BoardForm onClose={() => setCreating(false)} />}
+    </>
+  );
+}

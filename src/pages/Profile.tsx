@@ -1,0 +1,202 @@
+import { useState } from 'react';
+import { deleteUser, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup } from 'firebase/auth';
+import { deleteDoc, doc } from 'firebase/firestore';
+import { auth, db } from '../lib/firebase';
+import { useAuth } from '../context/AuthContext';
+import { useBoards } from '../context/BoardsContext';
+import { usePrefs, type Accent } from '../context/PrefsContext';
+import { useToast } from '../context/ToastContext';
+import { Avatar } from '../components/Avatar';
+import { Icon } from '../components/Icon';
+import { Modal } from '../components/Modal';
+import { FeedCard, useItemUI } from '../components/feed';
+import { CATS, ITEM } from '../data/feed';
+import { SAMPLE_BY_ID } from '../data/people';
+import { CITIES } from '../lib/weather';
+import { coverSrc } from '../lib/cover';
+import { readImage } from '../lib/image';
+import { deleteUserBoards } from '../lib/boards';
+import { authMessage } from '../lib/authErrors';
+import { go } from '../lib/router';
+import { usePeople } from './Social';
+import type { Category } from '../types';
+
+const HUES = [265, 330, 200, 150, 30, 0];
+const ACCENTS: [Accent, string][] = [['violet', '#8b5cf6'], ['magenta', '#d946ef'], ['indigo', '#6366f1'], ['lilac', '#a78bfa']];
+
+function EditProfile({ onClose }: { onClose: () => void }) {
+  const { profile, patch } = useAuth();
+  const toast = useToast();
+  const [name, setName] = useState(profile!.name);
+  const [bio, setBio] = useState(profile!.bio);
+  const [hue, setHue] = useState(profile!.hue);
+  const [photo, setPhoto] = useState<string | null>(profile!.photo);
+  const [city, setCity] = useState(profile!.city);
+  const [interests, setInterests] = useState<Category[]>(profile!.interests);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    if (!name.trim()) return toast('Name is required');
+    if (!interests.length) return toast('Pick at least one interest');
+    setBusy(true);
+    try { await patch({ name: name.trim(), bio: bio.trim(), hue, photo, city, interests }); toast('Profile updated'); onClose(); }
+    catch { toast('Could not save your profile.'); setBusy(false); }
+  }
+
+  return (
+    <Modal title="Edit profile" onClose={onClose}>
+      <div className="row wrap" style={{ margin: '12px 0' }}>
+        <Avatar name={name || 'A'} hue={hue} photo={photo} size={64} />
+        <label className="btn sm" htmlFor="phFile"><Icon name="image" size={15} /> Photo</label>
+        <input type="file" id="phFile" accept="image/*" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; const r = await readImage(f, 256); if (r) setPhoto(r.data); }} />
+        {photo && <button type="button" className="btn sm ghost" onClick={() => setPhoto(null)}>Remove</button>}
+      </div>
+      <div className="dots" role="group" aria-label="Avatar color">
+        {HUES.map(h => <button key={h} style={{ background: `hsl(${h} 70% 55%)` }} aria-label={`Avatar color ${h}`} aria-pressed={h === hue} onClick={() => setHue(h)} />)}
+      </div>
+      <label className="f" htmlFor="en">Display name</label>
+      <input className="input" id="en" maxLength={40} value={name} onChange={e => setName(e.target.value)} autoFocus />
+      <label className="f">Username</label>
+      <input className="input" value={'@' + profile!.username} disabled aria-label="Username (cannot be changed)" />
+      <label className="f" htmlFor="eb">Biography</label>
+      <textarea className="ta" id="eb" maxLength={160} value={bio} onChange={e => setBio(e.target.value)} />
+      <label className="f" htmlFor="ec">City</label>
+      <select className="select" id="ec" style={{ width: '100%', borderRadius: 14, padding: '11px 14px' }} value={city} onChange={e => setCity(e.target.value)}>
+        {Object.keys(CITIES).map(c => <option key={c}>{c}</option>)}
+      </select>
+      <label className="f">Interests</label>
+      <div className="chips" style={{ flexWrap: 'wrap' }}>
+        {CATS.map(c => <button key={c} type="button" className="chip" aria-pressed={interests.includes(c)} onClick={() => setInterests(i => (i.includes(c) ? i.filter(x => x !== c) : [...i, c]))}>{c}</button>)}
+      </div>
+      <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
+        <button className="btn ghost" onClick={onClose}>Cancel</button>
+        <button className="btn pri" onClick={save} disabled={busy}>Save</button>
+      </div>
+    </Modal>
+  );
+}
+
+function DeleteAccount({ onClose }: { onClose: () => void }) {
+  const { user, profile } = useAuth();
+  const [pw, setPw] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const usesPassword = user?.providerData.some(p => p.providerId === 'password');
+
+  async function run() {
+    if (!user || !profile) return;
+    setBusy(true); setError('');
+    try {
+      if (usesPassword) await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email!, pw));
+      else await reauthenticateWithPopup(user, new GoogleAuthProvider());
+      await deleteUserBoards(user.uid);
+      await deleteDoc(doc(db, 'usernames', profile.username));
+      await deleteDoc(doc(db, 'users', user.uid));
+      await deleteUser(auth.currentUser!);
+    } catch (e) { setError(authMessage(e)); setBusy(false); }
+  }
+
+  return (
+    <Modal title="Delete account?" onClose={onClose}>
+      <p style={{ margin: '10px 0 14px' }}>Your profile, boards and saved items will be permanently erased. This cannot be undone.</p>
+      {usesPassword && (<><label className="f" htmlFor="dpw">Confirm your password</label><input className="input" id="dpw" type="password" autoComplete="current-password" value={pw} onChange={e => setPw(e.target.value)} /></>)}
+      <p className="err" role="alert">{error}</p>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn ghost" onClick={onClose}>Cancel</button>
+        <button className="btn danger" onClick={run} disabled={busy || (usesPassword && !pw)}>{busy ? 'Deleting…' : 'Delete everything'}</button>
+      </div>
+    </Modal>
+  );
+}
+
+export function Profile() {
+  const { user, profile, patch, logout } = useAuth();
+  const { boards } = useBoards();
+  const prefs = usePrefs();
+  const ui = useItemUI();
+  const [tab, setTab] = useState<'boards' | 'saved' | 'friends' | 'settings'>('boards');
+  const [modal, setModal] = useState<'edit' | 'delete' | null>(null);
+  const people = usePeople(profile?.friends ?? [], user?.uid ?? '');
+
+  if (!profile || !user) return null;
+  const pub = boards.filter(b => b.visibility === 'public');
+  const saved = profile.bookmarks.map(id => ITEM[id]).filter(Boolean);
+  const friends = profile.friends.map(id => people[id] ?? SAMPLE_BY_ID[id]).filter(Boolean);
+  const tabs = [['boards', 'Public boards'], ['saved', 'Saved'], ['friends', 'Friends'], ['settings', 'Settings']] as const;
+
+  return (
+    <>
+      <div className="ph">
+        <Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={96} />
+        <div className="grow" style={{ minWidth: 240 }}>
+          <h1 style={{ fontSize: 30 }}>{profile.name}</h1>
+          <p className="sub">@{profile.username}{profile.private ? ' · private' : ''}</p>
+          {profile.bio && <p style={{ marginTop: 8, maxWidth: 520 }}>{profile.bio}</p>}
+          <div className="chips" style={{ flexWrap: 'wrap', marginTop: 12 }}>{profile.interests.map(i => <span key={i} className="chip on">{i}</span>)}</div>
+          <div className="stats">
+            <div><b>{pub.length}</b><span>Public boards</span></div>
+            <div><b>{saved.length}</b><span>Saved</span></div>
+            <div><b>{profile.friends.length}</b><span>Friends</span></div>
+          </div>
+        </div>
+        <button className="btn" onClick={() => setModal('edit')}><Icon name="edit" size={16} /> Edit profile</button>
+      </div>
+
+      <div className="tabs" role="tablist">
+        {tabs.map(([k, l]) => <button key={k} className="tab" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
+      </div>
+
+      {tab === 'boards' && (pub.length ? (
+        <div className="bgrid">{pub.map(b => (
+          <button key={b.id} className="bc" onClick={() => go('boards', b.id)}>
+            <div className="cv"><img src={coverSrc(b.cover)} alt="" /><span className="t">{b.name}</span></div>
+            <div className="m"><span>{b.pinCount} items</span><span className="row" style={{ gap: 6 }}><Icon name="globe" size={14} /> public</span></div>
+          </button>
+        ))}</div>
+      ) : <div className="empty">No public boards yet. Make a board public from its Edit screen.</div>)}
+
+      {tab === 'saved' && (saved.length ? (
+        <div className="masonry">{saved.map(it => <FeedCard key={it.id} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} />)}</div>
+      ) : <div className="empty">Bookmark things in your Feed and they show up here.</div>)}
+
+      {tab === 'friends' && (friends.length ? (
+        <div className="ug">{friends.map(p => (
+          <div className="uc" key={p.id}><Avatar name={p.name} hue={p.hue} photo={p.photo} size={52} /><div className="grow"><b>{p.name}</b><span className="sub" style={{ display: 'block', fontSize: 13 }}>@{p.username}</span></div></div>
+        ))}</div>
+      ) : <div className="empty">No friends yet — that is fine, YourSpace works great solo.</div>)}
+
+      {tab === 'settings' && (
+        <div className="ug" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', alignItems: 'start' }}>
+          <div className="card">
+            <h3>Privacy</h3>
+            <div className="row between" style={{ marginTop: 12 }}>
+              <span>Private profile<br /><span className="sub">Only friends see your boards (enforced in Phase 2)</span></span>
+              <button className="sw2" aria-pressed={profile.private} aria-label="Private profile" onClick={() => patch({ private: !profile.private })} />
+            </div>
+          </div>
+          <div className="card prem">
+            <h3><Icon name="crown" size={17} /> YourSpace Premium</h3>
+            <p className="sub" style={{ margin: '6px 0 12px' }}>Advanced feed controls (mute keywords) and accent themes. The free app stays fully usable.</p>
+            <div className="row between"><span>Premium (demo toggle)</span><button className="sw2" aria-pressed={prefs.premium} aria-label="Premium demo" onClick={() => prefs.setPremium(!prefs.premium)} /></div>
+            <p className="eyebrow" style={{ margin: '16px 0 8px' }}>Accent theme</p>
+            <div className={`dots ${prefs.premium ? '' : 'lock'}`}>
+              {ACCENTS.map(([a, c]) => <button key={a} style={{ background: c }} disabled={!prefs.premium} aria-label={`${a} theme`} aria-pressed={prefs.accent === a} onClick={() => prefs.setAccent(a)} />)}
+            </div>
+          </div>
+          <div className="card">
+            <h3>Account</h3>
+            <p className="sub" style={{ margin: '6px 0 12px' }}>{user.email}</p>
+            <div className="row wrap">
+              <button className="btn" onClick={logout}>Log out</button>
+              <button className="btn danger" onClick={() => setModal('delete')}>Delete account</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modal === 'edit' && <EditProfile onClose={() => setModal(null)} />}
+      {modal === 'delete' && <DeleteAccount onClose={() => setModal(null)} />}
+      {ui.modals}
+    </>
+  );
+}

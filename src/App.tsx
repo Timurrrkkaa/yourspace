@@ -1,0 +1,88 @@
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { BoardsProvider } from './context/BoardsContext';
+import { PrefsProvider } from './context/PrefsContext';
+import { ToastProvider } from './context/ToastContext';
+import { Icon, type IconName } from './components/Icon';
+import { Welcome } from './pages/Welcome';
+import { Setup } from './pages/Setup';
+import { Today } from './pages/Today';
+import { Boards } from './pages/Boards';
+import { Feed } from './pages/Feed';
+import { Social } from './pages/Social';
+import { Profile } from './pages/Profile';
+import { go, useRoute, type Page } from './lib/router';
+
+const NAV: [Page, string, IconName][] = [
+  ['today', 'Today', 'sun'], ['boards', 'Boards', 'grid'], ['feed', 'Feed', 'compass'], ['social', 'Social', 'users'], ['profile', 'Profile', 'user'],
+];
+
+function NavButtons({ page }: { page: Page }) {
+  return (
+    <>
+      {NAV.map(([k, label, icon]) => (
+        <button key={k} className="navbtn" aria-current={page === k ? 'page' : undefined} onClick={() => go(k)}>
+          <Icon name={icon} size={21} /><span>{label}</span>
+        </button>
+      ))}
+    </>
+  );
+}
+
+function Shell() {
+  const { page, id } = useRoute();
+  return (
+    <BoardsProvider>
+      <div className="app">
+        <aside className="side" aria-label="Main navigation">
+          <div className="logo"><i aria-hidden="true">✦</i>YourSpace</div>
+          <nav style={{ display: 'grid', gap: 4 }}><NavButtons page={page} /></nav>
+          <p className="tag">Discover. Save. Share.</p>
+        </aside>
+        <div>
+          <div className="topbar"><div className="logo"><i aria-hidden="true">✦</i>YourSpace</div></div>
+          <main className="main" key={page}>
+            <div className="page">
+              {page === 'today' && <Today />}
+              {page === 'boards' && <Boards id={id} />}
+              {page === 'feed' && <Feed />}
+              {page === 'social' && <Social />}
+              {page === 'profile' && <Profile />}
+            </div>
+          </main>
+        </div>
+      </div>
+      <nav className="bottom" aria-label="Main navigation"><NavButtons page={page} /></nav>
+    </BoardsProvider>
+  );
+}
+
+function Gate() {
+  const { configured, user, profile, loading } = useAuth();
+  if (!configured) {
+    return (
+      <div className="wl-main min-h-screen">
+        <div className="wl-in">
+          <div className="logo big"><i aria-hidden="true">✦</i>YourSpace</div>
+          <h1 style={{ fontSize: 28 }}>Firebase is not configured</h1>
+          <p className="sub" style={{ marginTop: 8 }}>Copy <code>.env.example</code> to <code>.env</code>, fill in your Firebase web app config, then restart the dev server.</p>
+        </div>
+      </div>
+    );
+  }
+  if (loading) return <div className="min-h-screen grid place-items-center"><span className="sub">Loading…</span></div>;
+  if (!user) return <Welcome />;
+  if (!profile) return <Setup />;
+  return <Shell />;
+}
+
+export default function App() {
+  return (
+    <ToastProvider>
+      <PrefsProvider>
+        <AuthProvider>
+          <Gate />
+        </AuthProvider>
+      </PrefsProvider>
+    </ToastProvider>
+  );
+}

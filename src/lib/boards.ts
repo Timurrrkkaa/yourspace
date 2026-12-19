@@ -1,0 +1,96 @@
+import {
+  addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocs, increment, query,
+  updateDoc, where, writeBatch,
+} from 'firebase/firestore';
+import { db } from './firebase';
+import type { Board, Cover, FeedItem, Pin } from '../types';
+
+export interface BoardInput {
+  name: string;
+  description: string;
+  visibility: 'public' | 'private';
+  collaborative: boolean;
+  cover: Cover;
+}
+
+const pinsOf = (boardId: string) => collection(db, 'boards', boardId, 'pins');
+
+export async function createBoardDoc(ownerId: string, data: BoardInput): Promise<string> {
+  const ref = await addDoc(collection(db, 'boards'), {
+    ...data,
+    ownerId,
+    pinCount: 0,
+    savedSrc: [],
+    createdAt: Date.now(),
+  });
+  return ref.id;
+}
+
+export const updateBoardDoc = (id: string, data: Partial<BoardInput>) => updateDoc(doc(db, 'boards', id), { ...data });
+
+async function deleteAll(refs: { ref: import('firebase/firestore').DocumentReference }[]) {
+  for (let i = 0; i < refs.length; i += 400) {
+    const batch = writeBatch(db);
+    refs.slice(i, i + 400).forEach(r => batch.delete(r.ref));
+    await batch.commit();
+  }
+}
+
+export async function deleteBoardDoc(id: string) {
+  const snap = await getDocs(pinsOf(id));
+  await deleteAll(snap.docs);
+  await deleteDoc(doc(db, 'boards', id));
+}
+
+/** Delete every board (and pins) owned by a user — used by "Delete account". */
+export async function deleteUserBoards(uid: string) {
+  const snap = await getDocs(query(collection(db, 'boards'), where('ownerId', '==', uid)));
+  for (const b of snap.docs) await deleteBoardDoc(b.id);
+}
+
+export async function saveItemToBoard(boardId: string, item: FeedItem) {
+  const pinRef = doc(pinsOf(boardId));
+  const batch = writeBatch(db);
+  batch.set(pinRef, {
+    src: item.id,
+    title: item.title,
+    type: item.kind === 'a' ? 'article' : item.kind === 'v' ? 'video' : 'image',
+    url: '',
+    note: '',
+    img: null,
+    seed: item.seed,
+    motif: item.motif,
+    ratio: item.ratio,
+    source: item.source,
+    createdAt: Date.now(),
+  });
+  batch.update(doc(db, 'boards', boardId), { pinCount: increment(1), savedSrc: arrayUnion(item.id) });
+  await batch.commit();
+}
+
+export async function unsaveItemFromBoard(boardId: string, itemId: string) {
+  const snap = await getDocs(query(pinsOf(boardId), where('src', '==', itemId)));
+  const batch = writeBatch(db);
+  snap.docs.forEach(d => batch.delete(d.ref));
+  batch.update(doc(db, 'boards', boardId), { pinCount: increment(-snap.size), savedSrc: arrayRemove(itemId) });
+  await batch.commit();
+}
+
+export async function addPinDoc(boardId: string, pin: Omit<Pin, 'id' | 'createdAt'>) {
+  const batch = writeBatch(db);
+  batch.set(doc(pinsOf(boardId)), { ...pin, createdAt: Date.now() });
+  batch.update(doc(db, 'boards', boardId), { pinCount: increment(1) });
+  await batch.commit();
+}
+
+export async function deletePinDoc(boardId: string, pin: Pin) {
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'boards', boardId, 'pins', pin.id));
+  batch.update(doc(db, 'boards', boardId), { pinCount: increment(-1), ...(pin.src ? { savedSrc: arrayRemove(pin.src) } : {}) });
+  await batch.commit();
+}
+
+export const setPinNote = (boardId: string, pinId: string, note: string) =>
+  updateDoc(doc(db, 'boards', boardId, 'pins', pinId), { note });
+
+export type { Board };

@@ -1,0 +1,59 @@
+# YourSpace
+
+**Discover. Save. Share.** — a personal digital space that combines a daily dashboard (Today), Pinterest-style inspiration boards (Boards), a personalised content feed (Feed), friends and messaging (Social) and a profile (Profile).
+
+Stack: React 18 · TypeScript · Tailwind CSS 4 · Vite · Firebase (Authentication + Cloud Firestore).
+
+## Getting started
+
+```bash
+npm install
+cp .env.example .env        # then fill in your Firebase web app config
+npm run dev
+```
+
+Other scripts: `npm run typecheck`, `npm run build`, `npm run preview`.
+
+## Firebase setup
+
+1. Create a project at <https://console.firebase.google.com> and register a **Web app**.
+2. **Authentication → Sign-in method**: enable *Email/Password* (and *Google* if you want the Google buttons to work).
+3. **Firestore Database**: create a database (Standard edition, an EU region, production mode).
+4. Publish the security rules from `firestore.rules` (console → Firestore → Rules, or `npx firebase-tools deploy --only firestore:rules`).
+5. Put the web config values in `.env` (see `.env.example`). These keys are not secrets; access is enforced by the Firestore rules.
+6. Before deploying, add your production domain under **Authentication → Settings → Authorized domains**.
+
+## Data model (Firestore)
+
+| Path | Content |
+|---|---|
+| `users/{uid}` | profile, interests, city, likes, bookmarks, hidden posts, reminders, friends |
+| `usernames/{username}` | `{ uid }` — reserves unique usernames |
+| `boards/{boardId}` | `ownerId`, `name`, `description`, `visibility` (`public`/`private`), `cover`, `pinCount`, `savedSrc` |
+| `boards/{boardId}/pins/{pinId}` | saved items: images, links, articles, notes |
+
+Uploaded images (avatars, covers, pins) are resized client-side and stored as small JPEG data URLs inside the documents (1 MiB limit per document). Move to Cloud Storage when larger media is needed (requires the Blaze plan).
+
+## Project structure
+
+```
+src/
+  context/   Auth, Boards, Prefs (device-level), Toast providers
+  pages/     Welcome, Setup (profile creation), Today, Boards, Feed, Social, Profile
+  components/ Icon, Avatar, Modal, feed cards and save/share flows
+  lib/       firebase init, boards API, weather (Open-Meteo), generated artwork, router
+  data/      sample feed, sample people, World in 5 snapshot
+```
+
+## Status and roadmap
+
+Working now (PRD Phase 1): registration, login, Google sign-in, password reset, profile creation, Today (live weather, reminders, World in 5, daily discovery), boards (create/edit/delete, covers, public/private, images/links/articles/notes), Feed (interest-based ranking, infinite scroll, like, bookmark, save to board, hide, not interested, follow topics), Social (friend list, discover, public profiles), Profile (edit, saved, settings, delete account).
+
+Known limits / next steps:
+
+- **Feed content and imagery are samples** (generated artwork, fictional sources). Connect a photo API (Unsplash/Pexels) and a content source.
+- **World in 5 is a dated snapshot** (18 Dec 2026). Replace with a daily pipeline (scheduled Cloud Function reading news APIs/RSS, writing to Firestore).
+- **Messaging is a local mock**; real-time chat (Firestore listeners) is Phase 2, as are collaborative boards and enforcement of private profiles.
+- **Premium is a local demo toggle.** Use a server-verified subscription (e.g. Stripe + Cloud Functions) before charging users.
+- Friend connections are one-directional (your own `friends` list); friend requests and acceptance come with Phase 2.
+- Tests: the code type-checks and builds, and pages were smoke-tested against a mocked Firebase. Run it against your real project and test the rules with the Firebase emulator before launch.

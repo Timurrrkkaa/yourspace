@@ -1,0 +1,168 @@
+import { useState, type ReactNode } from 'react';
+import { art } from '../lib/art';
+import { hash } from '../lib/hash';
+import { BLURB } from '../data/feed';
+import { useAuth } from '../context/AuthContext';
+import { useBoards } from '../context/BoardsContext';
+import { useToast } from '../context/ToastContext';
+import { COVERS, coverSrc } from '../lib/cover';
+import { createBoardDoc, saveItemToBoard, unsaveItemFromBoard } from '../lib/boards';
+import { Icon } from './Icon';
+import { Modal } from './Modal';
+import type { FeedItem } from '../types';
+
+export const itemArt = (it: FeedItem, w = 400) => art(it.seed, it.motif, w, Math.round(w * it.ratio));
+const kindLabel = (k: FeedItem['kind']) => (k === 'a' ? 'Article' : k === 'v' ? 'Video' : 'Image');
+
+interface CardProps {
+  item: FeedItem;
+  onOpen: () => void;
+  onSave: () => void;
+  onShare: () => void;
+  onMore?: () => void;
+}
+
+export function FeedCard({ item, onOpen, onSave, onShare, onMore }: CardProps) {
+  const { profile, toggleLike, toggleBookmark } = useAuth();
+  const liked = !!profile?.liked.includes(item.id);
+  const saved = !!profile?.bookmarks.includes(item.id);
+  return (
+    <article className="mc">
+      <div className="im" role="button" tabIndex={0} aria-label={`Open ${item.title}`} style={{ aspectRatio: `1/${item.ratio}` }}
+        onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen(); }}>
+        <img src={itemArt(item)} alt="" loading="lazy" />
+        {item.kind === 'v' && <span className="play"><span><Icon name="play" size={20} /></span></span>}
+        <span className="badge">{item.kind === 'v' ? `${item.dur} · ` : ''}{item.cat}</span>
+      </div>
+      <button className="btn pri sm savebtn" onClick={onSave}>Save</button>
+      <div className="body">
+        <button className="ttl" onClick={onOpen}>{item.title}</button>
+        <p className="meta">{item.source} · {kindLabel(item.kind)}</p>
+      </div>
+      <div className="acts">
+        <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => toggleLike(item)}><Icon name="heart" /></button>
+        <button className={`ib ${saved ? 'on' : ''}`} aria-pressed={saved} aria-label="Bookmark" onClick={() => toggleBookmark(item.id)}><Icon name="bookmark" /></button>
+        <button className="ib" aria-label="Share" onClick={onShare}><Icon name="share" /></button>
+        {onMore && <button className="ib" style={{ marginLeft: 'auto' }} aria-label="More options" onClick={onMore}><Icon name="more" /></button>}
+      </div>
+    </article>
+  );
+}
+
+function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose: () => void; onSave: () => void; onShare: () => void }) {
+  const { profile, toggleLike, toggleBookmark } = useAuth();
+  const toast = useToast();
+  const liked = !!profile?.liked.includes(item.id);
+  const saved = !!profile?.bookmarks.includes(item.id);
+  return (
+    <Modal wide title={item.cat} onClose={onClose}>
+      <div className="hero" style={{ marginTop: 10 }}><img src={art(item.seed, item.motif, 600, 520)} alt="" /></div>
+      <h2 style={{ fontSize: 22 }}>{item.title}</h2>
+      <p className="sub" style={{ margin: '6px 0 10px' }}>{item.source} · {kindLabel(item.kind)}{item.kind === 'v' ? ` · ${item.dur}` : ''}</p>
+      <p>{BLURB[item.cat]}</p>
+      <div className="row wrap" style={{ marginTop: 18 }}>
+        <button className="btn pri" onClick={onSave}><Icon name="plus" size={16} /> Save to board</button>
+        <button className="btn" onClick={() => toast('Sample content — real sources arrive with the content API')}><Icon name="ext" size={16} /> View original source</button>
+        <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => toggleLike(item)}><Icon name="heart" /></button>
+        <button className={`ib ${saved ? 'on' : ''}`} aria-pressed={saved} aria-label="Bookmark" onClick={() => toggleBookmark(item.id)}><Icon name="bookmark" /></button>
+        <button className="ib" aria-label="Share" onClick={onShare}><Icon name="share" /></button>
+      </div>
+    </Modal>
+  );
+}
+
+function SaveSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
+  const { user } = useAuth();
+  const { boards } = useBoards();
+  const toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [name, setName] = useState('');
+
+  async function toggle(id: string, bName: string, on: boolean) {
+    setBusy(id);
+    try {
+      if (on) { await unsaveItemFromBoard(id, item.id); toast(`Removed from ${bName}`); }
+      else { await saveItemToBoard(id, item); toast(`Saved to ${bName}`); }
+    } catch { toast('Could not update the board. Please try again.'); } finally { setBusy(null); }
+  }
+
+  async function create() {
+    const n = name.trim();
+    if (!n || !user) return;
+    setBusy('new');
+    try {
+      const id = await createBoardDoc(user.uid, { name: n, description: '', visibility: 'private', collaborative: false, cover: COVERS[hash(n) % COVERS.length] });
+      await saveItemToBoard(id, item);
+      toast(`Saved to new board “${n}”`);
+      onClose();
+    } catch { toast('Could not create the board. Please try again.'); setBusy(null); }
+  }
+
+  return (
+    <Modal title="Save to board" onClose={onClose}>
+      <div className="row" style={{ margin: '12px 0' }}>
+        <img src={itemArt(item, 120)} alt="" style={{ width: 52, height: 52, borderRadius: 12, objectFit: 'cover' }} />
+        <b>{item.title}</b>
+      </div>
+      {boards.map(b => {
+        const on = b.savedSrc.includes(item.id);
+        return (
+          <button key={b.id} className="sr" disabled={busy === b.id} onClick={() => toggle(b.id, b.name, on)}>
+            <img src={coverSrc(b.cover, 120, 120)} alt="" />
+            <span className="grow"><b>{b.name}</b><br /><span className="sub">{b.pinCount} items · {b.visibility}</span></span>
+            <span className={`btn sm ${on ? 'pri' : ''}`}>{on ? <><Icon name="check" size={14} /> Saved</> : 'Save'}</span>
+          </button>
+        );
+      })}
+      <form className="row" style={{ marginTop: 14 }} onSubmit={e => { e.preventDefault(); create(); }}>
+        <input className="input" placeholder="New board name" maxLength={40} aria-label="New board name" value={name} onChange={e => setName(e.target.value)} />
+        <button className="btn pri sm" disabled={busy === 'new'}>Create</button>
+      </form>
+    </Modal>
+  );
+}
+
+function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
+  const { profile, hideItem, notInterested, toggleInterest } = useAuth();
+  const toast = useToast();
+  const follows = !!profile?.interests.includes(item.cat);
+  const act = (fn: () => Promise<void>, msg: string) => async () => { onClose(); try { await fn(); toast(msg); } catch { toast('Something went wrong.'); } };
+  return (
+    <Modal title="Options" onClose={onClose}>
+      <div style={{ marginTop: 8 }}>
+        <button className="sr" onClick={act(() => hideItem(item.id), 'Post hidden')}><Icon name="eyeoff" /><span className="grow"><b>Hide this post</b></span></button>
+        <button className="sr" onClick={act(() => notInterested(item), `We will show less ${item.cat}`)}><Icon name="ban" /><span className="grow"><b>Not interested in {item.cat}</b><br /><span className="sub">Show less like this</span></span></button>
+        <button className="sr" onClick={act(() => toggleInterest(item.cat), follows ? `Unfollowed ${item.cat}` : `Following ${item.cat}`)}><Icon name="plus" /><span className="grow"><b>{follows ? 'Unfollow' : 'Follow'} topic: {item.cat}</b></span></button>
+        <button className="sr" onClick={act(async () => {}, 'Sample content — real sources arrive with the content API')}><Icon name="ext" /><span className="grow"><b>View original source</b></span></button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Shared open / save / more / share flows for feed items. Render `modals` once in the page. */
+export function useItemUI() {
+  const [view, setView] = useState<{ kind: 'open' | 'save' | 'more'; item: FeedItem } | null>(null);
+  const toast = useToast();
+  const close = () => setView(null);
+
+  async function share(item: FeedItem) {
+    const url = `${window.location.origin}${window.location.pathname}#feed`;
+    try {
+      if (navigator.share) await navigator.share({ title: item.title, url });
+      else { await navigator.clipboard.writeText(`${item.title} — ${url}`); toast('Link copied'); }
+    } catch { /* user cancelled */ }
+  }
+
+  let modals: ReactNode = null;
+  if (view?.kind === 'open') modals = <ItemModal item={view.item} onClose={close} onSave={() => setView({ kind: 'save', item: view.item })} onShare={() => share(view.item)} />;
+  if (view?.kind === 'save') modals = <SaveSheet item={view.item} onClose={close} />;
+  if (view?.kind === 'more') modals = <MoreSheet item={view.item} onClose={close} />;
+
+  return {
+    open: (item: FeedItem) => setView({ kind: 'open', item }),
+    save: (item: FeedItem) => setView({ kind: 'save', item }),
+    more: (item: FeedItem) => setView({ kind: 'more', item }),
+    share,
+    modals,
+  };
+}

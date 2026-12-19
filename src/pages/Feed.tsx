@@ -1,0 +1,96 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { usePrefs } from '../context/PrefsContext';
+import { FeedCard, useItemUI } from '../components/feed';
+import { Icon } from '../components/Icon';
+import { Modal } from '../components/Modal';
+import { CATS, FEED } from '../data/feed';
+import { hash } from '../lib/hash';
+import type { Category, FeedItem } from '../types';
+
+export function Feed() {
+  const { profile, toggleInterest } = useAuth();
+  const prefs = usePrefs();
+  const ui = useItemUI();
+  const [cat, setCat] = useState<'All' | Category>('All');
+  const [q, setQ] = useState('');
+  const [count, setCount] = useState(12);
+  const [custom, setCustom] = useState(false);
+  const sentinel = useRef<HTMLDivElement>(null);
+
+  // Rank once per filter change so liking a post does not reshuffle the feed.
+  const interestsKey = profile?.interests.join(',') ?? '';
+  const list = useMemo<FeedItem[]>(() => {
+    if (!profile) return [];
+    let l = FEED.filter(i => !profile.hidden.includes(i.id))
+      .map(i => ({ i, s: (profile.interests.includes(i.cat) ? 3 : 0) + (profile.catAdj[i.cat] ?? 0) + (hash(i.id + 'x') % 100) / 70 }))
+      .sort((a, b) => b.s - a.s).map(x => x.i);
+    if (cat !== 'All') l = l.filter(i => i.cat === cat);
+    const query = q.trim().toLowerCase();
+    if (query) l = l.filter(i => `${i.title} ${i.cat} ${i.source}`.toLowerCase().includes(query));
+    if (prefs.premium && prefs.mute.trim()) {
+      const words = prefs.mute.toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+      l = l.filter(i => !words.some(w => i.title.toLowerCase().includes(w)));
+    }
+    return l;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cat, q, interestsKey, profile?.hidden.length, prefs.premium, prefs.mute]);
+
+  useEffect(() => { setCount(12); }, [cat, q]);
+
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !list.length) return;
+    const io = new IntersectionObserver(en => { if (en[0].isIntersecting) setCount(c => c + 8); }, { rootMargin: '600px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [list.length]);
+
+  if (!profile) return null;
+  const shown = list.length ? Array.from({ length: count }, (_, i) => list[i % list.length]) : [];
+
+  return (
+    <>
+      <header className="hd">
+        <div><p className="eyebrow">For you</p><h1>Feed</h1></div>
+        <button className="btn" onClick={() => setCustom(true)}><Icon name="sliders" size={16} /> Customize</button>
+      </header>
+      <div className="row wrap" style={{ marginBottom: 12 }}>
+        <div className="search">
+          <span aria-hidden="true"><Icon name="search" size={18} /></span>
+          <input className="input" type="search" placeholder="Search the feed" aria-label="Search the feed" value={q} onChange={e => setQ(e.target.value)} />
+        </div>
+      </div>
+      <div className="chips" role="group" aria-label="Filter by category">
+        {(['All', ...CATS] as const).map(c => (
+          <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}{c !== 'All' && profile.interests.includes(c) ? ' ★' : ''}</button>
+        ))}
+      </div>
+      <div style={{ height: 14 }} />
+      <div className="masonry">
+        {shown.map((it, i) => (
+          <FeedCard key={`${it.id}-${i}`} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />
+        ))}
+      </div>
+      {list.length === 0
+        ? <div className="empty">Nothing here. Try another category or search.</div>
+        : <div className="sentinel" ref={sentinel}>Loading more…</div>}
+
+      {custom && (
+        <Modal title="Customize your Feed" subtitle="Follow topics you care about. Your Feed adapts to what you follow, like and hide." onClose={() => setCustom(false)}>
+          <div className="chips" style={{ flexWrap: 'wrap', marginTop: 14 }}>
+            {CATS.map(c => <button key={c} className="chip" aria-pressed={profile.interests.includes(c)} onClick={() => toggleInterest(c)}>{c}</button>)}
+          </div>
+          <div className={`card ${prefs.premium ? '' : 'lock'}`} style={{ marginTop: 18, padding: 16 }}>
+            <div className="row between"><b><Icon name="crown" size={16} /> Mute keywords</b>{!prefs.premium && <span className="proto">Premium</span>}</div>
+            <p className="sub" style={{ margin: '4px 0 10px' }}>Hide posts with words you do not want to see (comma separated).</p>
+            <input className="input" placeholder="e.g. crypto, celebrity" aria-label="Muted keywords" disabled={!prefs.premium} value={prefs.mute} onChange={e => prefs.setMute(e.target.value)} />
+            {!prefs.premium && <button className="btn sm pri" style={{ marginTop: 10 }} onClick={() => prefs.setPremium(true)}>Try Premium (demo)</button>}
+          </div>
+          <div className="row" style={{ marginTop: 20, justifyContent: 'flex-end' }}><button className="btn pri" onClick={() => setCustom(false)}>Done</button></div>
+        </Modal>
+      )}
+      {ui.modals}
+    </>
+  );
+}
