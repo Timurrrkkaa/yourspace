@@ -3,7 +3,7 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { useToast } from '../context/ToastContext';
 import { useChatsCtx } from '../context/ChatsContext';
-import { enablePush, pushStatus, type PushStatus } from '../lib/push';
+import { enablePush, pushStatus, testPush, type PushStatus } from '../lib/push';
 import { chatIdFor, sendMessage, useMessages, type Chat } from '../lib/chat';
 import type { Person } from '../types';
 
@@ -54,6 +54,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const banner = ps && (
     <div className="card row between wrap" style={{ padding: 14, marginBottom: 12 }}>
       <span style={{ opacity: ps === 'on' ? 0.7 : 1 }}>{msgFor[ps]}</span>
+      {ps === 'on' && <button className="btn sm" onClick={() => testPush().then(m => toast(m)).catch(() => toast('Test failed: could not reach the server.'))}>Send test</button>}
       {ps === 'off' && <button className="btn sm pri" onClick={turnOn}>Turn on notifications</button>}
     </div>
   );

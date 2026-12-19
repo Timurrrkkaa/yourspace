@@ -24,8 +24,9 @@ export default async function handler(req: any, res: any) {
   if (!pub || !priv || !API_KEY || !PROJECT) { res.status(503).json({ error: 'Push not configured' }); return; }
 
   const token = String(req.headers.authorization ?? '').replace(/^Bearer /i, '');
+  const isTest = req.body?.test === true;
   const chatId = String(req.body?.chatId ?? '');
-  if (!token || !/^[A-Za-z0-9_-]{10,200}$/.test(chatId)) { res.status(400).json({ error: 'Bad request' }); return; }
+  if (!token || (!isTest && !/^[A-Za-z0-9_-]{10,200}$/.test(chatId))) { res.status(400).json({ error: 'Bad request' }); return; }
 
   // 1. Who is calling?
   const who = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${API_KEY}`, {
@@ -33,6 +34,20 @@ export default async function handler(req: any, res: any) {
   });
   const uid: string | undefined = who.ok ? ((await who.json()) as { users?: { localId: string }[] }).users?.[0]?.localId : undefined;
   if (!uid) { res.status(401).json({ error: 'Not signed in' }); return; }
+
+  if (isTest) {
+    // Self-test: push to the caller's own devices and report what happened.
+    const mine = await getDoc(`pushSubs/${uid}`, token);
+    const list = (mine?.fields?.subs?.arrayValue?.values ?? []).map(str).filter(Boolean).slice(-5);
+    setVapidDetails('mailto:noreply@yourspace.app', pub, priv);
+    const out = await Promise.allSettled(list.map(s => sendNotification(JSON.parse(s), JSON.stringify({ title: 'YourSpace', body: 'Test notification: it works!', tag: 'test', url: '/#social' }), { TTL: 600 })));
+    res.status(200).json({
+      saved: list.length,
+      sent: out.filter(r => r.status === 'fulfilled').length,
+      errors: out.flatMap(r => (r.status === 'rejected' ? [String((r.reason as { statusCode?: number; message?: string }).statusCode ?? (r.reason as Error).message)] : [])),
+    });
+    return;
+  }
 
   // 2. The chat must exist, include the caller, and the caller must have just written the last message.
   const chat = await getDoc(`chats/${chatId}`, token);

@@ -34,6 +34,20 @@ export async function enablePush(uid: string): Promise<'granted' | 'denied' | 'd
   return perm;
 }
 
+/** Ask the server to push a test notification to this user's own devices; returns a readable result. */
+export async function testPush(): Promise<string> {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) return 'Not signed in.';
+  const r = await fetch('/api/notify', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify({ test: true }) });
+  if (r.status === 503) return 'Server: push keys are missing in Vercel (VAPID_PRIVATE_KEY / VITE_VAPID_PUBLIC_KEY / Firebase vars). Add them, then Redeploy.';
+  if (r.status === 404) return 'Server: /api/notify not found. The last deployment may have failed.';
+  if (!r.ok) return `Server error ${r.status}.`;
+  const d = (await r.json()) as { saved: number; sent: number; errors: string[] };
+  if (d.saved === 0) return 'No subscription saved in Firebase for you. Publish the latest firestore.rules, then turn notifications off and on again.';
+  if (d.sent === 0) return `Push was refused by the browser service (${d.errors.join(', ') || 'unknown'}). Click Turn on again.`;
+  return `Sent to ${d.sent} device(s). If nothing shows, check macOS/Windows notification settings and Focus mode.`;
+}
+
 /** Tell the server to push the message we just wrote. Fire and forget. */
 export async function notifyPush(chatId: string) {
   try {
