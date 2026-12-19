@@ -1,0 +1,40 @@
+import { collection, doc, limit, onSnapshot, orderBy, query, where, writeBatch } from 'firebase/firestore';
+import { useEffect, useState } from 'react';
+import { db } from './firebase';
+
+export interface Chat { id: string; members: string[]; lastMessage: string; lastAt: number; lastFrom: string }
+export interface Message { id: string; from: string; text: string; createdAt: number }
+
+export const chatIdFor = (a: string, b: string) => [a, b].sort().join('_');
+
+export async function sendMessage(me: string, other: string, text: string) {
+  const id = chatIdFor(me, other);
+  const now = Date.now();
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'chats', id), { members: [me, other].sort(), lastMessage: text.slice(0, 120), lastAt: now, lastFrom: me }, { merge: true });
+  batch.set(doc(collection(db, 'chats', id, 'messages')), { from: me, text, createdAt: now });
+  await batch.commit();
+}
+
+export function useChats(uid: string) {
+  const [chats, setChats] = useState<Chat[]>([]);
+  useEffect(() => {
+    if (!uid) return;
+    return onSnapshot(query(collection(db, 'chats'), where('members', 'array-contains', uid)), snap => {
+      setChats(snap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Chat, 'id'>) })).sort((a, b) => b.lastAt - a.lastAt));
+    }, e => console.error('chats', e));
+  }, [uid]);
+  return chats;
+}
+
+export function useMessages(chatId: string | null) {
+  const [msgs, setMsgs] = useState<Message[]>([]);
+  useEffect(() => {
+    setMsgs([]);
+    if (!chatId) return;
+    return onSnapshot(query(collection(db, 'chats', chatId, 'messages'), orderBy('createdAt', 'asc'), limit(300)), snap => {
+      setMsgs(snap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Message, 'id'>) })));
+    }, () => setMsgs([]));
+  }, [chatId]);
+  return msgs;
+}

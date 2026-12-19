@@ -64,4 +64,4 @@ Known limits / next steps:
 `api/news.ts` is a Vercel serverless function that reads public RSS feeds (BBC News, BBC Sport, The Guardian),
 returns clean JSON and is cached for 30 minutes. Feed, "World in 5" and "Daily discovery" all use it, so content
 refreshes by itself. It only exists on Vercel (use `vercel dev` locally). Feed list: edit `SOURCES` in `api/news.ts`.
-Social shows real members only; messaging is not built yet.
+Social shows real members only. Messaging is real-time (Firestore `chats/{uidA_uidB}/messages`); re-publish `firestore.rules` after pulling.

@@ -7,6 +7,8 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { coverSrc } from '../lib/cover';
+import { useChats } from '../lib/chat';
+import { Messages } from './Messages';
 import type { Board, Person, UserDoc } from '../types';
 
 const toPerson = (id: string, d: Partial<UserDoc>): Person => ({
@@ -45,7 +47,7 @@ export function usePeople(friendIds: string[], selfId: string) {
   return real;
 }
 
-function PersonModal({ p, isFriend, onToggle, onClose }: { p: Person; isFriend: boolean; onToggle: () => void; onClose: () => void }) {
+function PersonModal({ p, isFriend, onToggle, onMessage, onClose }: { p: Person; isFriend: boolean; onToggle: () => void; onMessage: () => void; onClose: () => void }) {
   const [boards, setBoards] = useState<Board[] | null>(null);
   useEffect(() => {
     getDocs(query(collection(db, 'boards'), where('ownerId', '==', p.id), where('visibility', '==', 'public')))
@@ -62,6 +64,7 @@ function PersonModal({ p, isFriend, onToggle, onClose }: { p: Person; isFriend: 
       {p.bio && <p style={{ margin: '14px 0' }}>{p.bio}</p>}
       <div className="chips" style={{ flexWrap: 'wrap' }}>{p.interests.map(i => <span key={i} className="chip on">{i}</span>)}</div>
       <div className="row wrap" style={{ margin: '16px 0' }}>
+        <button className="btn pri" onClick={onMessage}><Icon name="msg" size={16} /> Message</button>
         <button className={`btn ${isFriend ? '' : 'pri'}`} onClick={onToggle}>{isFriend ? 'Remove friend' : <><Icon name="uplus" size={16} /> Add friend</>}</button>
       </div>
       <h3 style={{ marginBottom: 10 }}>Public boards</h3>
@@ -78,18 +81,22 @@ function PersonModal({ p, isFriend, onToggle, onClose }: { p: Person; isFriend: 
 export function Social() {
   const { user, profile, patch } = useAuth();
   const toast = useToast();
-  const [tab, setTab] = useState<'friends' | 'discover'>('friends');
+  const [tab, setTab] = useState<'friends' | 'discover' | 'messages'>('friends');
   const [q, setQ] = useState('');
   const [view, setView] = useState<Person | null>(null);
+  const [chatWith, setChatWith] = useState<string | null>(null);
+  const chats = useChats(user?.uid ?? '');
 
   const friendIds = profile?.friends ?? [];
-  const real = usePeople(friendIds, user?.uid ?? '');
+  const partnerIds = chats.map(c => c.members.find(m => m !== user?.uid) ?? '').filter(Boolean);
+  const real = usePeople([...friendIds, ...partnerIds], user?.uid ?? '');
   const friends = friendIds.map(id => real[id]).filter(Boolean);
   const discover = Object.values(real).filter(p => !friendIds.includes(p.id));
   const match = (p: Person) => { const s = q.trim().toLowerCase(); return !s || `${p.name} ${p.username} ${p.interests.join(' ')}`.toLowerCase().includes(s); };
   if (!profile) return null;
 
   const addFriend = async (p: Person) => { try { await patch({ friends: arrayUnion(p.id) }); toast(`${p.name} added`); } catch { toast('Could not add friend.'); } };
+  const openChat = (id: string) => { setChatWith(id); setTab('messages'); setView(null); };
   const removeFriend = async (p: Person) => { try { await patch({ friends: arrayRemove(p.id) }); toast(`${p.name} removed`); } catch { toast('Could not remove friend.'); } };
 
   const card = (p: Person) => {
@@ -103,20 +110,20 @@ export function Social() {
           <span className="sub" style={{ fontSize: 13 }}>@{p.username}{shared.length ? ' · ' + shared.join(', ') : ''}</span>
         </div>
         {isF
-          ? <button className="ib" aria-label="Remove friend" onClick={() => removeFriend(p)}><Icon name="ucheck" /></button>
+          ? <><button className="ib" aria-label={`Message ${p.name}`} onClick={() => openChat(p.id)}><Icon name="msg" /></button><button className="ib" aria-label="Remove friend" onClick={() => removeFriend(p)}><Icon name="ucheck" /></button></>
           : <button className="btn sm pri" onClick={() => addFriend(p)}><Icon name="uplus" size={15} /> Add</button>}
       </div>
     );
   };
 
-  const tabs = [['friends', `Friends (${friendIds.length})`], ['discover', 'Discover']] as const;
+  const tabs = [['friends', `Friends (${friendIds.length})`], ['discover', 'Discover'], ['messages', 'Messages']] as const;
   const list = (tab === 'friends' ? friends : discover).filter(match);
 
   return (
     <>
       <header className="hd">
         <div><p className="eyebrow">Community</p><h1>Social</h1></div>
-        {(
+        {tab !== 'messages' && (
           <div className="search">
             <span aria-hidden="true"><Icon name="search" size={18} /></span>
             <input className="input" type="search" placeholder="Search people" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} />
@@ -127,12 +134,14 @@ export function Social() {
         {tabs.map(([k, l]) => <button key={k} className="tab" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
       </div>
 
-      {(list.length
+      {tab !== 'messages' && (list.length
         ? <div className="ug">{list.map(card)}</div>
         : <div className="empty">{tab === 'friends' ? 'No friends yet — YourSpace works great solo. Try Discover.' : 'No other members yet. Share YourSpace with your friends so they can join.'}</div>)}
 
+      {tab === 'messages' && user && <Messages selfId={user.uid} chats={chats} people={real} current={chatWith} onSelect={setChatWith} />}
+
       {view && <PersonModal p={view} isFriend={friendIds.includes(view.id)} onClose={() => setView(null)}
-        onToggle={() => (friendIds.includes(view.id) ? removeFriend(view) : addFriend(view))} />}
+        onToggle={() => (friendIds.includes(view.id) ? removeFriend(view) : addFriend(view))} onMessage={() => openChat(view.id)} />}
     </>
   );
 }
