@@ -10,8 +10,8 @@ import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { FeedCard, useItemUI } from '../components/feed';
-import { CATS, ITEM } from '../data/feed';
-import { SAMPLE_BY_ID } from '../data/people';
+import { CATS } from '../data/feed';
+import { useNews } from '../context/NewsContext';
 import { CITIES } from '../lib/weather';
 import { coverSrc } from '../lib/cover';
 import { readImage } from '../lib/image';
@@ -19,7 +19,7 @@ import { deleteUserBoards } from '../lib/boards';
 import { authMessage } from '../lib/authErrors';
 import { go } from '../lib/router';
 import { usePeople } from './Social';
-import type { Category } from '../types';
+import type { Category, FeedItem } from '../types';
 
 const HUES = [265, 330, 200, 150, 30, 0];
 const ACCENTS: [Accent, string][] = [['violet', '#8b5cf6'], ['magenta', '#d946ef'], ['indigo', '#6366f1'], ['lilac', '#a78bfa']];
@@ -114,14 +114,15 @@ export function Profile() {
   const { boards } = useBoards();
   const prefs = usePrefs();
   const ui = useItemUI();
+  const news = useNews();
   const [tab, setTab] = useState<'boards' | 'saved' | 'friends' | 'settings'>('boards');
   const [modal, setModal] = useState<'edit' | 'delete' | null>(null);
   const people = usePeople(profile?.friends ?? [], user?.uid ?? '');
 
   if (!profile || !user) return null;
   const pub = boards.filter(b => b.visibility === 'public');
-  const saved = profile.bookmarks.map(id => ITEM[id]).filter(Boolean);
-  const friends = profile.friends.map(id => people[id] ?? SAMPLE_BY_ID[id]).filter(Boolean);
+  const saved = profile.bookmarks.map(id => news.byId(id)).filter((x): x is FeedItem => !!x);
+  const friends = profile.friends.map(id => people[id]).filter(Boolean);
   const tabs = [['boards', 'Public boards'], ['saved', 'Saved'], ['friends', 'Friends'], ['settings', 'Settings']] as const;
 
   return (

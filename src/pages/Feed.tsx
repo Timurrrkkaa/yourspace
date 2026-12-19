@@ -4,7 +4,8 @@ import { usePrefs } from '../context/PrefsContext';
 import { FeedCard, useItemUI } from '../components/feed';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
-import { CATS, FEED } from '../data/feed';
+import { CATS } from '../data/feed';
+import { useNews } from '../context/NewsContext';
 import { hash } from '../lib/hash';
 import type { Category, FeedItem } from '../types';
 
@@ -12,6 +13,7 @@ export function Feed() {
   const { profile, toggleInterest } = useAuth();
   const prefs = usePrefs();
   const ui = useItemUI();
+  const news = useNews();
   const [cat, setCat] = useState<'All' | Category>('All');
   const [q, setQ] = useState('');
   const [count, setCount] = useState(12);
@@ -22,7 +24,7 @@ export function Feed() {
   const interestsKey = profile?.interests.join(',') ?? '';
   const list = useMemo<FeedItem[]>(() => {
     if (!profile) return [];
-    let l = FEED.filter(i => !profile.hidden.includes(i.id))
+    let l = news.items.filter(i => !profile.hidden.includes(i.id))
       .map(i => ({ i, s: (profile.interests.includes(i.cat) ? 3 : 0) + (profile.catAdj[i.cat] ?? 0) + (hash(i.id + 'x') % 100) / 70 }))
       .sort((a, b) => b.s - a.s).map(x => x.i);
     if (cat !== 'All') l = l.filter(i => i.cat === cat);
@@ -34,7 +36,7 @@ export function Feed() {
     }
     return l;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cat, q, interestsKey, profile?.hidden.length, prefs.premium, prefs.mute]);
+  }, [news.items, cat, q, interestsKey, profile?.hidden.length, prefs.premium, prefs.mute]);
 
   useEffect(() => { setCount(12); }, [cat, q]);
 
@@ -44,10 +46,10 @@ export function Feed() {
     const io = new IntersectionObserver(en => { if (en[0].isIntersecting) setCount(c => c + 8); }, { rootMargin: '600px' });
     io.observe(el);
     return () => io.disconnect();
-  }, [list.length]);
+  }, [list.length, count]);
 
   if (!profile) return null;
-  const shown = list.length ? Array.from({ length: count }, (_, i) => list[i % list.length]) : [];
+  const shown = list.slice(0, count);
 
   return (
     <>
@@ -73,8 +75,8 @@ export function Feed() {
         ))}
       </div>
       {list.length === 0
-        ? <div className="empty">Nothing here. Try another category or search.</div>
-        : <div className="sentinel" ref={sentinel}>Loading more…</div>}
+        ? <div className="empty">{news.status === 'loading' ? 'Loading the latest stories…' : news.status === 'error' ? <>Could not load the news. <button className="btn sm" onClick={news.reload}>Try again</button></> : 'Nothing here. Try another category or search.'}</div>
+        : count < list.length ? <div className="sentinel" ref={sentinel}>Loading more…</div> : <p className="sub" style={{ textAlign: 'center', margin: '20px 0' }}>You are all caught up. New stories appear throughout the day.</p>}
 
       {custom && (
         <Modal title="Customize your Feed" subtitle="Follow topics you care about. Your Feed adapts to what you follow, like and hide." onClose={() => setCustom(false)}>

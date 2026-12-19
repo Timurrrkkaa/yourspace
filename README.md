@@ -57,3 +57,11 @@ Known limits / next steps:
 - **Premium is a local demo toggle.** Use a server-verified subscription (e.g. Stripe + Cloud Functions) before charging users.
 - Friend connections are one-directional (your own `friends` list); friend requests and acceptance come with Phase 2.
 - Tests: the code type-checks and builds, and pages were smoke-tested against a mocked Firebase. Run it against your real project and test the rules with the Firebase emulator before launch.
+
+
+## Live news (no API key)
+
+`api/news.ts` is a Vercel serverless function that reads public RSS feeds (BBC News, BBC Sport, The Guardian),
+returns clean JSON and is cached for 30 minutes. Feed, "World in 5" and "Daily discovery" all use it, so content
+refreshes by itself. It only exists on Vercel (use `vercel dev` locally). Feed list: edit `SOURCES` in `api/news.ts`.
+Social shows real members only; messaging is not built yet.

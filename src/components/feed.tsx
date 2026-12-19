@@ -11,8 +11,19 @@ import { Icon } from './Icon';
 import { Modal } from './Modal';
 import type { FeedItem } from '../types';
 
-export const itemArt = (it: FeedItem, w = 400) => art(it.seed, it.motif, w, Math.round(w * it.ratio));
-const kindLabel = (k: FeedItem['kind']) => (k === 'a' ? 'Article' : k === 'v' ? 'Video' : 'Image');
+export const itemArt = (it: FeedItem, w = 400) => it.img || art(it.seed, it.motif, w, Math.round(w * it.ratio));
+const fallback = (it: FeedItem) => (e: React.SyntheticEvent<HTMLImageElement>) => {
+  const el = e.currentTarget;
+  if (el.dataset.fb) return;
+  el.dataset.fb = '1';
+  el.src = art(it.seed, it.motif, 400, Math.round(400 * it.ratio));
+};
+export function ago(iso: string) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 60) return `${Math.max(1, m)} min ago`;
+  if (m < 1440) return `${Math.round(m / 60)} h ago`;
+  return `${Math.round(m / 1440)} d ago`;
+}
 
 interface CardProps {
   item: FeedItem;
@@ -30,14 +41,14 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore }: CardProps) {
     <article className="mc">
       <div className="im" role="button" tabIndex={0} aria-label={`Open ${item.title}`} style={{ aspectRatio: `1/${item.ratio}` }}
         onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen(); }}>
-        <img src={itemArt(item)} alt="" loading="lazy" />
+        <img src={itemArt(item)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={fallback(item)} />
         {item.kind === 'v' && <span className="play"><span><Icon name="play" size={20} /></span></span>}
         <span className="badge">{item.kind === 'v' ? `${item.dur} · ` : ''}{item.cat}</span>
       </div>
       <button className="btn pri sm savebtn" onClick={onSave}>Save</button>
       <div className="body">
         <button className="ttl" onClick={onOpen}>{item.title}</button>
-        <p className="meta">{item.source} · {kindLabel(item.kind)}</p>
+        <p className="meta">{item.source}{item.date ? ' · ' + ago(item.date) : ''}</p>
       </div>
       <div className="acts">
         <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => toggleLike(item)}><Icon name="heart" /></button>
@@ -56,13 +67,13 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
   const saved = !!profile?.bookmarks.includes(item.id);
   return (
     <Modal wide title={item.cat} onClose={onClose}>
-      <div className="hero" style={{ marginTop: 10 }}><img src={art(item.seed, item.motif, 600, 520)} alt="" /></div>
+      <div className="hero" style={{ marginTop: 10 }}><img src={item.img || art(item.seed, item.motif, 600, 520)} alt="" referrerPolicy="no-referrer" onError={fallback(item)} /></div>
       <h2 style={{ fontSize: 22 }}>{item.title}</h2>
-      <p className="sub" style={{ margin: '6px 0 10px' }}>{item.source} · {kindLabel(item.kind)}{item.kind === 'v' ? ` · ${item.dur}` : ''}</p>
-      <p>{BLURB[item.cat]}</p>
+      <p className="sub" style={{ margin: '6px 0 10px' }}>{item.source}{item.date ? ' · ' + ago(item.date) : ''}</p>
+      <p>{item.summary || BLURB[item.cat]}</p>
       <div className="row wrap" style={{ marginTop: 18 }}>
         <button className="btn pri" onClick={onSave}><Icon name="plus" size={16} /> Save to board</button>
-        <button className="btn" onClick={() => toast('Sample content — real sources arrive with the content API')}><Icon name="ext" size={16} /> View original source</button>
+        <button className="btn" onClick={() => { if (item.url) window.open(item.url, '_blank', 'noopener,noreferrer'); else toast('No source link for this item.'); }}><Icon name="ext" size={16} /> Read the article</button>
         <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => toggleLike(item)}><Icon name="heart" /></button>
         <button className={`ib ${saved ? 'on' : ''}`} aria-pressed={saved} aria-label="Bookmark" onClick={() => toggleBookmark(item.id)}><Icon name="bookmark" /></button>
         <button className="ib" aria-label="Share" onClick={onShare}><Icon name="share" /></button>
@@ -133,7 +144,7 @@ function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
         <button className="sr" onClick={act(() => hideItem(item.id), 'Post hidden')}><Icon name="eyeoff" /><span className="grow"><b>Hide this post</b></span></button>
         <button className="sr" onClick={act(() => notInterested(item), `We will show less ${item.cat}`)}><Icon name="ban" /><span className="grow"><b>Not interested in {item.cat}</b><br /><span className="sub">Show less like this</span></span></button>
         <button className="sr" onClick={act(() => toggleInterest(item.cat), follows ? `Unfollowed ${item.cat}` : `Following ${item.cat}`)}><Icon name="plus" /><span className="grow"><b>{follows ? 'Unfollow' : 'Follow'} topic: {item.cat}</b></span></button>
-        <button className="sr" onClick={act(async () => {}, 'Sample content — real sources arrive with the content API')}><Icon name="ext" /><span className="grow"><b>View original source</b></span></button>
+        <button className="sr" onClick={() => { onClose(); if (item.url) window.open(item.url, '_blank', 'noopener,noreferrer'); }}><Icon name="ext" /><span className="grow"><b>View original source</b></span></button>
       </div>
     </Modal>
   );
@@ -146,7 +157,7 @@ export function useItemUI() {
   const close = () => setView(null);
 
   async function share(item: FeedItem) {
-    const url = `${window.location.origin}${window.location.pathname}#feed`;
+    const url = item.url ?? `${window.location.origin}${window.location.pathname}#feed`;
     try {
       if (navigator.share) await navigator.share({ title: item.title, url });
       else { await navigator.clipboard.writeText(`${item.title} — ${url}`); toast('Link copied'); }

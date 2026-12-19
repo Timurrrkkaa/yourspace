@@ -1,5 +1,6 @@
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { BoardsProvider } from './context/BoardsContext';
+import { NewsProvider } from './context/NewsContext';
 import { PrefsProvider } from './context/PrefsContext';
 import { ToastProvider } from './context/ToastContext';
 import { Icon, type IconName } from './components/Icon';
@@ -79,9 +80,11 @@ export default function App() {
   return (
     <ToastProvider>
       <PrefsProvider>
+        <NewsProvider>
         <AuthProvider>
           <Gate />
         </AuthProvider>
+        </NewsProvider>
       </PrefsProvider>
     </ToastProvider>
   );

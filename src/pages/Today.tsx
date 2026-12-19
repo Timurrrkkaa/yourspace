@@ -2,10 +2,9 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Avatar } from '../components/Avatar';
 import { Icon, type IconName } from '../components/Icon';
-import { FeedCard, useItemUI } from '../components/feed';
+import { FeedCard, useItemUI, ago } from '../components/feed';
 import { CITIES, fetchWeather, type Weather } from '../lib/weather';
-import { FEED } from '../data/feed';
-import { WORLD5, WORLD5_DATE } from '../data/world5';
+import { useNews } from '../context/NewsContext';
 import { hash, uid } from '../lib/hash';
 import { go } from '../lib/router';
 
@@ -29,6 +28,7 @@ const dayName = (iso: string, i: number) => (i === 0 ? 'Today' : new Date(iso + 
 export function Today() {
   const { profile, patch } = useAuth();
   const ui = useItemUI();
+  const news = useNews();
   const [text, setText] = useState('');
   const wx = useWeather(profile?.city ?? 'Paris');
 
@@ -40,10 +40,10 @@ export function Today() {
   const discovery = useMemo(() => {
     if (!profile) return [];
     const day = new Date().toDateString();
-    return FEED.filter(i => !profile.hidden.includes(i.id))
+    return news.items.filter(i => !profile.hidden.includes(i.id))
       .map(i => ({ i, s: (profile.interests.includes(i.cat) ? 3 : 0) + (profile.catAdj[i.cat] ?? 0) + (hash(i.id + day) % 100) / 60 }))
       .sort((a, b) => b.s - a.s).slice(0, 6).map(x => x.i);
-  }, [profile]);
+  }, [profile, news.items]);
 
   if (!profile) return null;
 
@@ -121,25 +121,26 @@ export function Today() {
       <section className="sec" aria-label="World in 5">
         <div className="row between wrap">
           <div><h2>World in 5</h2><p className="sub">Five things that matter, in neutral language, with sources you can check.</p></div>
-          <span className="proto">Real headlines · snapshot {WORLD5_DATE}</span>
+          <span className="proto">Live · {news.updated ? 'updated ' + ago(news.updated) : news.status === 'error' ? 'offline' : 'loading…'}</span>
         </div>
+        {news.status === 'error' && <div className="empty">Could not load the news. <button className="btn sm" onClick={news.reload}>Try again</button></div>}
+        {news.status === 'loading' && <div className="empty">Loading today's headlines…</div>}
         <div className="w5">
-          {WORLD5.map((n, i) => (
-            <details className="it" key={n.h}>
+          {news.world.map((n, i) => (
+            <details className="it" key={n.id}>
               <summary>
                 <span className="n">{i + 1}</span>
-                <span><span className="eyebrow" style={{ color: 'var(--ac2)' }}>{n.tag}</span><br /><b style={{ fontSize: 16 }}>{n.h}</b><br /><span className="sub">{n.s}</span></span>
+                <span><span className="eyebrow" style={{ color: 'var(--ac2)' }}>{n.tag}</span><br /><b style={{ fontSize: 16 }}>{n.title}</b><br /><span className="sub">{n.summary}</span></span>
               </summary>
               <div className="dt">
-                <b>Why it matters</b>{n.w}
-                <b>Published</b>{n.d}
+                <b>Source</b>{n.source} · {ago(n.date)}
                 <b>Read more</b>
-                {n.src.map(([label, href]) => <a key={href} className="src" href={href} target="_blank" rel="noopener noreferrer">{label} ↗</a>)}
+                <a className="src" href={n.url} target="_blank" rel="noopener noreferrer">Open the full article ↗</a>
               </div>
             </details>
           ))}
         </div>
-        <p className="sub" style={{ fontSize: 12, marginTop: 10 }}>Headlines gathered from public wire reports; summaries are written in our own words. The daily refresh pipeline is the next step.</p>
+        <p className="sub" style={{ fontSize: 12, marginTop: 10 }}>Headlines come straight from BBC News and The Guardian RSS feeds and refresh automatically; open the link for the full story.</p>
       </section>
 
       <section className="sec" aria-label="Daily discovery">

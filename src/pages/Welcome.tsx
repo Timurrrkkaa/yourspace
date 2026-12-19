@@ -6,7 +6,6 @@ import {
 import { auth } from '../lib/firebase';
 import { authMessage } from '../lib/authErrors';
 import { art } from '../lib/art';
-import { ITEM } from '../data/feed';
 import { Icon } from '../components/Icon';
 
 type Screen = 'home' | 'login' | 'signup' | 'reset';
@@ -61,10 +60,9 @@ export function Welcome() {
 
   const google = () => run(async () => { await signInWithPopup(auth, new GoogleAuthProvider()); });
 
-  const collage = ['f12', 'f24', 'f9', 'f27', 'f19', 'f3'].map((id, i) => {
-    const it = ITEM[id];
-    return <img key={id} src={art(it.seed, it.motif, 400, 500)} alt="" style={{ aspectRatio: `4/${i % 2 ? 4.6 : 5.4}` }} />;
-  });
+  const collage = (['peaks', 'lens', 'waves', 'orbit', 'stripes', 'rings'] as const).map((m, i) => (
+    <img key={m} src={art('welcome' + m, m, 400, 500)} alt="" style={{ aspectRatio: `4/${i % 2 ? 4.6 : 5.4}` }} />
+  ));
 
   const pwField = (name: string, autoComplete: string) => (
     <div style={{ position: 'relative' }}>

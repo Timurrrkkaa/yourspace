@@ -14,6 +14,10 @@ export interface FeedItem {
   seed: string;
   motif: Motif;
   dur: string;
+  img?: string | null;
+  url?: string;
+  summary?: string;
+  date?: string;
 }
 
 export interface Cover { seed?: string; motif?: Motif; img?: string }
@@ -67,7 +71,7 @@ export interface UserDoc {
   createdAt: number;
 }
 
-/** A person shown in Social: a real Firestore user or a sample person. */
+/** A person shown in Social: a real Firestore user. */
 export interface Person {
   id: string;
   name: string;
@@ -76,6 +80,4 @@ export interface Person {
   interests: Category[];
   hue: number;
   photo: string | null;
-  sample?: boolean;
-  sampleBoards?: string[];
 }

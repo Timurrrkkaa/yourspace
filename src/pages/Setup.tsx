@@ -5,12 +5,10 @@ import { useAuth } from '../context/AuthContext';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
 import { CATS } from '../data/feed';
-import { SAMPLE_PEOPLE } from '../data/people';
 import { CITIES } from '../lib/weather';
 import { readImage } from '../lib/image';
 import { createBoardDoc } from '../lib/boards';
 import { art } from '../lib/art';
-import { ITEM } from '../data/feed';
 import type { Category, UserDoc } from '../types';
 
 const HUES = [265, 330, 200, 150, 30, 0];
@@ -41,7 +39,7 @@ export function Setup() {
     if (!/^[a-z0-9._]{3,24}$/.test(un)) return setError('Username: 3–24 letters, numbers, dots or underscores.');
     setBusy(true); setError('');
     try {
-      const taken = SAMPLE_PEOPLE.some(p => p.username === un) || (await getDoc(doc(db, 'usernames', un))).exists();
+      const taken = (await getDoc(doc(db, 'usernames', un))).exists();
       if (taken) return setError('That username is taken. Try another.');
       setUsername(un); setStep(3);
     } catch { setError('Could not check the username. Please try again.'); } finally { setBusy(false); }
@@ -71,7 +69,7 @@ export function Setup() {
   }
 
   const toggle = (c: Category) => setInterests(i => (i.includes(c) ? i.filter(x => x !== c) : [...i, c]));
-  const collage = ['f12', 'f24', 'f9', 'f27', 'f19', 'f3'].map((id, i) => <img key={id} src={art(ITEM[id].seed, ITEM[id].motif, 400, 500)} alt="" style={{ aspectRatio: `4/${i % 2 ? 4.6 : 5.4}` }} />);
+  const collage = (['peaks', 'lens', 'waves', 'orbit', 'stripes', 'rings'] as const).map((m, i) => <img key={m} src={art('setup' + m, m, 400, 500)} alt="" style={{ aspectRatio: `4/${i % 2 ? 4.6 : 5.4}` }} />);
 
   return (
     <div className="wl min-h-screen">
