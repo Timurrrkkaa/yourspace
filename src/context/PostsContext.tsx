@@ -4,7 +4,7 @@ import { db } from '../lib/firebase';
 import { MOTIF } from '../data/feed';
 import type { Category, FeedItem } from '../types';
 
-interface PostsCtx { items: FeedItem[]; byId: (id: string) => FeedItem | undefined; reload: () => void }
+interface PostsCtx { error: string; items: FeedItem[]; byId: (id: string) => FeedItem | undefined; reload: () => void }
 const Ctx = createContext<PostsCtx>(null as unknown as PostsCtx);
 export const usePosts = () => useContext(Ctx);
 export const postIdOf = (itemId: string) => itemId.replace(/^post_/, '');
@@ -12,12 +12,14 @@ export const postIdOf = (itemId: string) => itemId.replace(/^post_/, '');
 export function PostsProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<FeedItem[]>([]);
   const [tick, setTick] = useState(0);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     let off = false;
     getDocs(query(collection(db, 'posts'), orderBy('createdAt', 'desc'), limit(40)))
       .then(snap => {
         if (off) return;
+        setError('');
         setItems(snap.docs.flatMap(d => {
           const p = d.data();
           if (p.status !== 'approved' || !p.img) return [];
@@ -30,11 +32,11 @@ export function PostsProvider({ children }: { children: ReactNode }) {
           return [it];
         }));
       })
-      .catch(e => console.error('posts', e));
+      .catch(e => { console.error('posts', e); if (!off) setError(e?.code === 'permission-denied' ? 'permission-denied' : 'failed'); });
     return () => { off = true; };
   }, [tick]);
 
   const reload = useCallback(() => setTick(t => t + 1), []);
-  const value = useMemo<PostsCtx>(() => ({ items, byId: id => items.find(i => i.id === id), reload }), [items, reload]);
+  const value = useMemo<PostsCtx>(() => ({ error, items, byId: id => items.find(i => i.id === id), reload }), [items, error, reload]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

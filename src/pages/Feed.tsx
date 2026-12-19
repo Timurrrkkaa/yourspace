@@ -75,6 +75,7 @@ export function Feed() {
           <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}{c !== 'All' && profile.interests.includes(c) ? ' ★' : ''}</button>
         ))}
       </div>
+      {posts.error && <p className="sub" role="alert" style={{ color: '#ff8a9a', marginTop: 10 }}>{posts.error === 'permission-denied' ? 'Community photos are blocked: publish the latest firestore.rules in Firebase (Firestore → Rules).' : 'Could not load the community photos.'}</p>}
       <div style={{ height: 14 }} />
       <div className="masonry">
         {shown.map((it, i) => (
