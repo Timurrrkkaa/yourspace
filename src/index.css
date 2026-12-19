@@ -218,3 +218,14 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--mu);margin:14px
   .bottom .nbadge{position:absolute;top:2px;right:calc(50% - 22px);margin:0}
   .udot{display:inline-block;width:8px;height:8px;margin-left:8px;border-radius:50%;background:var(--ac)}
 }
+
+@layer components {
+  /* Chat: keep the message box always visible (the panel must be allowed to shrink, messages scroll inside). */
+  .chat{grid-template-rows:minmax(0,1fr);height:min(620px,calc(100dvh - 260px));min-height:420px}
+  .chat .cl,.chat .cp{min-height:0}
+  .cf{flex-shrink:0;background:var(--s1)}
+  .cf .input{flex:1;min-width:0}
+  @media (max-width:760px){
+    .chat{height:calc(100dvh - 330px);min-height:360px}
+  }
+}
