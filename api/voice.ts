@@ -106,7 +106,9 @@ async function countVoice(uid: string) {
   const d = await getDoc(`photoLimits/${id}`);
   const n = str(d?.fields?.day) === day ? Number(d?.fields?.n?.integerValue ?? 0) : 0;
   if (n >= DAILY_VOICE) throw new Error('rate');
-  const w = await fs('PATCH', `/photoLimits/${id}`, { fields: { day: { stringValue: day }, n: { integerValue: String(n + 1) } } });
+  const now = Date.now();
+  if (now - Number(d?.fields?.last?.integerValue ?? 0) < 60_000) throw new Error('fast'); // one voice message per minute per person
+  const w = await fs('PATCH', `/photoLimits/${id}`, { fields: { day: { stringValue: day }, n: { integerValue: String(n + 1) }, last: { integerValue: String(now) } } });
   if (!w.ok) throw new Error(`firestore-limit-${w.status}`);
 }
 
@@ -194,6 +196,7 @@ export default async function handler(req: any, res: any) {
     res.status(200).json({ ok: true, chatId });
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';
+    if (msg === 'fast') { res.status(429).json({ error: 'One voice message per minute. Please wait a little.' }); return; }
     if (msg === 'rate') { res.status(429).json({ error: 'Daily voice message limit reached. Try again tomorrow.' }); return; }
     if (msg.startsWith('transcribe-')) { res.status(503).json({ error: 'The safety check is unavailable right now. Try again later.', detail: msg }); return; }
     if (msg === 'moderation-unavailable') { res.status(503).json({ error: 'The safety check is unavailable right now. Try again later.' }); return; }
