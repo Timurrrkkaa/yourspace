@@ -183,7 +183,7 @@ async function getJson<T>(url: string, headers: Record<string, string>): Promise
 const ratioOf = (w: number, h: number) => Math.min(1.5, Math.max(0.8, h / w));
 let photoCache: { at: number; items: RawItem[]; blockedUntil: number } | null = null;
 
-type Shared = { at: number; items: RawItem[]; blockedUntil: number; lockUntil: number; hour: string; n: number; updateTime?: string };
+type Shared = { at: number; items: RawItem[]; blockedUntil: number; lockUntil: number; hour: string; n: number; lastStatus?: string; updateTime?: string };
 async function readShared(): Promise<Shared | null> {
   try {
     const d = (await getDoc('photoCache/unsplash')) as (FsDoc & { updateTime?: string }) | null;
@@ -192,26 +192,27 @@ async function readShared(): Promise<Shared | null> {
     const num = (k: string) => Number(f[k]?.integerValue ?? 0);
     let items: RawItem[] = [];
     try { items = JSON.parse(str(f.items) || '[]') as RawItem[]; } catch { items = []; }
-    return { at: num('at'), items, blockedUntil: num('blockedUntil'), lockUntil: num('lockUntil'), hour: str(f.hour), n: num('n'), updateTime: d.updateTime };
+    return { at: num('at'), items, blockedUntil: num('blockedUntil'), lockUntil: num('lockUntil'), hour: str(f.hour), n: num('n'), lastStatus: str(f.lastStatus), updateTime: d.updateTime };
   } catch { return null; }
 }
 /** Writes the shared state. With `ifTime`, it only succeeds when nobody changed the document since we read it (lock). */
 async function writeShared(s: Omit<Shared, 'updateTime'>, cond = ''): Promise<boolean> {
   const body = { fields: {
     at: { integerValue: String(s.at) }, blockedUntil: { integerValue: String(s.blockedUntil) }, lockUntil: { integerValue: String(s.lockUntil) },
-    hour: { stringValue: s.hour }, n: { integerValue: String(s.n) }, items: { stringValue: JSON.stringify(s.items) },
+    hour: { stringValue: s.hour }, n: { integerValue: String(s.n) }, lastStatus: { stringValue: s.lastStatus ?? '' }, items: { stringValue: JSON.stringify(s.items) },
   } };
   try {
     return (await fs('PATCH', `/photoCache/unsplash${cond}`, body)).ok;
   } catch { return false; }
 }
 
-async function fetchUnsplash(key: string, page: number): Promise<{ items: RawItem[]; refused: boolean; calls: number }> {
+async function fetchUnsplash(key: string, page: number): Promise<{ items: RawItem[]; refused: boolean; calls: number; statuses: string }> {
   const out: RawItem[] = [];
-  let refused = false; let calls = 0;
+  let refused = false; let calls = 0; const seenStatus: Record<number, number> = {};
   await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, q]) => {
     calls++;
     const { data: d, status } = await getJson<{ results?: UnsplashPhoto[] }>(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&per_page=8&page=${page}&content_filter=high`, { authorization: `Client-ID ${key}`, 'accept-version': 'v1' });
+    seenStatus[status] = (seenStatus[status] ?? 0) + 1;
     if (status === 403 || status === 429) refused = true;
     for (const p of d?.results ?? []) {
       const profile = p.user?.links?.html;
@@ -222,7 +223,7 @@ async function fetchUnsplash(key: string, page: number): Promise<{ items: RawIte
         dl: p.links.download_location?.startsWith('https://api.unsplash.com/') ? p.links.download_location : undefined });
     }
   }));
-  return { items: out, refused, calls };
+  return { items: out, refused, calls, statuses: Object.entries(seenStatus).map(([k, v]) => `${k}x${v}`).join(' ') };
 }
 
 async function loadUnsplash(key: string): Promise<RawItem[]> {
@@ -246,13 +247,13 @@ async function loadUnsplash(key: string): Promise<RawItem[]> {
   const keep = sh?.items ?? stale;
   if (used + Object.keys(PHOTO_QUERIES).length > HOURLY_BUDGET) return keep;
   // 3) take the lock (only one instance wins), then refresh
-  const base = { at: sh?.at ?? 0, items: keep, blockedUntil: 0, hour, n: used };
+  const base = { at: sh?.at ?? 0, items: keep, blockedUntil: 0, hour, n: used, lastStatus: sh?.lastStatus };
   const cond = sh ? (sh.updateTime ? `?currentDocument.updateTime=${encodeURIComponent(sh.updateTime)}` : '') : '?currentDocument.exists=false';
   const locked = await writeShared({ ...base, lockUntil: now + 60_000 }, cond);
   if (!locked) return keep; // somebody else is refreshing
   const r = await fetchUnsplash(key, page);
   const ok = r.items.length > 0 && !r.refused;
-  const next = { at: ok ? now : (sh?.at ?? 0), items: ok ? r.items : keep, blockedUntil: ok ? 0 : now + COOLDOWN_MS, lockUntil: 0, hour, n: used + r.calls };
+  const next = { at: ok ? now : (sh?.at ?? 0), items: ok ? r.items : keep, blockedUntil: ok ? 0 : now + COOLDOWN_MS, lockUntil: 0, hour, n: used + r.calls, lastStatus: `${new Date(now).toISOString()} Unsplash answers: ${r.statuses || 'none'}; ${r.items.length} photos; ${r.calls} requests` };
   await writeShared(next);
   photoCache = { at: next.at, items: next.items, blockedUntil: next.blockedUntil };
   return next.items;

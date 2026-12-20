@@ -296,3 +296,26 @@ button,a,.chip,.tab{touch-action:manipulation}
 .recdot{color:#f43f5e;font-weight:600;font-variant-numeric:tabular-nums;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{opacity:.4}}
 .typing{padding:4px 16px}
+
+/* ===== Liquid glass: translucent, blurred surfaces with a bright edge, for navigation and floating layers ===== */
+:root{--g-bg:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.05));--g-brd:rgba(255,255,255,.2);--g-hi:rgba(255,255,255,.38);--g-lo:rgba(255,255,255,.06);--g-sh:rgba(0,0,0,.4)}
+:root[data-theme=light]{--g-bg:linear-gradient(135deg,rgba(255,255,255,.78),rgba(255,255,255,.45));--g-brd:rgba(255,255,255,.9);--g-hi:rgba(255,255,255,.95);--g-lo:rgba(120,100,160,.12);--g-sh:rgba(60,40,110,.18)}
+body::after{content:"";position:fixed;inset:auto auto -25% -15%;width:55vw;height:55vw;max-width:700px;max-height:700px;background:radial-gradient(closest-side,color-mix(in srgb,#38bdf8 14%,transparent),transparent);pointer-events:none;z-index:0}
+.glass,.side,.bottom,.md,.mact,.toast,.cf,.rpv{background:var(--g-bg);backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);border:1px solid var(--g-brd);box-shadow:inset 0 1px 0 var(--g-hi),inset 0 -1px 0 var(--g-lo),0 12px 36px var(--g-sh)}
+.side{border-width:0 1px 0 0;border-radius:0 28px 28px 0;margin:10px 0;height:calc(100vh - 20px);top:10px}
+.bottom{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));padding:6px;border-radius:30px}
+.md{background:var(--g-bg),color-mix(in srgb,var(--s1) 70%,transparent);background-blend-mode:normal}
+.ov{background:rgba(8,5,16,.38);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%)}
+:root[data-theme=light] .ov{background:rgba(240,235,250,.45)}
+.toast{color:var(--tx)}
+.cf,.rpv{border-radius:22px;margin:8px 10px calc(8px + env(safe-area-inset-bottom));border-top-width:1px}
+.rpv{margin-bottom:0;border-radius:16px}
+.btn:not(.pri),.chip:not(.on){background:var(--g-bg);border:1px solid var(--g-brd);box-shadow:inset 0 1px 0 var(--g-hi);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.card{border:1px solid var(--g-brd);box-shadow:inset 0 1px 0 var(--g-hi)}
+.navbtn[aria-current=page]{box-shadow:inset 0 1px 0 var(--g-hi),0 4px 14px color-mix(in srgb,var(--ac) 25%,transparent)}
+@media(max-width:600px){.md{border-radius:30px 30px 0 0}}
+@media(prefers-reduced-transparency:reduce){.glass,.side,.bottom,.md,.mact,.toast,.cf,.rpv{background:var(--s2);backdrop-filter:none;-webkit-backdrop-filter:none}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass,.side,.bottom,.md,.mact,.toast,.cf,.rpv{background:var(--s2)}}
+@media (max-width:760px){
+  body.chat-open .cf,.chatwrap.open .cf{padding:10px;margin-bottom:calc(18px + env(safe-area-inset-bottom))}
+}
