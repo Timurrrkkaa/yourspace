@@ -28,7 +28,7 @@ export function SendToFriend({ item, onClose }: { item: FeedItem; onClose: () =>
 
   async function send(f: Friend) {
     if (!user) return;
-    const share: Share = { id: item.id, title: item.title.slice(0, 200), source: item.source.slice(0, 60), kind: item.community ? 'post' : 'news', ...(item.url && item.url.startsWith('https://') && item.url.length <= 400 ? { url: item.url } : {}) };
+    const share: Share = { id: item.id, title: item.title.slice(0, 200), source: item.source.slice(0, 60), kind: item.community ? 'post' : 'news', ...(item.url && item.url.startsWith('https://') && item.url.length <= 400 ? { url: item.url } : {}), ...(!item.community && item.img && item.img.length <= 600 && /^https:\/\/images\.(unsplash|pexels)\.com\//.test(item.img) ? { img: item.img } : {}) };
     try { await sendMessage(user.uid, f.id, item.title.slice(0, 140), share); setSent(s => [...s, f.id]); toast(`Sent to ${f.name}`); }
     catch { toast('Could not send. Try again.'); }
   }

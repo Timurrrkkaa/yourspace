@@ -140,14 +140,15 @@ service cloud.firestore {
         && notBlockedBy(request.resource.data);
       allow delete: if false;
 
-      // A shared Feed post: just a reference (id, title, source, optional https link), never an image.
+      // A shared Feed post: just a reference (id, title, source, optional https link), plus, for stock photos only, the image link (never an uploaded image).
       function validShare(s) {
-        return s is map && s.keys().hasOnly(['id', 'title', 'source', 'url', 'kind'])
+        return s is map && s.keys().hasOnly(['id', 'title', 'source', 'url', 'kind', 'img'])
           && s.id is string && s.id.size() > 0 && s.id.size() <= 80
           && s.title is string && s.title.size() <= 200
           && s.source is string && s.source.size() <= 60
           && s.kind in ['news', 'post']
-          && (!('url' in s) || (s.url is string && s.url.size() <= 400 && s.url.matches('https://.*')));
+          && (!('url' in s) || (s.url is string && s.url.size() <= 400 && s.url.matches('https://.*')))
+          && (!('img' in s) || (s.img is string && s.img.size() <= 600 && (s.img.matches('https://images[.]unsplash[.]com/.*') || s.img.matches('https://images[.]pexels[.]com/.*'))));
       }
       function validReply(r) {
         return r is map && r.keys().hasOnly(['id', 'text', 'from'])

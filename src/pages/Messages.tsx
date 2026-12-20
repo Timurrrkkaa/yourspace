@@ -20,7 +20,7 @@ function ShareCard({ m }: { m: Message }) {
   const posts = usePosts();
   const s = m.share!;
   const found = (s.kind === 'post' ? posts.byId(s.id) : news.byId(s.id));
-  const img = found?.img ?? null;
+  const img = found?.img ?? (s.img && /^https:\/\/images\.(unsplash|pexels)\.com\//.test(s.img) ? s.img : null);
   const open = s.url && /^https:\/\//.test(s.url) ? s.url : '';
   return (
     <div className="card" style={{ padding: 0, overflow: 'hidden', maxWidth: 260 }}>

@@ -4,7 +4,7 @@ import { db } from './firebase';
 import { notifyPush } from './push';
 
 export interface Chat { id: string; members: string[]; lastMessage: string; lastAt: number; lastFrom: string; reads?: Record<string, number> }
-export interface Share { id: string; title: string; source: string; kind: 'news' | 'post'; url?: string }
+export interface Share { id: string; title: string; source: string; kind: 'news' | 'post'; url?: string; img?: string }
 export interface Message { id: string; from: string; text: string; createdAt: number; img?: string; ratio?: number; share?: Share; reactions?: Record<string, string>; replyTo?: { id: string; text: string; from: string } }
 export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🔥'];
 
