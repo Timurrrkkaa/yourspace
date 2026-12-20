@@ -17,8 +17,28 @@ export default async function handler(req: any, res: any) {
   const url = String(req.body?.url ?? '');
   if (!key || !token || !/^https:\/\/api\.unsplash\.com\/photos\/[A-Za-z0-9_-]+\/download(\?[A-Za-z0-9_=&%.-]*)?$/.test(url)) { res.status(200).json({ ok: false }); return; }
   try {
-    if (!(await signedIn(token))) { res.status(401).json({ ok: false }); return; }
-    await fetch(url, { headers: { authorization: `Client-ID ${key}`, 'accept-version': 'v1' } });
-    res.status(200).json({ ok: true });
-  } catch { res.status(200).json({ ok: false }); }
+  if (!(await signedIn(token))) {
+    res.status(401).json({ ok: false });
+    return;
+  }
+
+  const response = await fetch(url, {
+    headers: {
+      authorization: `Client-ID ${key}`,
+      'accept-version': 'v1',
+    },
+  });
+
+  console.log("Unsplash download status:", response.status);
+
+  if (!response.ok) {
+    res.status(502).json({ ok: false });
+    return;
+  }
+
+  res.status(200).json({ ok: true });
+
+} catch (error) {
+  console.error("Unsplash error:", error);
+  res.status(500).json({ ok: false });
 }
