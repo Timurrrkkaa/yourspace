@@ -1,3 +1,4 @@
+
 import { trackDownload } from './unsplash';
 import {
   addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocs, increment, query,
@@ -50,9 +51,9 @@ export async function deleteUserBoards(uid: string) {
 }
 
 export async function saveItemToBoard(boardId: string, item: FeedItem) {
-  trackDownload(item.dl);
   const pinRef = doc(pinsOf(boardId));
   const batch = writeBatch(db);
+
   batch.set(pinRef, {
     src: item.id,
     title: item.title,
@@ -66,15 +67,26 @@ export async function saveItemToBoard(boardId: string, item: FeedItem) {
     source: item.source,
     createdAt: Date.now(),
   });
-  batch.update(doc(db, 'boards', boardId), { pinCount: increment(1), savedSrc: arrayUnion(item.id) });
+
+  batch.update(doc(db, 'boards', boardId), {
+    pinCount: increment(1),
+    savedSrc: arrayUnion(item.id),
+  });
+
   await batch.commit();
+
+  // Notify Unsplash only after the photo has been successfully saved.
+  trackDownload(item.dl);
 }
 
 export async function unsaveItemFromBoard(boardId: string, itemId: string) {
   const snap = await getDocs(query(pinsOf(boardId), where('src', '==', itemId)));
   const batch = writeBatch(db);
   snap.docs.forEach(d => batch.delete(d.ref));
-  batch.update(doc(db, 'boards', boardId), { pinCount: increment(-snap.size), savedSrc: arrayRemove(itemId) });
+  batch.update(doc(db, 'boards', boardId), {
+    pinCount: increment(-snap.size),
+    savedSrc: arrayRemove(itemId),
+  });
   await batch.commit();
 }
 
@@ -88,7 +100,10 @@ export async function addPinDoc(boardId: string, pin: Omit<Pin, 'id' | 'createdA
 export async function deletePinDoc(boardId: string, pin: Pin) {
   const batch = writeBatch(db);
   batch.delete(doc(db, 'boards', boardId, 'pins', pin.id));
-  batch.update(doc(db, 'boards', boardId), { pinCount: increment(-1), ...(pin.src ? { savedSrc: arrayRemove(pin.src) } : {}) });
+  batch.update(doc(db, 'boards', boardId), {
+    pinCount: increment(-1),
+    ...(pin.src ? { savedSrc: arrayRemove(pin.src) } : {}),
+  });
   await batch.commit();
 }
 
@@ -96,3 +111,6 @@ export const setPinNote = (boardId: string, pinId: string, note: string) =>
   updateDoc(doc(db, 'boards', boardId, 'pins', pinId), { note });
 
 export type { Board };
+
+
+  
