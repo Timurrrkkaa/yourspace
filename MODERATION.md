@@ -23,3 +23,7 @@ See the in-app Community rules (`#rules`, file `src/pages/Legal.tsx`).
 - Chat photos: only `/api/photo` can create an image message (friends only, verified email, not blocked, 40 photos/day). Doubtful photos are refused (no review queue for private chats).
 - Shared Feed posts are only a reference (title + source), never a copy of the image.
 - Not moderated yet: images uploaded as board covers / pins on public boards.
+
+## Comments and voice messages
+- Comments on community photos: text moderated before storing; any doubtful comment is refused (no review queue). The post author or the commenter can delete a comment.
+- Voice messages: audio is transcribed and the transcript is moderated; anything doubtful is refused. Nobody listens to audio, so a reported voice message can only be handled by the people in the chat (block or report the user).

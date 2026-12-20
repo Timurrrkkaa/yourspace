@@ -108,3 +108,15 @@ minors), so keep the report button and review reports; add Terms/contact before 
 Add `PEXELS_API_KEY` (Secret) in Vercel and redeploy. `/api/news` then also returns Pexels photos for 11 categories (a new set every hour, cached 30 min), each credited "Photo by … / Pexels" with a link back. They mix with articles and member photos in the Feed. Without the key nothing changes.
 
 Unsplash works too: add `UNSPLASH_ACCESS_KEY` (Secret; free demo app = 50 requests/hour, photos are cached ~1 h). Pexels and Unsplash can be used together.
+
+## Social features (Dec 2026)
+- **Community photos**: likes and comments (`/api/comment`: verified email, text moderation, 40/day).
+- **Collaborative boards**: owner invites friends (`collaborators`, max 10); collaborators can add pins and leave.
+- **Feed views**: For you / Friends / Explore (trending photos and popular public boards).
+- **Today**: reminders with due dates, notes, and a morning push digest (`/api/daily`, Vercel cron, needs `CRON_SECRET`).
+- **Boards**: list (checklist) pins.
+- **Messages**: emoji reactions and replies, "is typing…", Sent/Seen.
+- **Theme**: dark / light / auto, free accent colors (Profile → Appearance).
+
+## Voice messages
+Off by default. Set `VITE_VOICE=1` in Vercel to show the microphone. The server (`/api/voice`) transcribes the audio (free Groq `GROQ_API_KEY` first, paid OpenAI as fallback), moderates the transcript with OpenAI (free) and only then stores it. Recording uses the Web Audio API into an 8 kHz WAV (max 30 s) because Safari's MediaRecorder returned empty files. Limits: 1 per minute and 60 per day per person. Enable Zero Data Retention in the Groq console (Data Controls).

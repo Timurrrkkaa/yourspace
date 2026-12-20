@@ -60,7 +60,7 @@ function Privacy() {
       <ul>
         <li><b>Google Firebase</b> (authentication and database) and <b>Vercel</b> (hosting and server functions).</li>
         <li><b>OpenAI</b> (image, caption and text safety check).</li>
-        <li><b>Groq</b> or <b>OpenAI</b> (speech-to-text for voice messages, only when voice messages are enabled).</li>
+        <li><b>Groq</b> or <b>OpenAI</b> (speech-to-text for voice messages, only when voice messages are enabled; these providers are based in the United States).</li>
         <li><b>Open-Meteo</b> receives the coordinates of the city you choose to show the weather.</li>
         <li>News images are loaded directly from the publishers’ servers (BBC, The Guardian, The New York Times, FRANCE 24, Le Monde), which can see your IP address.</li>
         <li><b>Unsplash</b> (and Pexels, if enabled): inspiration photos are loaded directly from their servers, so they receive your IP address and can count views and downloads of photos. See the <a href="https://unsplash.com/privacy" target="_blank" rel="noopener noreferrer">Unsplash Privacy Policy</a>.</li>
@@ -78,7 +78,7 @@ function Privacy() {
       <p>You can access, correct, export and delete your data, object to some processing and withdraw consent. Most of this is available in Profile → Edit and Settings. For anything else, write to {contact}. You can also complain to the CNIL (cnil.fr) or your local data protection authority.</p>
 
       <h2>Security</h2>
-      <p>Connections are encrypted, access is controlled by database rules, and photos are checked before publication. No service is perfectly secure; report any problem to {contact}.</p>
+      <p>Connections are encrypted, access is controlled by database rules, and photos are checked before publication. Messages are not end-to-end encrypted: only the people in a conversation can read it in the app, but the service administrator has technical access to the database and only uses it to handle a report or a legal obligation. No service is perfectly secure; report any problem to {contact}.</p>
       <p className="sub" style={{ marginTop: 18 }}>This text is a template and not legal advice. Have it reviewed before a public launch.</p>
     </>
   );
