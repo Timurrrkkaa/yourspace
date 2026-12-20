@@ -132,9 +132,12 @@ export default async function handler(req: any, res: any) {
   const audio = String(req.body?.audio ?? '');
   const to = String(req.body?.to ?? '');
   const dur = Number(req.body?.dur);
-  const m = audio.match(/^data:(audio\/(?:webm|mp4|ogg))(?:;codecs=[A-Za-z0-9.,]+)?;base64,([A-Za-z0-9+/=]+)$/);
-  if (!token || !m || audio.length > 380_000 || !(dur >= 1 && dur <= 60) || !/^[A-Za-z0-9]{10,60}$/.test(to)) { res.status(400).json({ error: 'Invalid voice message.' }); return; }
-  const buf = Buffer.from(m[2], 'base64');
+  const m = audio.match(/^data:audio\/[A-Za-z0-9.+-]+(?:;[^;,]*)*;base64,([A-Za-z0-9+/=]+)$/);
+  if (!token || !m || audio.length > 380_000 || !(dur >= 1 && dur <= 60) || !/^[A-Za-z0-9]{10,60}$/.test(to)) {
+    const why = !m ? 'format' : audio.length > 380_000 ? 'size' : !(dur >= 1 && dur <= 60) ? 'duration' : 'recipient';
+    res.status(400).json({ error: `Invalid voice message (${why}).` }); return;
+  }
+  const buf = Buffer.from(m[1], 'base64');
   const isWebm = buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
   const isMp4 = buf.subarray(4, 8).toString('latin1') === 'ftyp';
   const isOgg = buf.subarray(0, 4).toString('latin1') === 'OggS';
@@ -152,7 +155,7 @@ export default async function handler(req: any, res: any) {
     if (!other || list(other, 'blocked').includes(uid) || list(me, 'blocked').includes(to)) { res.status(403).json({ error: 'You cannot send a voice message to this person.' }); return; }
     if (!chat && !list(me, 'friends').includes(to)) { res.status(403).json({ error: 'You can only send voice messages to friends.' }); return; }
     await countVoice(uid);
-    const text = (await transcribe(buf, m[1])).trim();
+    const text = (await transcribe(buf, isMp4 ? 'audio/mp4' : isOgg ? 'audio/ogg' : 'audio/webm')).trim();
     // Anything doubtful is refused: nobody reviews audio, so there is no "keep for review" path here.
     if (text && (await moderate([text.slice(0, 4000)])).v !== 'ok') {
       res.status(422).json({ error: 'This voice message was refused by the automatic safety check. See the Community rules.' }); return;
