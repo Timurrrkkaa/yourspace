@@ -114,12 +114,17 @@ async function transcribe(buf: Buffer, mime: string): Promise<string> {
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw new Error('moderation-unavailable');
   const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : mime.includes('wav') ? 'wav' : mime.includes('mpeg') ? 'mp3' : 'webm';
-  const form = new FormData();
-  form.append('model', 'gpt-4o-mini-transcribe');
-  form.append('file', new Blob([buf as unknown as BlobPart], { type: mime }), `voice.${ext}`);
-  const r = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: form });
-  if (!r.ok) throw new Error('moderation-unavailable');
-  return String(((await r.json()) as { text?: string }).text ?? '');
+  let last = 0;
+  for (const model of ['gpt-4o-mini-transcribe', 'whisper-1']) {
+    const form = new FormData();
+    form.append('model', model);
+    form.append('file', new Blob([buf as unknown as BlobPart], { type: mime }), `voice.${ext}`);
+    const r = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: form });
+    if (r.ok) return String(((await r.json()) as { text?: string }).text ?? '');
+    last = r.status;
+    console.error('transcribe failed', model, r.status, (await r.text().catch(() => '')).slice(0, 300));
+  }
+  throw new Error(`transcribe-${last}`);
 }
 
 export const maxDuration = 30;
@@ -181,6 +186,7 @@ export default async function handler(req: any, res: any) {
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';
     if (msg === 'rate') { res.status(429).json({ error: 'Daily voice message limit reached. Try again tomorrow.' }); return; }
+    if (msg.startsWith('transcribe-')) { res.status(503).json({ error: 'The safety check is unavailable right now. Try again later.', detail: msg }); return; }
     if (msg === 'moderation-unavailable') { res.status(503).json({ error: 'The safety check is unavailable right now. Try again later.' }); return; }
     console.error('voice failed', msg);
     res.status(500).json({ error: 'Could not send the voice message.' });
