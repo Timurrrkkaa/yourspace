@@ -16,7 +16,8 @@ import { usePosts } from '../context/PostsContext';
 import { ModerationPanel } from '../components/ModerationPanel';
 import { isAdmin } from '../lib/admin';
 import { deletePost, deleteUserLeftovers, deleteUserPosts } from '../lib/posts';
-import { CITIES } from '../lib/weather';
+import { CITIES, cityName } from '../lib/weather';
+import { CityPicker } from '../components/CityPicker';
 import { coverSrc } from '../lib/cover';
 import { readImage } from '../lib/image';
 import { approveAvatar } from '../lib/photo';
@@ -37,6 +38,7 @@ function EditProfile({ onClose }: { onClose: () => void }) {
   const [hue, setHue] = useState(profile!.hue);
   const [photo, setPhoto] = useState<string | null>(profile!.photo);
   const [city, setCity] = useState(profile!.city);
+  const [pickCity, setPickCity] = useState(false);
   const [interests, setInterests] = useState<Category[]>(profile!.interests);
   const [busy, setBusy] = useState(false);
 
@@ -68,9 +70,12 @@ function EditProfile({ onClose }: { onClose: () => void }) {
       <label className="f" htmlFor="eb">Biography</label>
       <textarea className="ta" id="eb" maxLength={160} value={bio} onChange={e => setBio(e.target.value)} />
       <label className="f" htmlFor="ec">City</label>
-      <select className="select" id="ec" style={{ width: '100%', borderRadius: 14, padding: '11px 14px' }} value={city} onChange={e => setCity(e.target.value)}>
+      <select className="select" id="ec" style={{ width: '100%', borderRadius: 14, padding: '11px 14px' }} value={city} onChange={e => (e.target.value === '__other' ? setPickCity(true) : setCity(e.target.value))}>
+        {!(city in CITIES) && <option value={city}>{cityName(city)}</option>}
         {Object.keys(CITIES).map(c => <option key={c}>{c}</option>)}
+        <option value="__other">Other city…</option>
       </select>
+      {pickCity && <CityPicker onClose={() => setPickCity(false)} onPick={c => { setCity(c); setPickCity(false); }} />}
       <label className="f">Interests</label>
       <div className="chips" style={{ flexWrap: 'wrap' }}>
         {CATS.map(c => <button key={c} type="button" className="chip" aria-pressed={interests.includes(c)} onClick={() => setInterests(i => (i.includes(c) ? i.filter(x => x !== c) : [...i, c]))}>{c}</button>)}

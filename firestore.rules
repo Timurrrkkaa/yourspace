@@ -16,6 +16,7 @@ service cloud.firestore {
         return d.get('name', '') is string && d.get('name', '').size() <= 80
           && d.get('username', '').size() <= 30
           && d.get('bio', '').size() <= 400
+          && d.get('city', 'Paris').size() <= 100
           && photoOk(d)
           && d.get('friends', []).size() <= 1000
           && d.get('blocked', []).size() <= 500

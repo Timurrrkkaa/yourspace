@@ -14,6 +14,29 @@ export const CITIES: Record<string, { lat: number; lon: number }> = {
   Dubai: { lat: 25.2048, lon: 55.2708 },
 };
 
+/** A chosen city is stored as "Name, Country|lat|lon"; the preset cities are stored by plain name. */
+export const encodeCity = (name: string, lat: number, lon: number) => `${name.replace(/\|/g, ' ').slice(0, 60)}|${lat.toFixed(3)}|${lon.toFixed(3)}`;
+export const cityName = (c: string) => c.split('|')[0];
+function cityCoords(c: string): { lat: number; lon: number } {
+  const [, la, lo] = c.split('|');
+  const lat = Number(la), lon = Number(lo);
+  if (la !== undefined && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) return { lat, lon };
+  return CITIES[c] ?? CITIES.Paris;
+}
+
+export interface Place { name: string; label: string; lat: number; lon: number }
+/** City search through the Open-Meteo geocoding service (free, no key). */
+export async function searchCities(q: string): Promise<Place[]> {
+  const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q.trim())}&count=8&language=en&format=json`);
+  if (!res.ok) throw new Error('geocoding ' + res.status);
+  const j = (await res.json()) as { results?: { name: string; admin1?: string; country?: string; latitude: number; longitude: number }[] };
+  return (j.results ?? []).map(r => ({
+    name: [r.name, r.country].filter(Boolean).join(', '),
+    label: [r.name, r.admin1, r.country].filter(Boolean).join(', '),
+    lat: r.latitude, lon: r.longitude,
+  }));
+}
+
 export type WxKind = 'sun' | 'cloud' | 'rain' | 'snow';
 
 export interface Weather {
@@ -37,7 +60,7 @@ function decode(code: number): { kind: WxKind; label: string } {
 }
 
 export async function fetchWeather(city: string): Promise<Weather> {
-  const c = CITIES[city] ?? CITIES.Paris;
+  const c = cityCoords(city);
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=5`;
   const res = await fetch(url);
   if (!res.ok) throw new Error('weather ' + res.status);

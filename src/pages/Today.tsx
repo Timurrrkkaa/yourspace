@@ -3,7 +3,8 @@ import { useAuth } from '../context/AuthContext';
 import { Avatar } from '../components/Avatar';
 import { Icon, type IconName } from '../components/Icon';
 import { FeedCard, useItemUI, ago } from '../components/feed';
-import { CITIES, fetchWeather, type Weather } from '../lib/weather';
+import { CITIES, cityName, fetchWeather, type Weather } from '../lib/weather';
+import { CityPicker } from '../components/CityPicker';
 import { useNews } from '../context/NewsContext';
 import { hash, uid } from '../lib/hash';
 import { go } from '../lib/router';
@@ -33,6 +34,7 @@ export function Today() {
   const [due, setDue] = useState('');
   const [note, setNote] = useState('');
   const wx = useWeather(profile?.city ?? 'Paris');
+  const [pickCity, setPickCity] = useState(false);
 
   const now = new Date();
   const hr = now.getHours();
@@ -81,10 +83,13 @@ export function Today() {
 
       <div className="gt">
         <section className="card wx" aria-label="Weather">
+          {pickCity && <CityPicker onClose={() => setPickCity(false)} onPick={c => { patch({ city: c }); setPickCity(false); }} />}
           <div className="row between">
             <span className="eyebrow">Weather</span>
-            <select className="select" aria-label="Weather location" value={profile.city} onChange={e => patch({ city: e.target.value })}>
+            <select className="select" aria-label="Weather location" value={profile.city} onChange={e => (e.target.value === '__other' ? setPickCity(true) : patch({ city: e.target.value }))}>
+              {!(profile.city in CITIES) && <option value={profile.city}>{cityName(profile.city)}</option>}
               {Object.keys(CITIES).map(c => <option key={c}>{c}</option>)}
+              <option value="__other">Other city…</option>
             </select>
           </div>
           {wx.loading && <p className="sub" style={{ marginTop: 18 }}>Loading forecast…</p>}
