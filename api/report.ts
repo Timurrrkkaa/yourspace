@@ -91,6 +91,11 @@ export default async function handler(req: any, res: any) {
     if (!w.ok) throw new Error(`firestore-report-${w.status}`);
 
     const hide = by.length >= HIDE_AT;
+    if (hide && post.fields) {
+      // Keep the original in "reviews" (server only) so a moderator can restore it if the reports were unfair.
+      const keep = await fs('PATCH', `/reviews/${postId}`, { fields: { ...post.fields, kind: { stringValue: 'reported' }, scores: { stringValue: `${by.length} reports` } } });
+      if (!keep.ok) throw new Error(`firestore-keep-${keep.status}`);
+    }
     const mask = ['reportCount', ...(hide ? ['status', 'img'] : [])].map(f => `updateMask.fieldPaths=${f}`).join('&');
     const u = await fs('PATCH', `/posts/${postId}?${mask}`, { fields: {
       reportCount: { integerValue: String(by.length) },

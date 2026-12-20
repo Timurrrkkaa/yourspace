@@ -6,7 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import { useBoards } from '../context/BoardsContext';
 import { useToast } from '../context/ToastContext';
 import { COVERS, coverSrc } from '../lib/cover';
-import { reportPost } from '../lib/posts';
+import { adminRemovePost, reportPost } from '../lib/posts';
+import { isAdmin } from '../lib/admin';
 import { postIdOf } from '../context/PostsContext';
 import { createBoardDoc, saveItemToBoard, unsaveItemFromBoard } from '../lib/boards';
 import { Icon } from './Icon';
@@ -152,6 +153,7 @@ function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
         <button className="sr" onClick={act(() => notInterested(item), `We will show less ${item.cat}`)}><Icon name="ban" /><span className="grow"><b>Not interested in {item.cat}</b><br /><span className="sub">Show less like this</span></span></button>
         <button className="sr" onClick={act(() => toggleInterest(item.cat), follows ? `Unfollowed ${item.cat}` : `Following ${item.cat}`)}><Icon name="plus" /><span className="grow"><b>{follows ? 'Unfollow' : 'Follow'} topic: {item.cat}</b></span></button>
         {item.url && <button className="sr" onClick={() => { onClose(); window.open(item.url, '_blank', 'noopener,noreferrer'); }}><Icon name="ext" /><span className="grow"><b>View original source</b></span></button>}
+        {item.community && isAdmin(user?.uid) && <button className="sr" onClick={act(async () => { await adminRemovePost(postIdOf(item.id)); await hideItem(item.id); }, 'Post removed')}><Icon name="ban" /><span className="grow"><b>Remove this photo (moderator)</b></span></button>}
         {item.community && item.authorId !== user?.uid && <button className="sr" onClick={act(async () => { await reportPost(postIdOf(item.id)); await hideItem(item.id); }, 'Reported. Thank you.')}><Icon name="ban" /><span className="grow"><b>Report this photo</b></span></button>}
       </div>
     </Modal>

@@ -13,6 +13,8 @@ import { FeedCard, useItemUI } from '../components/feed';
 import { CATS } from '../data/feed';
 import { useNews } from '../context/NewsContext';
 import { usePosts } from '../context/PostsContext';
+import { ModerationPanel } from '../components/ModerationPanel';
+import { isAdmin } from '../lib/admin';
 import { deletePost, deleteUserLeftovers, deleteUserPosts } from '../lib/posts';
 import { CITIES } from '../lib/weather';
 import { coverSrc } from '../lib/cover';
@@ -210,15 +212,17 @@ export function Profile() {
               </div>
             ))}
           </div>
+          {isAdmin(user.uid) && <ModerationPanel />}
           <div className="card">
             <h3>Legal & security</h3>
-            <p style={{ margin: '8px 0' }}><a href="#terms" target="_blank" rel="noopener">Terms of Use</a> · <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
+            <p style={{ margin: '8px 0' }}><a href="#rules" target="_blank" rel="noopener">Community rules</a> · <a href="#terms" target="_blank" rel="noopener">Terms of Use</a> · <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
             <p className="sub" style={{ fontSize: 13 }}>Security check: {csp.length ? `${csp.length} blocked resource(s) (browse around, then send them to support):` : 'no problem detected in this session.'}</p>
             {csp.length > 0 && <ul style={{ fontSize: 12, margin: '6px 0 0 16px' }}>{csp.slice(0, 8).map((c, i) => <li key={i} style={{ wordBreak: 'break-all' }}>{c}</li>)}</ul>}
           </div>
           <div className="card">
             <h3>Account</h3>
-            <p className="sub" style={{ margin: '6px 0 12px' }}>{user.email}</p>
+            <p className="sub" style={{ margin: '6px 0 4px' }}>{user.email}</p>
+            <p className="sub" style={{ margin: '0 0 12px', fontSize: 12, wordBreak: 'break-all' }}>Account ID: {user.uid}</p>
             <div className="row wrap">
               <button className="btn" onClick={logout}>Log out</button>
               <button className="btn danger" onClick={() => setModal('delete')}>Delete account</button>

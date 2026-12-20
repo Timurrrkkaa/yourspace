@@ -86,8 +86,8 @@ function Gate() {
 }
 
 function useLegal() {
-  const read = () => { const h = window.location.hash.replace(/^#\/?/, ''); return h === 'terms' || h === 'privacy' ? h : null; };
-  const [k, setK] = useState<'terms' | 'privacy' | null>(read);
+  const read = () => { const h = window.location.hash.replace(/^#\/?/, ''); return h === 'terms' || h === 'privacy' || h === 'rules' ? h : null; };
+  const [k, setK] = useState<'terms' | 'privacy' | 'rules' | null>(read);
   useEffect(() => {
     const on = () => { setK(read()); window.scrollTo({ top: 0 }); };
     window.addEventListener('hashchange', on);

@@ -12,9 +12,13 @@ async function call(path: string, body: unknown) {
   return d;
 }
 
-export const publishPost = (p: { image: string; ratio: number; caption: string; cat: string }) => call('/api/post', p);
+export const publishPost = (p: { image: string; ratio: number; caption: string; cat: string }) => call('/api/post', p) as Promise<{ id?: string; pending?: boolean }>;
 export const reportPost = (postId: string) => call('/api/report', { postId });
 export const reportUser = (userId: string, reason: string) => call('/api/report-user', { userId, reason });
+export interface ReviewItem { id: string; kind: 'pending' | 'reported'; authorId: string; author: string; caption: string; cat: string; img: string; scores: string; createdAt: number }
+export const listReviews = async () => ((await call('/api/review', { action: 'list' })) as unknown as { items: ReviewItem[] }).items;
+export const reviewAction = (action: 'approve' | 'reject', id: string) => call('/api/review', { action, id });
+export const adminRemovePost = (postId: string) => call('/api/review', { action: 'remove', postId });
 export const deletePost = (postId: string) => deleteDoc(doc(db, 'posts', postId));
 
 export async function deleteUserPosts(uid: string) {

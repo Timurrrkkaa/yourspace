@@ -63,6 +63,9 @@ service cloud.firestore {
       allow create, update: if false;
       allow delete: if request.auth != null && resource.data.authorId == request.auth.uid;
     }
+    match /reviews/{id} {
+      allow read, write: if false; // doubtful / reported posts, moderators only through /api/review
+    }
     match /postReports/{postId} {
       allow read, write: if false;
     }

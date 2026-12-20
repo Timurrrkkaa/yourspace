@@ -45,15 +45,15 @@ export function PostModal({ onClose }: { onClose: () => void }) {
     if (!img || busy) return;
     setBusy(true); setError('');
     try {
-      await publishPost({ image: img.data, ratio: img.ratio, caption: caption.trim(), cat });
-      toast('Photo published ✨');
+      const r = await publishPost({ image: img.data, ratio: img.ratio, caption: caption.trim(), cat });
+      toast(r.pending ? 'Sent for review: a moderator will check it before it goes live.' : 'Photo published ✨');
       posts.reload();
       onClose();
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not publish.'); } finally { setBusy(false); }
   }
 
   return (
-    <Modal title="Share a photo" subtitle="Your photo appears in the Feed for everyone. It is checked automatically before it goes live." onClose={onClose}>
+    <Modal title="Share a photo" subtitle="Your photo appears in the Feed for everyone. It is checked automatically (a person looks at doubtful cases) and must follow the Community rules." onClose={onClose}>
       {!verified && (
         <div className="card" style={{ padding: 14, marginTop: 14 }}>
           <b>Verify your email to post</b>
@@ -64,6 +64,7 @@ export function PostModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
       )}
+      <p className="sub" style={{ marginTop: 12, fontSize: 13 }}>By posting you accept the <a href="#rules" target="_blank" rel="noopener">Community rules</a>.</p>
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => pick(e.target.files?.[0])} />
       <div style={{ marginTop: 14 }}>
         {img

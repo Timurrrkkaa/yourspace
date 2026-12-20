@@ -82,14 +82,40 @@ function Privacy() {
   );
 }
 
-export function Legal({ kind }: { kind: 'terms' | 'privacy' }) {
+function Rules() {
+  return (
+    <>
+      <h1>Community rules</h1>
+      <p className="sub">YourSpace is for people aged 18 to 25 to discover, save and share. Keep it safe and kind.</p>
+      <h2>Not allowed</h2>
+      <ul>
+        <li><b>Nudity and sexual content.</b> Anything involving minors is reported to the authorities.</li>
+        <li><b>Graphic violence</b> and content that glorifies it.</li>
+        <li><b>Self-harm</b>, suicide or eating-disorder content that encourages it.</li>
+        <li><b>Hate and harassment:</b> attacks on people for who they are, threats, bullying, doxxing.</li>
+        <li><b>Illegal activity:</b> drugs, weapons, scams, stolen or pirated content.</li>
+        <li><b>Spam:</b> links, phone numbers, adverts, fake accounts, mass messages.</li>
+        <li><b>Impersonation</b> and photos of people taken or shared without their consent.</li>
+        <li>Content you do not have the right to share (copyright).</li>
+      </ul>
+      <h2>How we check</h2>
+      <p>Photos and captions go through an automatic safety check before they appear. Clear violations are refused. Doubtful posts are not published until a person reviews them. Messages are private and are not scanned.</p>
+      <h2>Report and block</h2>
+      <p>Use <b>Report</b> on a photo (⋯ menu or photo page) or on a profile, and <b>Block</b> on a profile. A photo reported by 3 different people is hidden automatically and reviewed by a moderator.</p>
+      <h2>What happens if you break the rules</h2>
+      <p>We remove the content. For serious or repeated breaches we suspend or delete the account. Illegal content may be reported to the authorities. You can contact us at any time (see the Terms of Use).</p>
+    </>
+  );
+}
+
+export function Legal({ kind }: { kind: 'terms' | 'privacy' | 'rules' }) {
   return (
     <div className="legal">
       <div className="legal-in">
         <a className="btn sm" href="#" onClick={e => { e.preventDefault(); window.location.hash = ''; }}>← Back</a>
         <div style={{ height: 14 }} />
-        {kind === 'terms' ? <Terms /> : <Privacy />}
-        <p style={{ marginTop: 22 }}><a href="#terms">Terms of Use</a> · <a href="#privacy">Privacy Policy</a></p>
+        {kind === 'terms' ? <Terms /> : kind === 'rules' ? <Rules /> : <Privacy />}
+        <p style={{ marginTop: 22 }}><a href="#rules">Community rules</a> · <a href="#terms">Terms of Use</a> · <a href="#privacy">Privacy Policy</a></p>
       </div>
     </div>
   );
