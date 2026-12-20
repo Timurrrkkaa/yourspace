@@ -239,3 +239,11 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--mu);margin:14px
   .legal-in li{margin:5px 0}
   .legal-in a{color:var(--ac2);text-decoration:underline}
 }
+
+/* iPhone/iPad Safari zooms the page when a field with text smaller than 16px gets focus: keep fields at 16px. */
+@media (hover:none) and (pointer:coarse){
+  input,select,textarea,.input,.select,.ta{font-size:16px}
+  .select{padding:8px 12px}
+}
+html{-webkit-text-size-adjust:100%}
+button,a,.chip,.tab{touch-action:manipulation}
