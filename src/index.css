@@ -247,3 +247,11 @@ label.f{display:block;font-size:12px;font-weight:600;color:var(--mu);margin:14px
 }
 html{-webkit-text-size-adjust:100%}
 button,a,.chip,.tab{touch-action:manipulation}
+
+/* Phone: an opened conversation takes the whole screen (no tab bar, no banner), like a normal messaging app. */
+@media (max-width:760px){
+  .chatwrap.open .chat-banner{display:none}
+  .chatwrap.open .chat{position:fixed;inset:0;z-index:70;height:100dvh;min-height:0;border:0;border-radius:0;background:var(--bg)}
+  .chatwrap.open .chat .cp{padding-top:env(safe-area-inset-top)}
+  .chatwrap.open .cf{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+}

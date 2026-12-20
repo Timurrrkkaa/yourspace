@@ -62,7 +62,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     on: 'Notifications are on for this device ✓',
   };
   const banner = ps && (
-    <div className="card row between wrap" style={{ padding: 14, marginBottom: 12 }}>
+    <div className="card row between wrap chat-banner" style={{ padding: 14, marginBottom: 12 }}>
       <span style={{ opacity: ps === 'on' ? 0.7 : 1 }}>{msgFor[ps]}</span>
       {ps === 'on' && <button className="btn sm" onClick={() => testPush().then(m => toast(m)).catch(() => toast('Test failed: could not reach the server.'))}>Send test</button>}
       {ps === 'off' && <button className="btn sm pri" onClick={turnOn}>Turn on notifications</button>}
@@ -71,7 +71,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   if (!rows.length) return <>{banner}<div className="empty">No conversations yet. Open a profile in Friends or Discover and tap Message.</div></>;
 
   return (
-    <>
+    <div className={open ? 'chatwrap open' : 'chatwrap'}>
     {banner}
     <div className={`chat ${open ? 'open' : ''}`}>
       <div className="cl">
@@ -100,6 +100,6 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
         </form>
       </div>
     </div>
-    </>
+    </div>
   );
 }
