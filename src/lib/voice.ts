@@ -33,7 +33,8 @@ export async function startRecording(): Promise<Recorder> {
   void ctx.resume(); // must start inside the tap that began the recording (iOS)
   let stream: MediaStream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { void ctx.close(); throw e; }
-  await ctx.resume();
+  // Never wait on resume(): on iOS it can stay pending and would block the recorder screen from appearing.
+  void ctx.resume().catch(() => {});
   const src = ctx.createMediaStreamSource(stream);
   const proc = ctx.createScriptProcessor(4096, 1, 1);
   const chunks: Float32Array[] = [];
