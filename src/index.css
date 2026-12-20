@@ -261,3 +261,6 @@ button,a,.chip,.tab{touch-action:manipulation}
   body.chat-open .chatwrap .chat{position:fixed;inset:0;z-index:70;height:100dvh;min-height:0;border:0;border-radius:0;background:var(--bg)}
   body.chat-open{overflow:hidden}
 }
+@media (max-width:760px){
+  body.chat-open .cf{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+}
