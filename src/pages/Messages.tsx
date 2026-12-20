@@ -6,7 +6,7 @@ import { useToast } from '../context/ToastContext';
 import { useChatsCtx } from '../context/ChatsContext';
 import { trackPresence } from '../lib/presence';
 import { enablePush, pushStatus, setViewingChat, testPush, type PushStatus } from '../lib/push';
-import { chatIdFor, sendMessage, useMessages, type Chat, type Message } from '../lib/chat';
+import { REACTIONS, chatIdFor, reactToMessage, sendMessage, useMessages, type Chat, type Message } from '../lib/chat';
 import { sendPhotoMessage } from '../lib/photo';
 import { notifyPush } from '../lib/push';
 import { useNews } from '../context/NewsContext';
@@ -56,6 +56,8 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   }
   const endRef = useRef<HTMLDivElement>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  const [reply, setReply] = useState<Message['replyTo'] | null>(null);
 
   // Conversations, plus the person we are about to write to for the first time.
   const rows = chats.map(c => ({ id: c.members.find(m => m !== selfId) ?? '', last: c })).filter(r => r.id);
@@ -89,7 +91,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     const t = draft.trim();
     if (!t || !cur || busy) return;
     setBusy(true);
-    try { await sendMessage(selfId, cur, t); setDraft(''); } catch { toast('Message not sent. Please try again.'); } finally { setBusy(false); }
+    try { await sendMessage(selfId, cur, t, undefined, reply ?? undefined); setDraft(''); setReply(null); } catch { toast('Message not sent. Please try again.'); } finally { setBusy(false); }
   }
 
   const msgFor: Record<PushStatus, string> = {
@@ -129,13 +131,31 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
           {curPerson && <><Avatar name={curPerson.name} hue={curPerson.hue} photo={curPerson.photo} size={36} /><b>{curPerson.name}</b></>}
         </div>
         <div className="cm" aria-live="polite">
-          {msgs.length ? msgs.map(m => (m.share
-            ? <div key={m.id} className={`bub media ${m.from === selfId ? 'me' : ''}`}><ShareCard m={m} /></div>
-            : m.img
-              ? <div key={m.id} className={`bub media ${m.from === selfId ? 'me' : ''}`}><img src={m.img} alt="Photo" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 12 }} /></div>
-              : <div key={m.id} className={`bub ${m.from === selfId ? 'me' : ''}`}>{m.text}</div>)) : <p className="sub" style={{ margin: 'auto' }}>No messages yet.</p>}
+          {msgs.length ? msgs.map(m => {
+            const mine = m.from === selfId;
+            const counts: Record<string, number> = {};
+            Object.values(m.reactions ?? {}).forEach(e => { counts[e] = (counts[e] ?? 0) + 1; });
+            const mineR = m.reactions?.[selfId];
+            const label = m.share ? `🔗 ${m.share.title}` : m.img ? '📷 Photo' : m.text;
+            return (
+              <div key={m.id} className={`mrow ${mine ? 'me' : ''}`}>
+                {m.replyTo && <div className="quote">{m.replyTo.text}</div>}
+                <div className={`bub ${m.share || m.img ? 'media' : ''} ${mine ? 'me' : ''}`} onClick={() => setSel(sel === m.id ? null : m.id)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') setSel(sel === m.id ? null : m.id); }}>
+                  {m.share ? <ShareCard m={m} /> : m.img ? <img src={m.img} alt="Photo" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 12 }} /> : m.text}
+                </div>
+                {Object.keys(counts).length > 0 && <div className="rchips">{Object.entries(counts).map(([e, n]) => <span key={e} className={e === mineR ? 'on' : ''}>{e}{n > 1 ? ` ${n}` : ''}</span>)}</div>}
+                {sel === m.id && cur && (
+                  <div className="mact">
+                    {REACTIONS.map(e => <button key={e} type="button" aria-label={`React ${e}`} className={e === mineR ? 'on' : ''} onClick={() => { void reactToMessage(chatIdFor(selfId, cur), m.id, selfId, e === mineR ? null : e).catch(() => toast('Reaction not saved.')); setSel(null); }}>{e}</button>)}
+                    <button type="button" className="rp" onClick={() => { setReply({ id: m.id, text: label.slice(0, 80), from: m.from }); setSel(null); }}>Reply</button>
+                  </div>
+                )}
+              </div>
+            );
+          }) : <p className="sub" style={{ margin: 'auto' }}>No messages yet.</p>}
           <div ref={endRef} />
         </div>
+        {reply && <div className="rpv"><span>Replying to: {reply.text}</span><button type="button" className="ib" aria-label="Cancel reply" onClick={() => setReply(null)}><Icon name="x" size={16} /></button></div>}
         <form className="cf" onSubmit={send}>
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => pickPhoto(e.target.files?.[0])} />
           <button type="button" className="ib" aria-label="Send a photo" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="image" size={20} /></button>

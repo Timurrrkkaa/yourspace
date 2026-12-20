@@ -9,7 +9,7 @@ import { hash } from '../lib/hash';
 import { COVERS, coverSrc } from '../lib/cover';
 import { readImage } from '../lib/image';
 import { Credit } from '../components/Credit';
-import { addPinDoc, createBoardDoc, deleteBoardDoc, deletePinDoc, inviteToBoard, leaveBoard, removeFromBoard, setPinNote, updateBoardDoc, type BoardInput } from '../lib/boards';
+import { addPinDoc, createBoardDoc, deleteBoardDoc, deletePinDoc, inviteToBoard, leaveBoard, removeFromBoard, setPinItems, setPinNote, updateBoardDoc, type BoardInput } from '../lib/boards';
 import { useFriends } from '../lib/friends';
 import { sendMessage } from '../lib/chat';
 import { Avatar } from '../components/Avatar';
@@ -77,7 +77,8 @@ function BoardForm({ board, onClose }: { board?: Board; onClose: () => void }) {
 /* ---------- add pin ---------- */
 function AddPin({ boardId, onClose }: { boardId: string; onClose: () => void }) {
   const toast = useToast();
-  const [type, setType] = useState<'image' | 'link' | 'article' | 'note'>('image');
+  const [type, setType] = useState<'image' | 'link' | 'article' | 'note' | 'list'>('image');
+  const [lines, setLines] = useState('');
   const [img, setImg] = useState<{ data: string; ratio: number } | null>(null);
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
@@ -88,19 +89,21 @@ function AddPin({ boardId, onClose }: { boardId: string; onClose: () => void }) 
     if (type === 'image' && !img) return toast('Choose an image first');
     if ((type === 'link' || type === 'article') && !url.trim()) return toast('Paste a URL');
     if (type === 'note' && !note.trim() && !title.trim()) return toast('Write something');
+    const items = lines.split('\n').map(l => l.trim().slice(0, 100)).filter(Boolean).slice(0, 30).map(t => ({ t, d: false }));
+    if (type === 'list' && !items.length) return toast('Add at least one item (one per line)');
     const fullUrl = url.trim() && !/^https?:\/\//i.test(url.trim()) ? 'https://' + url.trim() : url.trim();
-    const ttl = title.trim() || (type === 'note' ? 'Note' : fullUrl.replace(/^https?:\/\//, '').split('/')[0]);
+    const ttl = title.trim() || (type === 'note' ? 'Note' : type === 'list' ? 'List' : fullUrl.replace(/^https?:\/\//, '').split('/')[0]);
     setBusy(true);
     try {
       await addPinDoc(boardId, {
-        src: null, title: ttl, type, url: fullUrl, note: note.trim(), img: type === 'image' ? img!.data : null,
+        src: null, title: ttl, type, url: fullUrl, ...(type === 'list' ? { items } : {}), note: note.trim(), img: type === 'image' ? img!.data : null,
         ratio: type === 'image' ? img!.ratio : [1.2, 1, 1.3][hash(ttl) % 3], seed: 'u' + ttl, motif: motifFor(ttl), source: '',
       });
       toast('Added to board'); onClose();
     } catch { toast('Could not add the item. Images must be small — try another one.'); setBusy(false); }
   }
 
-  const types = [['image', 'Image', 'image'], ['link', 'Link', 'link'], ['article', 'Article', 'link'], ['note', 'Note', 'note']] as const;
+  const types = [['image', 'Image', 'image'], ['link', 'Link', 'link'], ['article', 'Article', 'link'], ['note', 'Note', 'note'], ['list', 'List', 'check']] as const;
   return (
     <Modal title="Add to board" onClose={onClose}>
       <div className="seg" style={{ margin: '10px 0 0' }}>
@@ -117,6 +120,9 @@ function AddPin({ boardId, onClose }: { boardId: string; onClose: () => void }) 
       {(type === 'link' || type === 'article') && (
         <div><label className="f" htmlFor="pu">URL</label><input className="input" id="pu" placeholder="https://…" inputMode="url" value={url} onChange={e => setUrl(e.target.value)} /></div>
       )}
+      {type === 'list' && (
+        <div><label className="f" htmlFor="pl">Items (one per line)</label><textarea className="ta" id="pl" rows={5} maxLength={2000} placeholder={'Passport\nTickets\nCharger'} value={lines} onChange={e => setLines(e.target.value)} /></div>
+      )}
       <label className="f" htmlFor="pt">Title</label>
       <input className="input" id="pt" maxLength={80} placeholder="Give it a name" value={title} onChange={e => setTitle(e.target.value)} />
       <label className="f" htmlFor="pn">Personal note</label>
@@ -132,6 +138,18 @@ function AddPin({ boardId, onClose }: { boardId: string; onClose: () => void }) 
 /* ---------- pin card + modal ---------- */
 function PinCard({ pin, onOpen }: { pin: Pin; onOpen: () => void }) {
   const domain = pin.url ? pin.url.replace(/^https?:\/\//, '').split('/')[0] : '';
+  if (pin.type === 'list') {
+    const its = pin.items ?? [];
+    return (
+      <article className="mc">
+        <div className="note" role="button" tabIndex={0} onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen(); }}>
+          <span className="eyebrow">List · {its.filter(i => i.d).length}/{its.length}</span><h3 style={{ marginTop: 6 }}>{pin.title}</h3>
+          {its.slice(0, 5).map((i, k) => <p key={k} style={{ textDecoration: i.d ? 'line-through' : undefined, opacity: i.d ? 0.6 : 1 }}>{i.d ? '☑' : '☐'} {i.t}</p>)}
+          {its.length > 5 && <p className="sub">+{its.length - 5} more</p>}
+        </div>
+      </article>
+    );
+  }
   if (pin.type === 'note' && !pin.img) {
     return (
       <article className="mc">
@@ -162,10 +180,21 @@ function PinCard({ pin, onOpen }: { pin: Pin; onOpen: () => void }) {
 function PinModal({ boardId, pin, onClose }: { boardId: string; pin: Pin; onClose: () => void }) {
   const toast = useToast();
   const [note, setNote] = useState(pin.note);
+  const [items, setItems] = useState(pin.items ?? []);
+  const toggleItem = async (k: number) => {
+    const next = items.map((i, j) => (j === k ? { ...i, d: !i.d } : i));
+    setItems(next);
+    try { await setPinItems(boardId, pin.id, next); } catch { toast('Could not save.'); setItems(items); }
+  };
   const src = pin.img || art(pin.seed, pin.motif, 400, Math.round(400 * pin.ratio));
   return (
     <Modal title={pin.title} onClose={onClose}>
-      {pin.type !== 'note' && <div className="hero" style={{ marginTop: 12 }}><img src={src} alt="" /></div>}
+      {pin.type === 'list' && (
+        <div style={{ marginTop: 12 }}>{items.map((i, k) => (
+          <div key={k} className={`li ${i.d ? 'done' : ''}`}><button className="cb" onClick={() => toggleItem(k)} aria-label={`Mark “${i.t}” as ${i.d ? 'not done' : 'done'}`}><Icon name="check" size={14} /></button><span className="tx grow">{i.t}</span></div>
+        ))}</div>
+      )}
+      {pin.type !== 'note' && pin.type !== 'list' && <div className="hero" style={{ marginTop: 12 }}><img src={src} alt="" /></div>}
       <p className="sub"><Credit source={pin.source} url={pin.url} />{pin.type !== 'image' ? ` · ${pin.type}` : ''}</p>
       {pin.url && /^https?:\/\//i.test(pin.url) && <p style={{ marginTop: 8 }}><a href={pin.url} target="_blank" rel="noopener noreferrer">{pin.url} ↗</a></p>}
       <label className="f" htmlFor="pnote">Your note</label>

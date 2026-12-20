@@ -30,6 +30,8 @@ export function Today() {
   const ui = useItemUI();
   const news = useNews();
   const [text, setText] = useState('');
+  const [due, setDue] = useState('');
+  const [note, setNote] = useState('');
   const wx = useWeather(profile?.city ?? 'Paris');
 
   const now = new Date();
@@ -51,11 +53,21 @@ export function Today() {
     e.preventDefault();
     const t = text.trim();
     if (!t) return;
-    patch({ reminders: [{ id: uid(), text: t, when: 'Today', done: false }, ...profile.reminders] });
-    setText('');
+    patch({ reminders: [{ id: uid(), text: t, when: due ? due : 'Today', done: false, ...(due ? { due } : {}) }, ...profile.reminders] });
+    setText(''); setDue('');
   };
   const toggle = (id: string) => patch({ reminders: profile.reminders.map(r => (r.id === id ? { ...r, done: !r.done } : r)) });
   const remove = (id: string) => patch({ reminders: profile.reminders.filter(r => r.id !== id) });
+  const todayStr = new Date().toLocaleDateString('en-CA');
+  const dueLabel = (d?: string) => !d ? '' : d < todayStr ? 'Overdue' : d === todayStr ? 'Today' : new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const sorted = [...profile.reminders].sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? '9999').localeCompare(b.due ?? '9999'));
+  const addNote = (e: FormEvent) => {
+    e.preventDefault();
+    const t = note.trim();
+    if (!t || profile.notes.length >= 50) return;
+    patch({ notes: [{ id: uid(), text: t.slice(0, 500), at: Date.now() }, ...profile.notes] });
+    setNote('');
+  };
 
   return (
     <>
@@ -103,17 +115,35 @@ export function Today() {
           <p className="eyebrow" style={{ margin: '10px 0 2px' }}>Reminders</p>
           <div>
             {profile.reminders.length === 0 && <p className="sub" style={{ padding: '10px 0' }}>Nothing to remember. Enjoy the free headspace.</p>}
-            {profile.reminders.map(r => (
+            {sorted.map(r => (
               <div key={r.id} className={`li ${r.done ? 'done' : ''}`}>
                 <button className="cb" onClick={() => toggle(r.id)} aria-label={`Mark “${r.text}” as ${r.done ? 'not done' : 'done'}`}><Icon name="check" size={14} /></button>
                 <span className="tx grow">{r.text}</span>
+                {r.due && !r.done && <span className="sub" style={{ fontSize: 12, color: r.due < todayStr ? '#fda4af' : undefined }}>{dueLabel(r.due)}</span>}
                 <button className="ib" style={{ width: 28, height: 28 }} onClick={() => remove(r.id)} aria-label="Delete reminder"><Icon name="x" size={14} /></button>
               </div>
             ))}
           </div>
           <form className="row" style={{ marginTop: 12 }} onSubmit={addReminder}>
-            <input className="input" placeholder="Add a reminder…" aria-label="New reminder" maxLength={80} value={text} onChange={e => setText(e.target.value)} />
+            <input className="input" placeholder="Add a to-do…" aria-label="New reminder" maxLength={80} value={text} onChange={e => setText(e.target.value)} />
+            <input className="input" type="date" aria-label="Due date (optional)" min={todayStr} value={due} onChange={e => setDue(e.target.value)} style={{ width: 'auto', flex: 'none' }} />
             <button className="btn pri sm" aria-label="Add reminder"><Icon name="plus" size={16} /></button>
+          </form>
+          <p className="sub" style={{ marginTop: 6, fontSize: 12 }}>With a due date and notifications on, you get a morning notification on that day.</p>
+
+          <p className="eyebrow" style={{ margin: '18px 0 2px' }}>Notes</p>
+          <div>
+            {profile.notes.length === 0 && <p className="sub" style={{ padding: '8px 0' }}>Jot down an idea, a link, a thought.</p>}
+            {profile.notes.slice(0, 5).map(n => (
+              <div key={n.id} className="li" style={{ alignItems: 'flex-start' }}>
+                <span className="grow" style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{n.text}<span className="sub" style={{ display: 'block', fontSize: 11 }}>{ago(new Date(n.at).toISOString())}</span></span>
+                <button className="ib" style={{ width: 28, height: 28 }} onClick={() => patch({ notes: profile.notes.filter(x => x.id !== n.id) })} aria-label="Delete note"><Icon name="x" size={14} /></button>
+              </div>
+            ))}
+          </div>
+          <form className="row" style={{ marginTop: 10 }} onSubmit={addNote}>
+            <input className="input" placeholder="Write a note…" aria-label="New note" maxLength={500} value={note} onChange={e => setNote(e.target.value)} />
+            <button className="btn pri sm" aria-label="Add note"><Icon name="plus" size={16} /></button>
           </form>
         </section>
       </div>

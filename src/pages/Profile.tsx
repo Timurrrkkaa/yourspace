@@ -196,13 +196,15 @@ export function Profile() {
               <button className="sw2" aria-pressed={profile.private} aria-label="Private profile" onClick={() => patch({ private: !profile.private })} />
             </div>
           </div>
-          <div className="card prem">
-            <h3><Icon name="crown" size={17} /> YourSpace Premium</h3>
-            <p className="sub" style={{ margin: '6px 0 12px' }}>Advanced feed controls (mute keywords) and accent themes. The free app stays fully usable.</p>
-            <div className="row between"><span>Premium (demo toggle)</span><button className="sw2" aria-pressed={prefs.premium} aria-label="Premium demo" onClick={() => prefs.setPremium(!prefs.premium)} /></div>
-            <p className="eyebrow" style={{ margin: '16px 0 8px' }}>Accent theme</p>
-            <div className={`dots ${prefs.premium ? '' : 'lock'}`}>
-              {ACCENTS.map(([a, c]) => <button key={a} style={{ background: c }} disabled={!prefs.premium} aria-label={`${a} theme`} aria-pressed={prefs.accent === a} onClick={() => prefs.setAccent(a)} />)}
+          <div className="card">
+            <h3>Appearance</h3>
+            <p className="eyebrow" style={{ margin: '12px 0 8px' }}>Theme</p>
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              {(['dark', 'light', 'auto'] as const).map(t => <button key={t} className="chip" aria-pressed={prefs.theme === t} onClick={() => prefs.setTheme(t)}>{t === 'auto' ? 'Auto (device)' : t === 'dark' ? 'Dark' : 'Light'}</button>)}
+            </div>
+            <p className="eyebrow" style={{ margin: '16px 0 8px' }}>Accent color</p>
+            <div className="dots">
+              {ACCENTS.map(([a, c]) => <button key={a} style={{ background: c }} aria-label={`${a} accent`} aria-pressed={prefs.accent === a} onClick={() => prefs.setAccent(a)} />)}
             </div>
           </div>
           <div className="card">

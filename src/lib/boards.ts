@@ -113,6 +113,9 @@ export async function deletePinDoc(boardId: string, pin: Pin) {
   await batch.commit();
 }
 
+export const setPinItems = (boardId: string, pinId: string, items: { t: string; d: boolean }[]) =>
+  updateDoc(doc(db, 'boards', boardId, 'pins', pinId), { items });
+
 export const setPinNote = (boardId: string, pinId: string, note: string) =>
   updateDoc(doc(db, 'boards', boardId, 'pins', pinId), { note });
 
