@@ -34,6 +34,8 @@ export interface Board {
   description: string;
   visibility: 'public' | 'private';
   collaborative: boolean;
+  /** Friends invited by the owner (they can add and remove items). */
+  collaborators?: string[];
   cover: Cover;
   pinCount: number;
   savedSrc: string[];
@@ -44,7 +46,9 @@ export interface Pin {
   id: string;
   src: string | null;
   title: string;
-  type: 'image' | 'link' | 'article' | 'video' | 'note';
+  type: 'image' | 'link' | 'article' | 'video' | 'note' | 'list';
+  /** Checklist items (type 'list'). */
+  items?: { t: string; d: boolean }[];
   url: string;
   note: string;
   img: string | null;
@@ -55,7 +59,8 @@ export interface Pin {
   createdAt: number;
 }
 
-export interface Reminder { id: string; text: string; when: string; done: boolean }
+export interface Reminder { id: string; text: string; when: string; done: boolean; /** YYYY-MM-DD */ due?: string }
+export interface Note { id: string; text: string; at: number }
 
 export interface UserDoc {
   uid: string;
@@ -72,6 +77,7 @@ export interface UserDoc {
   hidden: string[];
   catAdj: Record<string, number>;
   reminders: Reminder[];
+  notes: Note[];
   friends: string[];
   blocked: string[];
   createdAt: number;

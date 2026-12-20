@@ -9,7 +9,10 @@ import { hash } from '../lib/hash';
 import { COVERS, coverSrc } from '../lib/cover';
 import { readImage } from '../lib/image';
 import { Credit } from '../components/Credit';
-import { addPinDoc, createBoardDoc, deleteBoardDoc, deletePinDoc, setPinNote, updateBoardDoc, type BoardInput } from '../lib/boards';
+import { addPinDoc, createBoardDoc, deleteBoardDoc, deletePinDoc, inviteToBoard, leaveBoard, removeFromBoard, setPinNote, updateBoardDoc, type BoardInput } from '../lib/boards';
+import { useFriends } from '../lib/friends';
+import { sendMessage } from '../lib/chat';
+import { Avatar } from '../components/Avatar';
 import { go } from '../lib/router';
 import type { Board, Cover, Pin } from '../types';
 
@@ -23,7 +26,7 @@ function BoardForm({ board, onClose }: { board?: Board; onClose: () => void }) {
   const [description, setDescription] = useState(board?.description ?? '');
   const [cover, setCover] = useState<Cover>(board?.cover ?? COVERS[0]);
   const [visibility, setVisibility] = useState<Board['visibility']>(board?.visibility ?? 'private');
-  const [collaborative, setCollaborative] = useState(board?.collaborative ?? false);
+  const collaborative = board?.collaborative ?? false;
   const [busy, setBusy] = useState(false);
 
   async function save() {
@@ -62,10 +65,7 @@ function BoardForm({ board, onClose }: { board?: Board; onClose: () => void }) {
         <button type="button" aria-pressed={visibility === 'private'} onClick={() => setVisibility('private')}><Icon name="lock" size={16} /> Private</button>
         <button type="button" aria-pressed={visibility === 'public'} onClick={() => setVisibility('public')}><Icon name="globe" size={16} /> Public</button>
       </div>
-      <label className="row" style={{ marginTop: 16, gap: 10, cursor: 'pointer' }}>
-        <input type="checkbox" checked={collaborative} onChange={e => setCollaborative(e.target.checked)} />
-        <span>Collaborative board <span className="sub">(inviting friends arrives in Phase 2)</span></span>
-      </label>
+      <p className="sub" style={{ marginTop: 14, fontSize: 13 }}>Want to build this board with friends? Create it, then press “Invite” on the board page.</p>
       <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
         <button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn pri" onClick={save} disabled={busy}>{board ? 'Save changes' : 'Create board'}</button>
@@ -179,10 +179,54 @@ function PinModal({ boardId, pin, onClose }: { boardId: string; pin: Pin; onClos
 }
 
 /* ---------- board detail ---------- */
+/** The owner picks friends who can add and remove items; each invited friend gets a message. */
+function InviteModal({ board, onClose }: { board: Board; onClose: () => void }) {
+  const { user, profile } = useAuth();
+  const toast = useToast();
+  const invited = board.collaborators ?? [];
+  const ids = [...new Set([...invited, ...(profile?.friends ?? [])])].filter(id => !(profile?.blocked ?? []).includes(id));
+  const friends = useFriends(ids);
+  const [busy, setBusy] = useState('');
+
+  async function toggle(id: string, name: string) {
+    if (!user) return;
+    setBusy(id);
+    try {
+      if (invited.includes(id)) { await removeFromBoard(board.id, id); toast(`${name} removed`); }
+      else {
+        if (invited.length >= 10) { toast('A board can have up to 10 collaborators.'); return; }
+        await inviteToBoard(board.id, id);
+        try { await sendMessage(user.uid, id, `I added you to my board “${board.name}”. Open Boards to add your own photos and ideas.`); } catch { /* the invite itself worked */ }
+        toast(`${name} can now add to this board`);
+      }
+    } catch { toast('Could not update the invitation.'); } finally { setBusy(''); }
+  }
+
+  return (
+    <Modal title="Invite friends" subtitle="They can add and remove items on this board. Only you can rename or delete it." onClose={onClose}>
+      <div style={{ marginTop: 12 }}>
+        {friends === null && <p className="sub">Loading…</p>}
+        {friends?.length === 0 && <p className="sub">Add friends in Social first, then invite them here.</p>}
+        {friends?.map(f => (
+          <div className="uc" key={f.id}>
+            <Avatar name={f.name} hue={f.hue} photo={f.photo} size={44} />
+            <div className="grow"><b>{f.name}</b><span className="sub" style={{ display: 'block', fontSize: 13 }}>@{f.username}</span></div>
+            <button className={`btn sm ${invited.includes(f.id) ? '' : 'pri'}`} disabled={busy === f.id} onClick={() => toggle(f.id, f.name)}>{invited.includes(f.id) ? 'Remove' : 'Invite'}</button>
+          </div>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
 function BoardDetail({ board }: { board: Board }) {
+  const { user } = useAuth();
   const { pins, loading } = usePins(board.id);
   const toast = useToast();
-  const [modal, setModal] = useState<'edit' | 'add' | 'delete' | null>(null);
+  const [modal, setModal] = useState<'edit' | 'add' | 'delete' | 'invite' | 'leave' | null>(null);
+  const isOwner = board.ownerId === user?.uid;
+  const owner = useFriends(isOwner ? [] : [board.ownerId])?.[0];
+  const crew = board.collaborators?.length ?? 0;
   const [open, setOpen] = useState<Pin | null>(null);
 
   return (
@@ -192,15 +236,17 @@ function BoardDetail({ board }: { board: Board }) {
         <div style={{ maxWidth: 640 }}>
           <div className="row" style={{ gap: 8, marginBottom: 8 }}>
             <span className="proto">{visIcon(board.visibility)} {board.visibility}</span>
-            {board.collaborative && <span className="proto"><Icon name="users" size={13} /> collaborative</span>}
+            {(crew > 0 || !isOwner) && <span className="proto"><Icon name="users" size={13} /> {isOwner ? `shared with ${crew} friend${crew === 1 ? '' : 's'}` : `shared by ${owner ? '@' + owner.username : 'a friend'}`}</span>}
           </div>
           <h1>{board.name}</h1>
           {board.description && <p className="sub" style={{ marginTop: 8, fontSize: 15 }}>{board.description}</p>}
         </div>
         <div className="row wrap">
           <button className="btn pri" onClick={() => setModal('add')}><Icon name="plus" size={18} /> Add item</button>
-          <button className="btn" onClick={() => setModal('edit')}><Icon name="edit" size={16} /> Edit</button>
-          <button className="ib" style={{ color: '#fda4af' }} aria-label="Delete board" onClick={() => setModal('delete')}><Icon name="trash" /></button>
+          {isOwner && <button className="btn" onClick={() => setModal('invite')}><Icon name="users" size={16} /> Invite</button>}
+          {isOwner && <button className="btn" onClick={() => setModal('edit')}><Icon name="edit" size={16} /> Edit</button>}
+          {isOwner && <button className="ib" style={{ color: '#fda4af' }} aria-label="Delete board" onClick={() => setModal('delete')}><Icon name="trash" /></button>}
+          {!isOwner && <button className="btn ghost" onClick={() => setModal('leave')}>Leave board</button>}
         </div>
       </header>
 
@@ -216,6 +262,16 @@ function BoardDetail({ board }: { board: Board }) {
       )}
 
       {modal === 'edit' && <BoardForm board={board} onClose={() => setModal(null)} />}
+      {modal === 'invite' && <InviteModal board={board} onClose={() => setModal(null)} />}
+      {modal === 'leave' && (
+        <Modal title="Leave this board?" onClose={() => setModal(null)}>
+          <p style={{ margin: '10px 0 20px' }}>You will no longer see “{board.name}”. The items you added stay on the board.</p>
+          <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <button className="btn ghost" onClick={() => setModal(null)}>Cancel</button>
+            <button className="btn danger" onClick={async () => { try { await leaveBoard(board.id, user!.uid); toast('You left the board'); go('boards'); } catch { toast('Could not leave the board.'); } }}>Leave</button>
+          </div>
+        </Modal>
+      )}
       {modal === 'add' && <AddPin boardId={board.id} onClose={() => setModal(null)} />}
       {modal === 'delete' && (
         <Modal title="Delete board?" onClose={() => setModal(null)}>
@@ -233,6 +289,7 @@ function BoardDetail({ board }: { board: Board }) {
 
 /* ---------- page ---------- */
 export function Boards({ id }: { id?: string }) {
+  const { user } = useAuth();
   const { boards, ready } = useBoards();
   const [creating, setCreating] = useState(false);
   const board = id ? boards.find(b => b.id === id) : undefined;
@@ -253,7 +310,7 @@ export function Boards({ id }: { id?: string }) {
         {boards.map(b => (
           <button key={b.id} className="bc" aria-label={`Open board ${b.name}`} onClick={() => go('boards', b.id)}>
             <div className="cv"><img src={coverSrc(b.cover)} alt="" /><span className="t">{b.name}</span></div>
-            <div className="m"><span>{b.pinCount} item{b.pinCount === 1 ? '' : 's'}{b.collaborative ? ' · collaborative' : ''}</span><span className="row" style={{ gap: 6 }}>{visIcon(b.visibility)} {b.visibility}</span></div>
+            <div className="m"><span>{b.pinCount} item{b.pinCount === 1 ? '' : 's'}{b.ownerId !== user?.uid ? ' · shared with you' : (b.collaborators?.length ? ' · shared' : '')}</span><span className="row" style={{ gap: 6 }}>{visIcon(b.visibility)} {b.visibility}</span></div>
           </button>
         ))}
         <button className="newb" onClick={() => setCreating(true)}>

@@ -15,13 +15,18 @@ export function BoardsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!user) return;
-    const q = query(collection(db, 'boards'), where('ownerId', '==', user.uid));
-    return onSnapshot(q, snap => {
-      const list = snap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Board, 'id'>) }));
+    // Your own boards + boards where a friend added you as a collaborator.
+    let own: Board[] = [], shared: Board[] = [];
+    const publish = () => {
+      const list = [...own, ...shared.filter(s => !own.some(o => o.id === s.id))];
       list.sort((a, b) => b.createdAt - a.createdAt);
       setBoards(list);
       setReady(true);
-    }, err => { console.error('boards', err); setReady(true); });
+    };
+    const toBoards = (snap: { docs: { id: string; data: () => unknown }[] }) => snap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Board, 'id'>) }));
+    const u1 = onSnapshot(query(collection(db, 'boards'), where('ownerId', '==', user.uid)), snap => { own = toBoards(snap); publish(); }, err => { console.error('boards', err); setReady(true); });
+    const u2 = onSnapshot(query(collection(db, 'boards'), where('collaborators', 'array-contains', user.uid)), snap => { shared = toBoards(snap); publish(); }, err => console.error('shared boards', err));
+    return () => { u1(); u2(); };
   }, [user]);
 
   return <Ctx.Provider value={{ boards, ready }}>{children}</Ctx.Provider>;

@@ -21,12 +21,18 @@ export async function createBoardDoc(ownerId: string, data: BoardInput): Promise
   const ref = await addDoc(collection(db, 'boards'), {
     ...data,
     ownerId,
+    collaborators: [],
     pinCount: 0,
     savedSrc: [],
     createdAt: Date.now(),
   });
   return ref.id;
 }
+
+/** Invite / remove friends on one of your boards. */
+export const inviteToBoard = (boardId: string, friendId: string) => updateDoc(doc(db, 'boards', boardId), { collaborators: arrayUnion(friendId), collaborative: true });
+export const removeFromBoard = (boardId: string, friendId: string) => updateDoc(doc(db, 'boards', boardId), { collaborators: arrayRemove(friendId) });
+export const leaveBoard = (boardId: string, uid: string) => updateDoc(doc(db, 'boards', boardId), { collaborators: arrayRemove(uid) });
 
 export const updateBoardDoc = (id: string, data: Partial<BoardInput>) => updateDoc(doc(db, 'boards', id), { ...data });
 

@@ -13,6 +13,7 @@ import { createBoardDoc, saveItemToBoard, unsaveItemFromBoard } from '../lib/boa
 import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { Credit } from './Credit';
+import { PostSocial } from './PostSocial';
 import { SendToFriend } from './SendToFriend';
 import type { FeedItem } from '../types';
 
@@ -90,6 +91,7 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
         <button className={`ib ${saved ? 'on' : ''}`} aria-pressed={saved} aria-label="Bookmark" onClick={() => toggleBookmark(item.id)}><Icon name="bookmark" /></button>
         <button className="ib" aria-label="Share" onClick={onShare}><Icon name="share" /></button>
       </div>
+      {item.community && <PostSocial item={item} />}
     </Modal>
   );
 }

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { arrayRemove, arrayUnion, doc, FieldPath, increment, onSnapshot, updateDoc } from 'firebase/firestore';
+import { setPostLike } from '../lib/social';
 import { auth, db, firebaseConfigured } from '../lib/firebase';
 import type { Category, FeedItem, UserDoc } from '../types';
 
@@ -37,6 +38,7 @@ function normalize(uid: string, d: Partial<UserDoc>): UserDoc {
     hidden: d.hidden ?? [],
     catAdj: d.catAdj ?? {},
     reminders: d.reminders ?? [],
+    notes: d.notes ?? [],
     friends: d.friends ?? [],
     blocked: d.blocked ?? [],
     createdAt: d.createdAt ?? 0,
@@ -74,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     toggleLike: async item => {
       const on = has(profile?.liked ?? [], item.id);
       await updateDoc(ref(), 'liked', on ? arrayRemove(item.id) : arrayUnion(item.id), new FieldPath('catAdj', item.cat), increment(on ? -0.3 : 0.3));
+      if (item.community && user) { try { await setPostLike(item.id.replace(/^post_/, ''), user.uid, !on); } catch { /* the private like still counts */ } }
     },
     toggleBookmark: async id => {
       const on = has(profile?.bookmarks ?? [], id);

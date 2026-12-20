@@ -18,7 +18,9 @@ service cloud.firestore {
           && d.get('bio', '').size() <= 400
           && photoOk(d)
           && d.get('friends', []).size() <= 1000
-          && d.get('blocked', []).size() <= 500;
+          && d.get('blocked', []).size() <= 500
+          && d.get('reminders', []).size() <= 100
+          && d.get('notes', []).size() <= 50;
       }
       allow get: if request.auth != null
         && (request.auth.uid == uid
@@ -40,18 +42,36 @@ service cloud.firestore {
     }
 
     // Boards: public boards are readable by signed-in users, private ones only by their owner.
+    // Collaborative boards: the owner can invite up to 10 of their friends (field "collaborators"). A collaborator can
+    // read the board, add and remove items, and leave; only the owner can rename, change visibility or delete it.
     match /boards/{boardId} {
+      function collabs(d) { return d.get('collaborators', []); }
       allow read: if request.auth != null
-        && (resource.data.visibility == 'public' || resource.data.ownerId == request.auth.uid);
-      allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid;
-      allow update, delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
+        && (resource.data.visibility == 'public' || resource.data.ownerId == request.auth.uid
+            || request.auth.uid in resource.data.collaborators);
+      allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid
+        && collabs(request.resource.data).size() == 0;
+      allow update: if request.auth != null
+        && ((resource.data.ownerId == request.auth.uid
+              && collabs(request.resource.data).size() <= 10
+              && collabs(request.resource.data).hasOnly(collabs(resource.data)
+                   .concat(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('friends', []))))
+            || (request.auth.uid in collabs(resource.data)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinCount', 'savedSrc', 'collaborators'])
+              && collabs(request.resource.data).hasOnly(collabs(resource.data))
+              && (collabs(request.resource.data).size() == collabs(resource.data).size()
+                  || (collabs(request.resource.data).size() == collabs(resource.data).size() - 1
+                      && !(request.auth.uid in collabs(request.resource.data))))));
+      allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
 
       match /pins/{pinId} {
         allow read: if request.auth != null
           && (get(/databases/$(database)/documents/boards/$(boardId)).data.visibility == 'public'
-              || get(/databases/$(database)/documents/boards/$(boardId)).data.ownerId == request.auth.uid);
+              || get(/databases/$(database)/documents/boards/$(boardId)).data.ownerId == request.auth.uid
+              || request.auth.uid in get(/databases/$(database)/documents/boards/$(boardId)).data.get('collaborators', []));
         allow write: if request.auth != null
-          && get(/databases/$(database)/documents/boards/$(boardId)).data.ownerId == request.auth.uid;
+          && (get(/databases/$(database)/documents/boards/$(boardId)).data.ownerId == request.auth.uid
+              || request.auth.uid in get(/databases/$(database)/documents/boards/$(boardId)).data.get('collaborators', []));
       }
     }
     // Web-push subscriptions and presence: only the owner touches them from the browser. The server reads them
@@ -69,6 +89,26 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow create, update: if false;
       allow delete: if request.auth != null && resource.data.authorId == request.auth.uid;
+
+      // Likes: one document per person (its id is the person's uid), so nobody can like twice or for someone else.
+      match /likes/{likeId} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null && request.auth.uid == likeId
+          && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at is int;
+        allow update: if false;
+        allow delete: if request.auth != null && request.auth.uid == likeId;
+      }
+      // Comments are created by /api/comment (text safety check); the commenter or the photo's author can delete.
+      match /comments/{commentId} {
+        allow read: if request.auth != null;
+        allow create, update: if false;
+        allow delete: if request.auth != null
+          && (resource.data.authorId == request.auth.uid
+              || get(/databases/$(database)/documents/posts/$(postId)).data.authorId == request.auth.uid);
+      }
+    }
+    match /commentLimits/{id} {
+      allow read, write: if false;
     }
     match /reviews/{id} {
       allow read, write: if false; // doubtful / reported posts, moderators only through /api/review
@@ -109,18 +149,32 @@ service cloud.firestore {
           && s.kind in ['news', 'post']
           && (!('url' in s) || (s.url is string && s.url.size() <= 400 && s.url.matches('https://.*')));
       }
+      function validReply(r) {
+        return r is map && r.keys().hasOnly(['id', 'text', 'from'])
+          && r.id is string && r.id.size() <= 40 && r.text is string && r.text.size() <= 100 && r.from is string && r.from.size() <= 40;
+      }
+      // Reactions: a map {uid: emoji}. You can only add, change or remove your own entry, with an emoji from the list.
+      function reactionsOk(d) {
+        return d.reactions is map && d.reactions.size() <= 2
+          && d.reactions.diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid])
+          && (!(request.auth.uid in d.reactions) || d.reactions[request.auth.uid] in ['❤️', '😂', '😮', '😢', '👍', '🔥']);
+      }
       match /messages/{messageId} {
         allow read: if request.auth != null
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
         allow create: if request.auth != null
           && request.auth.uid in getAfter(/databases/$(database)/documents/chats/$(chatId)).data.members
           && request.resource.data.from == request.auth.uid
-          && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt', 'share'])
+          && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt', 'share', 'replyTo'])
           && (!('share' in request.resource.data) || validShare(request.resource.data.share))
+          && (!('replyTo' in request.resource.data) || validReply(request.resource.data.replyTo))
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 1000;
-        allow update: if false;
+        allow update: if request.auth != null
+          && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          && reactionsOk(request.resource.data);
         // You can delete your own messages (used when you delete your account).
         allow delete: if request.auth != null && resource.data.from == request.auth.uid;
       }

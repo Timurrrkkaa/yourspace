@@ -8,6 +8,7 @@ import { CATS } from '../data/feed';
 import { useNews } from '../context/NewsContext';
 import { usePosts } from '../context/PostsContext';
 import { PostModal } from '../components/PostModal';
+import { Explore } from '../components/Explore';
 import { hash } from '../lib/hash';
 import type { Category, FeedItem } from '../types';
 
@@ -18,6 +19,7 @@ export function Feed() {
   const news = useNews();
   const posts = usePosts();
   const [posting, setPosting] = useState(false);
+  const [view, setView] = useState<'foryou' | 'friends' | 'explore'>('foryou');
   const [cat, setCat] = useState<'All' | Category>('All');
   const [q, setQ] = useState('');
   const [count, setCount] = useState(12);
@@ -28,7 +30,8 @@ export function Feed() {
   const interestsKey = profile?.interests.join(',') ?? '';
   const list = useMemo<FeedItem[]>(() => {
     if (!profile) return [];
-    let l = [...posts.items, ...news.items].filter(i => !profile.hidden.includes(i.id) && !(i.authorId && profile.blocked.includes(i.authorId)))
+    const friendIds = profile.friends;
+    let l = (view === 'friends' ? posts.items.filter(p => !!p.authorId && friendIds.includes(p.authorId)) : [...posts.items, ...news.items]).filter(i => !profile.hidden.includes(i.id) && !(i.authorId && profile.blocked.includes(i.authorId)))
       .map(i => ({ i, s: (profile.interests.includes(i.cat) ? 3 : 0) + (profile.catAdj[i.cat] ?? 0) + (i.community ? 2.5 : 0) + (i.kind === 'i' && !i.community ? 1.6 : 0) + (hash(i.id + 'x') % 100) / 70 }))
       .sort((a, b) => b.s - a.s).map(x => x.i);
     if (cat !== 'All') l = l.filter(i => i.cat === cat);
@@ -40,9 +43,9 @@ export function Feed() {
     }
     return l;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [news.items, posts.items, cat, q, interestsKey, profile?.hidden.length, prefs.premium, prefs.mute]);
+  }, [view, news.items, posts.items, cat, q, interestsKey, profile?.friends.length, profile?.hidden.length, prefs.premium, prefs.mute]);
 
-  useEffect(() => { setCount(12); }, [cat, q]);
+  useEffect(() => { setCount(12); }, [cat, q, view]);
 
   useEffect(() => {
     const el = sentinel.current;
@@ -64,6 +67,12 @@ export function Feed() {
           <button className="btn" onClick={() => setCustom(true)}><Icon name="sliders" size={16} /> Customize</button>
         </div>
       </header>
+      <div className="seg" style={{ marginBottom: 12 }} role="group" aria-label="Feed view">
+        {([['foryou', 'For you'], ['friends', 'Friends'], ['explore', 'Explore']] as const).map(([v, label]) => (
+          <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{label}</button>
+        ))}
+      </div>
+      {view === 'explore' ? <Explore ui={ui} /> : <>
       <div className="row wrap" style={{ marginBottom: 12 }}>
         <div className="search">
           <span aria-hidden="true"><Icon name="search" size={18} /></span>
@@ -83,8 +92,9 @@ export function Feed() {
         ))}
       </div>
       {list.length === 0
-        ? <div className="empty">{news.status === 'loading' ? 'Loading the latest stories…' : news.status === 'error' ? <>Could not load the news. <button className="btn sm" onClick={news.reload}>Try again</button></> : 'Nothing here. Try another category or search.'}</div>
+        ? <div className="empty">{view === 'friends' ? 'No photos from your friends yet. Add friends in Social, and invite them to post!' : news.status === 'loading' ? 'Loading the latest stories…' : news.status === 'error' ? <>Could not load the news. <button className="btn sm" onClick={news.reload}>Try again</button></> : 'Nothing here. Try another category or search.'}</div>
         : count < list.length ? <div className="sentinel" ref={sentinel}>Loading more…</div> : <p className="sub" style={{ textAlign: 'center', margin: '20px 0' }}>You are all caught up. New stories appear throughout the day.</p>}
+      </>}
 
       {custom && (
         <Modal title="Customize your Feed" subtitle="Follow topics you care about. Your Feed adapts to what you follow, like and hide." onClose={() => setCustom(false)}>

@@ -16,7 +16,7 @@ export function PostsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let off = false;
-    getDocs(query(collection(db, 'posts'), orderBy('createdAt', 'desc'), limit(40)))
+    getDocs(query(collection(db, 'posts'), orderBy('createdAt', 'desc'), limit(100)))
       .then(snap => {
         if (off) return;
         setError('');

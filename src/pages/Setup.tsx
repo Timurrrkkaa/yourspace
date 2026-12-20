@@ -54,7 +54,7 @@ export function Setup() {
       if (photo) { try { await approveAvatar(photo); } catch (e) { setError(e instanceof Error ? e.message : 'Could not check the photo.'); setBusy(false); return; } }
       const profile: Omit<UserDoc, 'uid'> = {
         name: user.displayName || name, username, bio: bio.trim(), interests, city, hue, photo, private: false,
-        liked: [], bookmarks: [], hidden: [], catAdj: {}, reminders: [], friends: [], blocked: [], createdAt: Date.now(),
+        liked: [], bookmarks: [], hidden: [], catAdj: {}, reminders: [], notes: [], friends: [], blocked: [], createdAt: Date.now(),
       };
       await runTransaction(db, async tx => {
         const uref = doc(db, 'usernames', username);
