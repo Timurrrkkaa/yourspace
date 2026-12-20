@@ -137,9 +137,9 @@ export default async function handler(req: any, res: any) {
   const audio = String(req.body?.audio ?? '');
   const to = String(req.body?.to ?? '');
   const dur = Number(req.body?.dur);
-  const m = audio.match(/^data:audio\/[A-Za-z0-9.+-]+(?:;[^;,]*)*;base64,([A-Za-z0-9+/=]+)$/);
+  const m = audio.match(/^data:[^,]{0,120}?;base64,([A-Za-z0-9+/=]+)$/);
   if (!token || !m || audio.length > 380_000 || !(dur >= 1 && dur <= 60) || !/^[A-Za-z0-9]{10,60}$/.test(to)) {
-    const why = !m ? 'format' : audio.length > 380_000 ? 'size' : !(dur >= 1 && dur <= 60) ? 'duration' : 'recipient';
+    const why = !m ? `format ${audio.slice(0, 40).replace(/[A-Za-z0-9+/=]{20,}$/, '')}` : audio.length > 380_000 ? 'size' : !(dur >= 1 && dur <= 60) ? 'duration' : 'recipient';
     res.status(400).json({ error: `Invalid voice message (${why}).` }); return;
   }
   const buf = Buffer.from(m[1], 'base64');
@@ -149,6 +149,7 @@ export default async function handler(req: any, res: any) {
   const isOgg = buf.subarray(0, 4).toString('latin1') === 'OggS';
   const isWav = buf.subarray(0, 4).toString('latin1') === 'RIFF' && buf.subarray(8, 12).toString('latin1') === 'WAVE';
   const isMp3 = buf.subarray(0, 3).toString('latin1') === 'ID3' || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0);
+  const mime = isMp4 ? 'audio/mp4' : isOgg ? 'audio/ogg' : isWav ? 'audio/wav' : isMp3 ? 'audio/mpeg' : 'audio/webm';
   if (!(isWebm || isMp4 || isOgg || isWav || isMp3)) {
     console.error('voice bad header', buf.subarray(0, 12).toString('hex'), String(audio.slice(0, 60)));
     res.status(400).json({ error: `This is not a valid recording (${buf.subarray(0, 8).toString('hex')}).` }); return;
@@ -166,14 +167,14 @@ export default async function handler(req: any, res: any) {
     if (!other || list(other, 'blocked').includes(uid) || list(me, 'blocked').includes(to)) { res.status(403).json({ error: 'You cannot send a voice message to this person.' }); return; }
     if (!chat && !list(me, 'friends').includes(to)) { res.status(403).json({ error: 'You can only send voice messages to friends.' }); return; }
     await countVoice(uid);
-    const text = (await transcribe(buf, isMp4 ? 'audio/mp4' : isOgg ? 'audio/ogg' : isWav ? 'audio/wav' : isMp3 ? 'audio/mpeg' : 'audio/webm')).trim();
+    const text = (await transcribe(buf, mime)).trim();
     // Anything doubtful is refused: nobody reviews audio, so there is no "keep for review" path here.
     if (text && (await moderate([text.slice(0, 4000)])).v !== 'ok') {
       res.status(422).json({ error: 'This voice message was refused by the automatic safety check. See the Community rules.' }); return;
     }
     const now = Date.now();
     const w = await fs('POST', `/chats/${chatId}/messages`, { fields: {
-      from: { stringValue: uid }, text: { stringValue: '' }, audio: { stringValue: audio }, dur: { integerValue: String(Math.round(dur)) }, createdAt: { integerValue: String(now) },
+      from: { stringValue: uid }, text: { stringValue: '' }, audio: { stringValue: `data:${mime};base64,${m[1]}` }, dur: { integerValue: String(Math.round(dur)) }, createdAt: { integerValue: String(now) },
     } });
     if (!w.ok) throw new Error(`firestore-message-${w.status}`);
     const mask = ['members', 'lastMessage', 'lastAt', 'lastFrom'].map(f => `updateMask.fieldPaths=${f}`).join('&');
