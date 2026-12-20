@@ -12,6 +12,7 @@ import { postIdOf } from '../context/PostsContext';
 import { createBoardDoc, saveItemToBoard, unsaveItemFromBoard } from '../lib/boards';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
+import { Credit } from './Credit';
 import { SendToFriend } from './SendToFriend';
 import type { FeedItem } from '../types';
 
@@ -52,7 +53,7 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore }: CardProps) {
       <button className="btn pri sm savebtn" onClick={onSave}>Save</button>
       <div className="body">
         <button className="ttl" onClick={onOpen}>{item.title}</button>
-        <p className="meta">{item.source}{item.date ? ' · ' + ago(item.date) : ''}</p>
+        <p className="meta"><Credit source={item.source} url={item.url} />{item.date ? ' · ' + ago(item.date) : ''}</p>
       </div>
       <div className="acts">
         <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => toggleLike(item)}><Icon name="heart" /></button>
@@ -78,12 +79,12 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
     <Modal wide title={item.cat} onClose={onClose}>
       <div className="hero" style={{ marginTop: 10 }}><img src={item.img || art(item.seed, item.motif, 600, 520)} alt="" referrerPolicy="no-referrer" onError={fallback(item)} /></div>
       <h2 style={{ fontSize: 22 }}>{item.title}</h2>
-      <p className="sub" style={{ margin: '6px 0 10px' }}>{item.source}{item.date ? ' · ' + ago(item.date) : ''}</p>
+      <p className="sub" style={{ margin: '6px 0 10px' }}><Credit source={item.source} url={item.url} />{item.date ? ' · ' + ago(item.date) : ''}</p>
       <p>{item.summary || BLURB[item.cat]}</p>
       <div className="row wrap" style={{ marginTop: 18 }}>
         <button className="btn pri" onClick={onSave}><Icon name="plus" size={16} /> Save to board</button>
         <button className="btn" onClick={() => setSending(true)}><Icon name="send" size={16} /> Send to a friend</button>
-        {item.url && <button className="btn" onClick={() => window.open(item.url, '_blank', 'noopener,noreferrer')}><Icon name="ext" size={16} /> {item.kind === 'i' ? (item.source.endsWith('Unsplash') ? 'View on Unsplash' : 'View on Pexels') : 'Read the article'}</button>}
+        {item.url && <button className="btn" onClick={() => window.open(item.url, '_blank', 'noopener,noreferrer')}><Icon name="ext" size={16} /> {item.kind === 'i' ? (item.source.endsWith('Unsplash') ? 'Photographer on Unsplash' : 'View on Pexels') : 'Read the article'}</button>}
         {item.community && item.authorId !== user?.uid && <button className="btn" onClick={report}><Icon name="ban" size={16} /> Report</button>}
         <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => toggleLike(item)}><Icon name="heart" /></button>
         <button className={`ib ${saved ? 'on' : ''}`} aria-pressed={saved} aria-label="Bookmark" onClick={() => toggleBookmark(item.id)}><Icon name="bookmark" /></button>

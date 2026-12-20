@@ -16,6 +16,8 @@ export interface FeedItem {
   dur: string;
   img?: string | null;
   url?: string;
+  /** Unsplash download-tracking link (photos only). */
+  dl?: string;
   summary?: string;
   date?: string;
   /** Photo published by a member (not a news article). */

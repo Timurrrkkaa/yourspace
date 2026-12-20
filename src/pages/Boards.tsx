@@ -8,6 +8,7 @@ import { art, motifFor } from '../lib/art';
 import { hash } from '../lib/hash';
 import { COVERS, coverSrc } from '../lib/cover';
 import { readImage } from '../lib/image';
+import { Credit } from '../components/Credit';
 import { addPinDoc, createBoardDoc, deleteBoardDoc, deletePinDoc, setPinNote, updateBoardDoc, type BoardInput } from '../lib/boards';
 import { go } from '../lib/router';
 import type { Board, Cover, Pin } from '../types';
@@ -150,7 +151,7 @@ function PinCard({ pin, onOpen }: { pin: Pin; onOpen: () => void }) {
       </div>
       <div className="body">
         <button className="ttl" onClick={onOpen}>{pin.title}</button>
-        <p className="meta">{pin.source || domain || 'Saved by you'}</p>
+        <p className="meta">{pin.source ? <Credit source={pin.source} url={pin.url} /> : (domain || 'Saved by you')}</p>
         {pin.note && <p className="meta" style={{ color: 'var(--tx)', opacity: 0.8, margin: '6px 0' }}>“{pin.note.slice(0, 90)}{pin.note.length > 90 ? '…' : ''}”</p>}
       </div>
       <div style={{ height: 8 }} />
@@ -165,7 +166,7 @@ function PinModal({ boardId, pin, onClose }: { boardId: string; pin: Pin; onClos
   return (
     <Modal title={pin.title} onClose={onClose}>
       {pin.type !== 'note' && <div className="hero" style={{ marginTop: 12 }}><img src={src} alt="" /></div>}
-      <p className="sub">{pin.source}{pin.type !== 'image' ? ` · ${pin.type}` : ''}</p>
+      <p className="sub"><Credit source={pin.source} url={pin.url} />{pin.type !== 'image' ? ` · ${pin.type}` : ''}</p>
       {pin.url && /^https?:\/\//i.test(pin.url) && <p style={{ marginTop: 8 }}><a href={pin.url} target="_blank" rel="noopener noreferrer">{pin.url} ↗</a></p>}
       <label className="f" htmlFor="pnote">Your note</label>
       <textarea className="ta" id="pnote" maxLength={500} value={note} onChange={e => setNote(e.target.value)} />

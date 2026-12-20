@@ -4,7 +4,7 @@ import { hash } from '../lib/hash';
 import type { Category, FeedItem } from '../types';
 
 export interface WorldItem { id: string; tag: string; title: string; summary: string; date: string; source: string; url: string; img: string | null }
-interface Raw { id: string; title: string; cat: string; source: string; url: string; img: string | null; summary: string; date: string; kind?: 'i'; ratio?: number }
+interface Raw { id: string; title: string; cat: string; source: string; url: string; img: string | null; summary: string; date: string; kind?: 'i'; ratio?: number; dl?: string }
 interface NewsCtx {
   items: FeedItem[];
   world: WorldItem[];
@@ -23,7 +23,7 @@ const RATIOS = [1, 1.25, 1.4, 0.85, 1.15];
 const toItem = (r: Raw): FeedItem => ({
   id: r.id, title: r.title, cat: r.cat as Category, kind: r.kind ?? 'a', source: r.source,
   ratio: r.ratio ?? RATIOS[hash(r.id) % RATIOS.length], seed: r.id, motif: MOTIF[r.cat as Category] ?? 'orbit',
-  dur: '', img: r.img, url: r.url, summary: r.summary, date: r.date,
+  dur: '', img: r.img, url: r.url, dl: r.dl, summary: r.summary, date: r.date,
 });
 
 function readSeen(): Record<string, FeedItem> {

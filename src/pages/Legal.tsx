@@ -23,7 +23,7 @@ function Terms() {
       <p>Photos are checked automatically before they are published, and those checks are not perfect. Members can report a photo; it is hidden after several reports from different people. We may remove content and suspend or delete accounts that break these rules, with or without notice when the breach is serious. You can block other members at any time from their profile. To report a problem, write to {contact}.</p>
 
       <h2>5. Third-party content</h2>
-      <p>The news in your Feed comes from public feeds of publishers such as BBC News and The Guardian. We show headlines, short summaries and images with a link to the original article; the content belongs to its publishers and we do not control it.</p>
+      <p>The news in your Feed comes from public feeds of publishers such as BBC News, The Guardian, The New York Times, FRANCE 24 and Le Monde in English. Inspiration photos come from Unsplash and are credited to their photographers. We show headlines, short summaries and images with a link to the original article; the content belongs to its publishers and we do not control it.</p>
 
       <h2>6. Availability and liability</h2>
       <p>YourSpace is provided “as is”. We try to keep it running but cannot promise it will always be available or error-free. To the extent the law allows, we are not liable for indirect losses, or for content posted by members. Nothing here limits rights you have under mandatory consumer law.</p>
@@ -61,7 +61,8 @@ function Privacy() {
         <li><b>Google Firebase</b> (authentication and database) and <b>Vercel</b> (hosting and server functions).</li>
         <li><b>OpenAI</b> (image and caption safety check only).</li>
         <li><b>Open-Meteo</b> receives the coordinates of the city you choose to show the weather.</li>
-        <li>News images are loaded directly from the publishers’ servers (BBC, The Guardian), which can see your IP address.</li>
+        <li>News images are loaded directly from the publishers’ servers (BBC, The Guardian, The New York Times, FRANCE 24, Le Monde), which can see your IP address.</li>
+        <li><b>Unsplash</b> (and Pexels, if enabled): inspiration photos are loaded directly from their servers, so they receive your IP address and can count views and downloads of photos. See the <a href="https://unsplash.com/privacy" target="_blank" rel="noopener noreferrer">Unsplash Privacy Policy</a>.</li>
         <li>Other members see what you make public: your name, username, photo, bio and interests (unless your profile is private), your public boards and photos you publish.</li>
       </ul>
       <p>Some of these providers are located outside the European Economic Area; transfers rely on the safeguards they offer, such as standard contractual clauses.</p>

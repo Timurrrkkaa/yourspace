@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Avatar } from '../components/Avatar';
+import { Credit } from '../components/Credit';
 import { Icon } from '../components/Icon';
 import { useToast } from '../context/ToastContext';
 import { useChatsCtx } from '../context/ChatsContext';
@@ -26,8 +27,8 @@ function ShareCard({ m }: { m: Message }) {
       {img && <img src={img} alt="" referrerPolicy="no-referrer" style={{ display: 'block', width: '100%', maxHeight: 180, objectFit: 'cover' }} />}
       <div style={{ padding: 10 }}>
         <b style={{ fontSize: 14, display: 'block' }}>{s.title}</b>
-        <span className="sub" style={{ fontSize: 12 }}>{s.source}{s.kind === 'post' ? ' · community photo' : ''}</span>
-        {open && <div><a href={open} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13 }}>Open article ↗</a></div>}
+        <span className="sub" style={{ fontSize: 12 }}><Credit source={s.source} url={s.url} />{s.kind === 'post' ? ' · community photo' : ''}</span>
+        {open && !/Unsplash$|Pexels$/.test(s.source) && <div><a href={open} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13 }}>Open article ↗</a></div>}
       </div>
     </div>
   );

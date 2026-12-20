@@ -1,3 +1,4 @@
+import { trackDownload } from './unsplash';
 import {
   addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocs, increment, query,
   updateDoc, where, writeBatch,
@@ -49,6 +50,7 @@ export async function deleteUserBoards(uid: string) {
 }
 
 export async function saveItemToBoard(boardId: string, item: FeedItem) {
+  trackDownload(item.dl);
   const pinRef = doc(pinsOf(boardId));
   const batch = writeBatch(db);
   batch.set(pinRef, {

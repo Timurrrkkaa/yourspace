@@ -31,7 +31,7 @@ const SOURCES: Source[] = [
   { cat: 'World', source: 'Le Monde in English', url: 'https://www.lemonde.fr/en/rss/une.xml' },
 ];
 
-export interface RawItem { id: string; title: string; cat: string; source: string; url: string; img: string | null; summary: string; date: string; kind?: 'i'; ratio?: number }
+export interface RawItem { id: string; title: string; cat: string; source: string; url: string; img: string | null; summary: string; date: string; kind?: 'i'; ratio?: number; dl?: string }
 
 const decode = (s: string) => s
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -106,7 +106,7 @@ const PHOTO_QUERIES: Record<string, string> = {
 };
 
 interface PexelsPhoto { id: number; width: number; height: number; url: string; photographer: string; alt?: string; src: { large: string } }
-interface UnsplashPhoto { id: string; width: number; height: number; alt_description?: string | null; urls: { regular: string }; links: { html: string }; user: { name: string } }
+interface UnsplashPhoto { id: string; width: number; height: number; alt_description?: string | null; urls: { regular: string }; links: { html: string; download_location?: string }; user: { name: string; links?: { html?: string } } }
 
 async function getJson<T>(url: string, headers: Record<string, string>): Promise<T | null> {
   const ctl = new AbortController();
@@ -132,9 +132,12 @@ async function loadPhotos(): Promise<RawItem[]> {
     if (unsplash) {
       const d = await getJson<{ results?: UnsplashPhoto[] }>(`https://api.unsplash.com/search/photos?query=${enc}&per_page=8&page=${page}&content_filter=high`, { authorization: `Client-ID ${unsplash}`, 'accept-version': 'v1' });
       for (const p of d?.results ?? []) {
-        if (!p.urls?.regular?.startsWith('https://') || !p.links?.html?.startsWith('https://')) continue;
+        const profile = p.user?.links?.html;
+        if (!p.urls?.regular?.startsWith('https://') || !profile?.startsWith('https://')) continue;
         out.push({ id: `un${p.id}`, title: (p.alt_description || '').trim().slice(0, 90) || `${cat} inspiration`, cat, source: `Photo by ${p.user.name.slice(0, 40)} / Unsplash`,
-          url: `${p.links.html}?utm_source=yourspace&utm_medium=referral`, img: p.urls.regular, summary: '', date: '', kind: 'i', ratio: ratioOf(p.width, p.height) });
+          // Unsplash rule: credit Unsplash + the photographer, linking to the photographer's Unsplash profile.
+          url: `${profile}?utm_source=yourspace&utm_medium=referral`, img: p.urls.regular, summary: '', date: '', kind: 'i', ratio: ratioOf(p.width, p.height),
+          dl: p.links.download_location?.startsWith('https://api.unsplash.com/') ? p.links.download_location : undefined });
       }
     }
     if (pexels) {
