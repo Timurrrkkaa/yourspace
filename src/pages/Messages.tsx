@@ -32,6 +32,11 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const curPerson = cur ? people[cur] : undefined;
 
   useEffect(() => { setOpen(!!current); }, [current]);
+  // While a conversation is open the page behaves like a full-screen chat (CSS hides the tab bar).
+  useEffect(() => {
+    document.body.classList.toggle('chat-open', open);
+    return () => document.body.classList.remove('chat-open');
+  }, [open]);
   // Tell the service worker which conversation is on screen (it lives in the URL hash), so no push is shown for it.
   useEffect(() => {
     if (!cur) return;
