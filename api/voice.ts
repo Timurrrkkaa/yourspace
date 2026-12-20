@@ -111,19 +111,27 @@ async function countVoice(uid: string) {
 }
 
 async function transcribe(buf: Buffer, mime: string): Promise<string> {
-  const key = process.env.OPENAI_API_KEY;
-  if (!key) throw new Error('moderation-unavailable');
   const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : mime.includes('wav') ? 'wav' : mime.includes('mpeg') ? 'mp3' : 'webm';
-  let last = 0;
-  for (const model of ['gpt-4o-mini-transcribe', 'whisper-1']) {
-    const form = new FormData();
-    form.append('model', model);
-    form.append('file', new Blob([buf as unknown as BlobPart], { type: mime }), `voice.${ext}`);
-    const r = await fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: form });
-    if (r.ok) return String(((await r.json()) as { text?: string }).text ?? '');
-    last = r.status;
-    console.error('transcribe failed', model, r.status, (await r.text().catch(() => '')).slice(0, 300));
+  // Groq has a free tier (no card) and an OpenAI-compatible endpoint; OpenAI is the paid fallback.
+  const providers: { url: string; key?: string; models: string[] }[] = [
+    { url: 'https://api.groq.com/openai/v1/audio/transcriptions', key: process.env.GROQ_API_KEY, models: ['whisper-large-v3-turbo'] },
+    { url: 'https://api.openai.com/v1/audio/transcriptions', key: process.env.OPENAI_API_KEY, models: ['gpt-4o-mini-transcribe', 'whisper-1'] },
+  ];
+  let last = 0; let tried = false;
+  for (const p of providers) {
+    if (!p.key) continue;
+    for (const model of p.models) {
+      tried = true;
+      const form = new FormData();
+      form.append('model', model);
+      form.append('file', new Blob([buf as unknown as BlobPart], { type: mime }), `voice.${ext}`);
+      const r = await fetch(p.url, { method: 'POST', headers: { authorization: `Bearer ${p.key}` }, body: form });
+      if (r.ok) return String(((await r.json()) as { text?: string }).text ?? '');
+      last = r.status;
+      console.error('transcribe failed', new URL(p.url).host, model, r.status, (await r.text().catch(() => '')).slice(0, 300));
+    }
   }
+  if (!tried) throw new Error('moderation-unavailable');
   throw new Error(`transcribe-${last}`);
 }
 

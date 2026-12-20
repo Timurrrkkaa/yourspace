@@ -52,14 +52,15 @@ function Privacy() {
         <li><b>Your content:</b> boards, saved items, notes, reminders, photos you publish and captions. To provide the service.</li>
         <li><b>Messages:</b> the messages you send and receive and when you read them. To deliver conversations.</li>
         <li><b>Notifications:</b> if you turn them on, a push subscription for your device, and a short “viewing this chat” signal so you are not notified about a conversation already on screen.</li>
-        <li><b>Safety:</b> photos you publish and their captions are sent to OpenAI’s moderation service to detect nudity, violence and self-harm before publication. Reports about a photo are stored.</li>
+        <li><b>Safety:</b> photos you publish and their captions are sent to OpenAI’s moderation service to detect nudity, violence and self-harm before publication. Reports about a photo are stored. Voice messages (when enabled) are transcribed by a speech-to-text service and the text is checked the same way; the audio is stored only in the conversation with your friend.</li>
       </ul>
       <p>Legal bases (GDPR): performing the contract (running your account and features), our legitimate interest (security, preventing abuse), and your consent (push notifications, which you can withdraw in your browser settings).</p>
 
       <h2>Who receives data</h2>
       <ul>
         <li><b>Google Firebase</b> (authentication and database) and <b>Vercel</b> (hosting and server functions).</li>
-        <li><b>OpenAI</b> (image and caption safety check only).</li>
+        <li><b>OpenAI</b> (image, caption and text safety check).</li>
+        <li><b>Groq</b> or <b>OpenAI</b> (speech-to-text for voice messages, only when voice messages are enabled).</li>
         <li><b>Open-Meteo</b> receives the coordinates of the city you choose to show the weather.</li>
         <li>News images are loaded directly from the publishers’ servers (BBC, The Guardian, The New York Times, FRANCE 24, Le Monde), which can see your IP address.</li>
         <li><b>Unsplash</b> (and Pexels, if enabled): inspiration photos are loaded directly from their servers, so they receive your IP address and can count views and downloads of photos. See the <a href="https://unsplash.com/privacy" target="_blank" rel="noopener noreferrer">Unsplash Privacy Policy</a>.</li>
