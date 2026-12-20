@@ -116,7 +116,9 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   }, [cur, selfId]);
   const curChat = chats.find(c => c.members.includes(cur ?? '#'));
   const lastMineId = [...msgs].reverse().find(x => x.from === selfId)?.id;
-  const otherTyping = !!cur && now - (curChat?.typing?.[cur] ?? 0) < 5000;
+  const typedAt = cur ? curChat?.typing?.[cur] ?? 0 : 0;
+  // Typing counts only if it is fresh and newer than their last message (sending a message ends it).
+  const otherTyping = !!cur && now - typedAt < 5000 && !(curChat?.lastFrom === cur && curChat.lastAt >= typedAt);
   const curUnread = !!curChat && isUnread(curChat) && open;
   useEffect(() => { if (curUnread && curChat) markRead(curChat.id); }, [curUnread, curChat?.lastAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, cur]);
@@ -190,9 +192,9 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
               </div>
             );
           }) : <p className="sub" style={{ margin: 'auto' }}>No messages yet.</p>}
-          {otherTyping && <div className="typing" aria-live="polite">{curPerson?.name ?? 'They'} is typing…</div>}
           <div ref={endRef} />
         </div>
+        {otherTyping && <div className="typing" aria-live="polite">{curPerson?.name ?? 'They'} is typing…</div>}
         {reply && <div className="rpv"><span>Replying to: {reply.text}</span><button type="button" className="ib" aria-label="Cancel reply" onClick={() => setReply(null)}><Icon name="x" size={16} /></button></div>}
         {rec ? (
           <div className="cf recbar">

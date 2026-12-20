@@ -295,3 +295,4 @@ button,a,.chip,.tab{touch-action:manipulation}
 .recbar{align-items:center;justify-content:space-between}
 .recdot{color:#f43f5e;font-weight:600;font-variant-numeric:tabular-nums;animation:pulse 1.2s infinite}
 @keyframes pulse{50%{opacity:.4}}
+.typing{padding:4px 16px}
