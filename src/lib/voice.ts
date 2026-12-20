@@ -20,12 +20,12 @@ export async function startRecording(): Promise<Recorder> {
   const chunks: Blob[] = [];
   const t0 = Date.now();
   rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  rec.start();
+  rec.start(1000);
   const release = () => stream.getTracks().forEach(t => t.stop());
   return {
     stop: () => new Promise(resolve => {
-      rec.onstop = () => { release(); resolve({ blob: new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' }), seconds: Math.round((Date.now() - t0) / 1000) }); };
-      if (rec.state !== 'inactive') rec.stop(); else rec.onstop?.(new Event('stop'));
+      rec.onstop = () => { release(); setTimeout(() => resolve({ blob: new Blob(chunks, { type: (rec.mimeType || type || 'audio/webm').split(';')[0] }), seconds: Math.round((Date.now() - t0) / 1000) }), 150); };
+      if (rec.state !== 'inactive') { try { rec.requestData(); } catch { /* ignore */ } rec.stop(); } else rec.onstop?.(new Event('stop'));
     }),
     cancel: () => { rec.onstop = null; if (rec.state !== 'inactive') rec.stop(); release(); },
   };
@@ -37,6 +37,7 @@ const toDataUrl = (b: Blob) => new Promise<string>((res, rej) => { const r = new
 export async function sendVoiceMessage(to: string, blob: Blob, seconds: number) {
   if (!auth.currentUser) throw new Error('Please sign in again.');
   if (seconds < 1) throw new Error('Recording too short.');
+  if (blob.size < 200) throw new Error(`The recording is empty (${blob.size} bytes, ${blob.type || 'no type'}). Check microphone access and try again.`);
   const audio = await toDataUrl(blob);
   if (audio.length > 380_000) throw new Error('Voice message too long.');
   const d = (await call('/api/voice', { to, audio, dur: Math.min(seconds, MAX_VOICE_SECONDS) })) as { chatId?: string };
