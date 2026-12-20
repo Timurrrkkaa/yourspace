@@ -146,8 +146,8 @@ export default async function handler(req: any, res: any) {
   const to = String(req.body?.to ?? '');
   const dur = Number(req.body?.dur);
   const m = audio.match(/^data:[^,]{0,120}?;base64,([A-Za-z0-9+/=]+)$/);
-  if (!token || !m || audio.length > 380_000 || !(dur >= 1 && dur <= 60) || !/^[A-Za-z0-9]{10,60}$/.test(to)) {
-    const why = !m ? `format ${audio.slice(0, 40).replace(/[A-Za-z0-9+/=]{20,}$/, '')}` : audio.length > 380_000 ? 'size' : !(dur >= 1 && dur <= 60) ? 'duration' : 'recipient';
+  if (!token || !m || audio.length > 700_000 || !(dur >= 1 && dur <= 60) || !/^[A-Za-z0-9]{10,60}$/.test(to)) {
+    const why = !m ? `format ${audio.slice(0, 40).replace(/[A-Za-z0-9+/=]{20,}$/, '')}` : audio.length > 700_000 ? 'size' : !(dur >= 1 && dur <= 60) ? 'duration' : 'recipient';
     res.status(400).json({ error: `Invalid voice message (${why}).` }); return;
   }
   const buf = Buffer.from(m[1], 'base64');

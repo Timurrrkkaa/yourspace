@@ -1,34 +1,66 @@
 import { call } from './posts';
 import { auth } from './firebase';
 
-export const MAX_VOICE_SECONDS = 60;
+export const MAX_VOICE_SECONDS = 30;
+const RATE = 8000; // 8 kHz mono 16-bit WAV: fine for speech, ~16 KB per second
 
-/** Voice messages need paid transcription (OpenAI credit) for moderation, so they stay off until VITE_VOICE=1 is set in Vercel. */
+/** Voice messages need a speech-to-text key on the server (GROQ_API_KEY free, or paid OpenAI), so they stay off until VITE_VOICE=1. */
 export function voiceSupported() {
-  return import.meta.env.VITE_VOICE === '1' && typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  return import.meta.env.VITE_VOICE === '1' && !!AC && !!navigator.mediaDevices?.getUserMedia;
 }
 
 export interface Recorder { stop: () => Promise<{ blob: Blob; seconds: number }>; cancel: () => void }
 
-/** Starts recording the microphone (low bitrate so a minute stays small). */
+function wav(samples: Int16Array): Blob {
+  const buf = new ArrayBuffer(44 + samples.length * 2);
+  const v = new DataView(buf);
+  const w = (o: number, s: string) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + samples.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, RATE, true);
+  v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, samples.length * 2, true);
+  new Int16Array(buf, 44).set(samples);
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+/**
+ * Records the microphone with the Web Audio API (the MediaRecorder of Safari sometimes returns empty files)
+ * and produces a small 8 kHz mono WAV.
+ */
 export async function startRecording(): Promise<Recorder> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const safari = /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent) || /iPhone|iPad/.test(navigator.userAgent);
-  // Safari writes the most reliable files as MP4/AAC; other browsers as WebM/Opus.
-  const types = safari ? ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'] : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
-  const type = types.find(t => MediaRecorder.isTypeSupported(t));
-  const rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 24000 });
-  const chunks: Blob[] = [];
+  const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const ctx = new AC();
+  void ctx.resume(); // must start inside the tap that began the recording (iOS)
+  let stream: MediaStream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { void ctx.close(); throw e; }
+  await ctx.resume();
+  const src = ctx.createMediaStreamSource(stream);
+  const proc = ctx.createScriptProcessor(4096, 1, 1);
+  const chunks: Float32Array[] = [];
+  const mute = ctx.createGain(); mute.gain.value = 0; // keep the node alive without playing the mic back
+  proc.onaudioprocess = e => { chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+  src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
   const t0 = Date.now();
-  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-  rec.start(1000);
-  const release = () => stream.getTracks().forEach(t => t.stop());
+  const release = () => { try { proc.disconnect(); src.disconnect(); } catch { /* ignore */ } stream.getTracks().forEach(t => t.stop()); void ctx.close(); };
   return {
-    stop: () => new Promise(resolve => {
-      rec.onstop = () => { release(); setTimeout(() => resolve({ blob: new Blob(chunks, { type: (rec.mimeType || type || 'audio/webm').split(';')[0] }), seconds: Math.round((Date.now() - t0) / 1000) }), 150); };
-      if (rec.state !== 'inactive') { try { rec.requestData(); } catch { /* ignore */ } rec.stop(); } else rec.onstop?.(new Event('stop'));
-    }),
-    cancel: () => { rec.onstop = null; if (rec.state !== 'inactive') rec.stop(); release(); },
+    stop: async () => {
+      const inRate = ctx.sampleRate;
+      release();
+      const total = chunks.reduce((n, c) => n + c.length, 0);
+      const all = new Float32Array(total);
+      let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+      const ratio = inRate / RATE;
+      const n = Math.floor(total / ratio);
+      const out = new Int16Array(n);
+      for (let i = 0; i < n; i++) { // average the samples that fall in each output step
+        const a = Math.floor(i * ratio), b = Math.min(total, Math.floor((i + 1) * ratio));
+        let sum = 0; for (let j = a; j < b; j++) sum += all[j];
+        const x = Math.max(-1, Math.min(1, b > a ? sum / (b - a) : 0));
+        out[i] = x < 0 ? x * 0x8000 : x * 0x7fff;
+      }
+      return { blob: wav(out), seconds: Math.round((Date.now() - t0) / 1000) };
+    },
+    cancel: () => release(),
   };
 }
 
@@ -38,9 +70,9 @@ const toDataUrl = (b: Blob) => new Promise<string>((res, rej) => { const r = new
 export async function sendVoiceMessage(to: string, blob: Blob, seconds: number) {
   if (!auth.currentUser) throw new Error('Please sign in again.');
   if (seconds < 1) throw new Error('Recording too short.');
-  if (blob.size < 200) throw new Error(`The recording is empty (${blob.size} bytes, ${blob.type || 'no type'}). Check microphone access and try again.`);
+  if (blob.size < 2000) throw new Error(`The recording is empty (${blob.size} bytes). Check microphone access and try again.`);
   const audio = await toDataUrl(blob);
-  if (audio.length > 380_000) throw new Error('Voice message too long.');
+  if (audio.length > 700_000) throw new Error('Voice message too long.');
   const d = (await call('/api/voice', { to, audio, dur: Math.min(seconds, MAX_VOICE_SECONDS) })) as { chatId?: string };
   return d.chatId as string;
 }
