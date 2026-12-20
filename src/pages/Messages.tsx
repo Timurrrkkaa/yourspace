@@ -61,7 +61,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const wantRec = useRef(false);
   const [now, setNow] = useState(Date.now());
   const [rec, setRec] = useState<{ r: Recorder | null; secs: number } | null>(null);
-  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1500); return () => window.clearInterval(t); }, []);
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, []);
   useEffect(() => () => { rec?.r?.cancel(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!rec?.r) return;
@@ -117,8 +117,12 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const curChat = chats.find(c => c.members.includes(cur ?? '#'));
   const lastMineId = [...msgs].reverse().find(x => x.from === selfId)?.id;
   const typedAt = cur ? curChat?.typing?.[cur] ?? 0 : 0;
-  // Typing counts only if it is fresh and newer than their last message (sending a message ends it).
-  const otherTyping = !!cur && now - typedAt < 5000 && !(curChat?.lastFrom === cur && curChat.lastAt >= typedAt);
+  // Devices' clocks differ, so we never compare their time with ours: we note WHEN WE SAW the value change and show "typing" for 5 s from then.
+  const seenTyping = useRef<{ chat: string; val: number; at: number }>({ chat: '', val: 0, at: 0 });
+  if (cur && seenTyping.current.chat !== cur) seenTyping.current = { chat: cur, val: typedAt, at: 0 }; // old value when opening a chat: not typing
+  else if (cur && seenTyping.current.val !== typedAt) seenTyping.current = { chat: cur, val: typedAt, at: Date.now() };
+  // Their own message ends it (both numbers come from the same clock, theirs).
+  const otherTyping = !!cur && typedAt > 0 && now - seenTyping.current.at < 5000 && !(curChat?.lastFrom === cur && curChat.lastAt >= typedAt);
   const curUnread = !!curChat && isUnread(curChat) && open;
   useEffect(() => { if (curUnread && curChat) markRead(curChat.id); }, [curUnread, curChat?.lastAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, cur]);

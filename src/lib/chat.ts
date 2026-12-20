@@ -57,5 +57,5 @@ export function pingTyping(chatId: string, uid: string) {
   const now = Date.now();
   if (now - lastTyping < 2500) return;
   lastTyping = now;
-  updateDoc(doc(db, 'chats', chatId), { [`typing.${uid}`]: now }).catch(() => {});
+  updateDoc(doc(db, 'chats', chatId), { [`typing.${uid}`]: now }).catch(e => console.warn('typing not sent', e));
 }
