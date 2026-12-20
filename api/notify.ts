@@ -133,6 +133,6 @@ async function run(req: any, res: any) {
   const payload = JSON.stringify({ title: str(me?.fields?.name) || 'New message', body: str(chat.fields?.lastMessage), tag: chatId, url: '/#social' });
 
   setVapidDetails('mailto:noreply@yourspace.app', pub, priv);
-  const results = await Promise.allSettled(subs.map(s => sendNotification(JSON.parse(s), payload, { TTL: 3600 })));
+  const results = await Promise.allSettled(subs.map(s => sendNotification(JSON.parse(s), payload, { TTL: 3600, urgency: 'high' })));
   res.status(200).json({ sent: results.filter(r => r.status === 'fulfilled').length });
 }

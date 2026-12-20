@@ -20,6 +20,8 @@ self.addEventListener('push', event => {
     if (viewing && /Chrome|Chromium|Edg\//.test(self.navigator.userAgent)) return;
     await self.registration.showNotification(d.title || 'YourSpace', {
       body: d.body || 'You have a new message.',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
       tag: d.tag || 'yourspace',
       data: { url: d.url || '/#social' },
       silent: viewing,
