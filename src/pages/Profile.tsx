@@ -19,6 +19,7 @@ import { deletePost, deleteUserLeftovers, deleteUserPosts } from '../lib/posts';
 import { CITIES } from '../lib/weather';
 import { coverSrc } from '../lib/cover';
 import { readImage } from '../lib/image';
+import { approveAvatar } from '../lib/photo';
 import { deleteUserBoards } from '../lib/boards';
 import { authMessage } from '../lib/authErrors';
 import { go } from '../lib/router';
@@ -43,8 +44,10 @@ function EditProfile({ onClose }: { onClose: () => void }) {
     if (!name.trim()) return toast('Name is required');
     if (!interests.length) return toast('Pick at least one interest');
     setBusy(true);
-    try { await patch({ name: name.trim(), bio: bio.trim(), hue, photo, city, interests }); toast('Profile updated'); onClose(); }
-    catch { toast('Could not save your profile.'); setBusy(false); }
+    try {
+      if (photo && photo !== profile!.photo) await approveAvatar(photo);
+      await patch({ name: name.trim(), bio: bio.trim(), hue, photo, city, interests }); toast('Profile updated'); onClose();
+    } catch (e) { toast(e instanceof Error && e.message ? e.message : 'Could not save your profile.'); setBusy(false); }
   }
 
   return (
@@ -52,7 +55,7 @@ function EditProfile({ onClose }: { onClose: () => void }) {
       <div className="row wrap" style={{ margin: '12px 0' }}>
         <Avatar name={name || 'A'} hue={hue} photo={photo} size={64} />
         <label className="btn sm" htmlFor="phFile"><Icon name="image" size={15} /> Photo</label>
-        <input type="file" id="phFile" accept="image/*" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; const r = await readImage(f, 256); if (r) setPhoto(r.data); }} />
+        <input type="file" id="phFile" accept="image/*" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; const r = await readImage(f, 256, 120_000); if (r) setPhoto(r.data); }} />
         {photo && <button type="button" className="btn sm ghost" onClick={() => setPhoto(null)}>Remove</button>}
       </div>
       <div className="dots" role="group" aria-label="Avatar color">

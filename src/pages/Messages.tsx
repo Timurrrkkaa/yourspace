@@ -5,10 +5,33 @@ import { useToast } from '../context/ToastContext';
 import { useChatsCtx } from '../context/ChatsContext';
 import { trackPresence } from '../lib/presence';
 import { enablePush, pushStatus, setViewingChat, testPush, type PushStatus } from '../lib/push';
-import { chatIdFor, sendMessage, useMessages, type Chat } from '../lib/chat';
+import { chatIdFor, sendMessage, useMessages, type Chat, type Message } from '../lib/chat';
+import { sendPhotoMessage } from '../lib/photo';
+import { notifyPush } from '../lib/push';
+import { useNews } from '../context/NewsContext';
+import { usePosts } from '../context/PostsContext';
 import type { Person } from '../types';
 
 interface Props { selfId: string; chats: Chat[]; people: Record<string, Person>; current: string | null; onSelect: (id: string | null) => void }
+
+function ShareCard({ m }: { m: Message }) {
+  const news = useNews();
+  const posts = usePosts();
+  const s = m.share!;
+  const found = (s.kind === 'post' ? posts.byId(s.id) : news.byId(s.id));
+  const img = found?.img ?? null;
+  const open = s.url && /^https:\/\//.test(s.url) ? s.url : '';
+  return (
+    <div className="card" style={{ padding: 0, overflow: 'hidden', maxWidth: 260 }}>
+      {img && <img src={img} alt="" referrerPolicy="no-referrer" style={{ display: 'block', width: '100%', maxHeight: 180, objectFit: 'cover' }} />}
+      <div style={{ padding: 10 }}>
+        <b style={{ fontSize: 14, display: 'block' }}>{s.title}</b>
+        <span className="sub" style={{ fontSize: 12 }}>{s.source}{s.kind === 'post' ? ' · community photo' : ''}</span>
+        {open && <div><a href={open} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13 }}>Open article ↗</a></div>}
+      </div>
+    </div>
+  );
+}
 
 export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const toast = useToast();
@@ -22,6 +45,15 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(!!current);
   const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  async function pickPhoto(f?: File) {
+    if (!f || !cur || busy) return;
+    if (!f.type.startsWith('image/')) { toast('Please choose an image.'); return; }
+    setBusy(true);
+    try { const id = await sendPhotoMessage(cur, f); void notifyPush(id); }
+    catch (e) { toast(e instanceof Error && e.message ? e.message : 'Photo not sent.'); }
+    finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
+  }
   const endRef = useRef<HTMLDivElement>(null);
 
   // Conversations, plus the person we are about to write to for the first time.
@@ -96,10 +128,16 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
           {curPerson && <><Avatar name={curPerson.name} hue={curPerson.hue} photo={curPerson.photo} size={36} /><b>{curPerson.name}</b></>}
         </div>
         <div className="cm" aria-live="polite">
-          {msgs.length ? msgs.map(m => <div key={m.id} className={`bub ${m.from === selfId ? 'me' : ''}`}>{m.text}</div>) : <p className="sub" style={{ margin: 'auto' }}>No messages yet.</p>}
+          {msgs.length ? msgs.map(m => (m.share
+            ? <div key={m.id} className={`bub media ${m.from === selfId ? 'me' : ''}`}><ShareCard m={m} /></div>
+            : m.img
+              ? <div key={m.id} className={`bub media ${m.from === selfId ? 'me' : ''}`}><img src={m.img} alt="Photo" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 12 }} /></div>
+              : <div key={m.id} className={`bub ${m.from === selfId ? 'me' : ''}`}>{m.text}</div>)) : <p className="sub" style={{ margin: 'auto' }}>No messages yet.</p>}
           <div ref={endRef} />
         </div>
         <form className="cf" onSubmit={send}>
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => pickPhoto(e.target.files?.[0])} />
+          <button type="button" className="ib" aria-label="Send a photo" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="image" size={20} /></button>
           <input className="input" placeholder="Message…" autoComplete="off" maxLength={1000} aria-label="Message" value={draft} onChange={e => setDraft(e.target.value)} />
           <button className="btn pri" aria-label="Send" disabled={busy}><Icon name="send" size={18} /></button>
         </form>

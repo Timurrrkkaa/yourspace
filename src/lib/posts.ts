@@ -1,7 +1,7 @@
 import { collection, deleteDoc, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from './firebase';
 
-async function call(path: string, body: unknown) {
+export async function call(path: string, body: unknown) {
   const token = await auth.currentUser?.getIdToken();
   if (!token) throw new Error('Please sign in again.');
   let r: Response;

@@ -264,3 +264,5 @@ button,a,.chip,.tab{touch-action:manipulation}
 @media (max-width:760px){
   body.chat-open .cf{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
 }
+
+.bub.media{background:transparent!important;padding:0!important;max-width:min(280px,80%)}

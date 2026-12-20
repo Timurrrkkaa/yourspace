@@ -2,7 +2,7 @@
 
 Done in code (moderation: see MODERATION.md): no secrets in the repo, block user, report post / report user (verified email), friend-gated private chats, 10 posts/day, server-side image moderation + JPEG check, security headers, CSP (report-only), App Check (when the key is set), account deletion cleanup.
 
-Not available / known limits: no Firebase Storage (photos live in Firestore); no scheduled backups on the Spark plan (needs Blaze); profile photos and public board images are not moderated; no per-message rate limit.
+Not available / known limits: no Firebase Storage (photos live in Firestore); no scheduled backups on the Spark plan (needs Blaze); profile photos set before the server check, and board cover/pin images, are not moderated; no per-message rate limit.
 
 Manual tests with two accounts (A and B, not friends):
 - B cannot open A's private boards or private profile.

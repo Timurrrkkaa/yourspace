@@ -17,6 +17,18 @@ const SOURCES: Source[] = [
   { cat: 'Photography', source: 'The Guardian', url: 'https://www.theguardian.com/artanddesign/photography/rss' },
   { cat: 'Motivation', source: 'The Guardian', url: 'https://www.theguardian.com/money/work-and-careers/rss' },
   { cat: 'Personal development', source: 'The Guardian', url: 'https://www.theguardian.com/lifeandstyle/health-and-wellbeing/rss' },
+  // English-language editions only.
+  { cat: 'World', source: 'The New York Times', url: 'https://rss.nytimes.com/services/xml/rss/nyt/World.xml' },
+  { cat: 'Business', source: 'The New York Times', url: 'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml' },
+  { cat: 'Technology', source: 'The New York Times', url: 'https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml' },
+  { cat: 'Science', source: 'The New York Times', url: 'https://rss.nytimes.com/services/xml/rss/nyt/Science.xml' },
+  { cat: 'Sports', source: 'The New York Times', url: 'https://rss.nytimes.com/services/xml/rss/nyt/Sports.xml' },
+  { cat: 'Culture', source: 'The New York Times', url: 'https://rss.nytimes.com/services/xml/rss/nyt/Arts.xml' },
+  { cat: 'Travel', source: 'The New York Times', url: 'https://rss.nytimes.com/services/xml/rss/nyt/Travel.xml' },
+  { cat: 'Education', source: 'The New York Times', url: 'https://rss.nytimes.com/services/xml/rss/nyt/Education.xml' },
+  { cat: 'Personal development', source: 'The New York Times', url: 'https://rss.nytimes.com/services/xml/rss/nyt/Well.xml' },
+  { cat: 'World', source: 'FRANCE 24', url: 'https://www.france24.com/en/rss' },
+  { cat: 'World', source: 'Le Monde in English', url: 'https://www.lemonde.fr/en/rss/une.xml' },
 ];
 
 export interface RawItem { id: string; title: string; cat: string; source: string; url: string; img: string | null; summary: string; date: string }

@@ -5,11 +5,18 @@ service cloud.firestore {
     // Profiles. A private profile is hidden from Discover/search and can only be opened by its owner and by
     // the people it has added as friends. Field sizes are capped so nobody can store huge documents.
     match /users/{uid} {
+      // A profile photo is accepted only if it is unchanged, empty, or exactly the copy approved by /api/photo (avatars/{uid}).
+      function photoOk(d) {
+        return d.get('photo', null) == null
+          || (resource != null && d.photo == resource.data.get('photo', null))
+          || (d.photo is string && d.photo.size() <= 150000 && d.photo.matches('data:image/jpeg;base64,.*')
+              && d.photo == get(/databases/$(database)/documents/avatars/$(request.auth.uid)).data.get('img', ''));
+      }
       function validProfile(d) {
         return d.get('name', '') is string && d.get('name', '').size() <= 80
           && d.get('username', '').size() <= 30
           && d.get('bio', '').size() <= 400
-          && (d.get('photo', null) == null || (d.photo is string && d.photo.size() <= 700000 && d.photo.matches('data:image/.*')))
+          && photoOk(d)
           && d.get('friends', []).size() <= 1000
           && d.get('blocked', []).size() <= 500;
       }
@@ -93,12 +100,23 @@ service cloud.firestore {
         && notBlockedBy(request.resource.data);
       allow delete: if false;
 
+      // A shared Feed post: just a reference (id, title, source, optional https link), never an image.
+      function validShare(s) {
+        return s is map && s.keys().hasOnly(['id', 'title', 'source', 'url', 'kind'])
+          && s.id is string && s.id.size() > 0 && s.id.size() <= 80
+          && s.title is string && s.title.size() <= 200
+          && s.source is string && s.source.size() <= 60
+          && s.kind in ['news', 'post']
+          && (!('url' in s) || (s.url is string && s.url.size() <= 400 && s.url.matches('https://.*')));
+      }
       match /messages/{messageId} {
         allow read: if request.auth != null
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
         allow create: if request.auth != null
           && request.auth.uid in getAfter(/databases/$(database)/documents/chats/$(chatId)).data.members
           && request.resource.data.from == request.auth.uid
+          && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt', 'share'])
+          && (!('share' in request.resource.data) || validShare(request.resource.data.share))
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 1000;
@@ -108,6 +126,12 @@ service cloud.firestore {
       }
     }
 
+    match /avatars/{id} {
+      allow read, write: if false; // written by /api/photo only (the rules above read it with get())
+    }
+    match /photoLimits/{id} {
+      allow read, write: if false;
+    }
     match /userReports/{id} {
       allow read, write: if false;
     }

@@ -12,6 +12,7 @@ import { postIdOf } from '../context/PostsContext';
 import { createBoardDoc, saveItemToBoard, unsaveItemFromBoard } from '../lib/boards';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
+import { SendToFriend } from './SendToFriend';
 import type { FeedItem } from '../types';
 
 export const itemArt = (it: FeedItem, w = 400) => it.img || art(it.seed, it.motif, w, Math.round(w * it.ratio));
@@ -66,6 +67,7 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore }: CardProps) {
 function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose: () => void; onSave: () => void; onShare: () => void }) {
   const { user, profile, toggleLike, toggleBookmark, hideItem } = useAuth();
   const toast = useToast();
+  const [sending, setSending] = useState(false);
   const report = async () => {
     try { await reportPost(postIdOf(item.id)); await hideItem(item.id); toast('Thanks, the photo was reported and hidden for you.'); onClose(); }
     catch (e) { toast(e instanceof Error ? e.message : 'Could not report.'); }
@@ -80,6 +82,7 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
       <p>{item.summary || BLURB[item.cat]}</p>
       <div className="row wrap" style={{ marginTop: 18 }}>
         <button className="btn pri" onClick={onSave}><Icon name="plus" size={16} /> Save to board</button>
+        <button className="btn" onClick={() => setSending(true)}><Icon name="send" size={16} /> Send to a friend</button>
         {item.url && <button className="btn" onClick={() => window.open(item.url, '_blank', 'noopener,noreferrer')}><Icon name="ext" size={16} /> Read the article</button>}
         {item.community && item.authorId !== user?.uid && <button className="btn" onClick={report}><Icon name="ban" size={16} /> Report</button>}
         <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => toggleLike(item)}><Icon name="heart" /></button>
@@ -144,11 +147,13 @@ function SaveSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
 function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
   const { user, profile, hideItem, notInterested, toggleInterest } = useAuth();
   const toast = useToast();
+  const [sending, setSending] = useState(false);
   const follows = !!profile?.interests.includes(item.cat);
   const act = (fn: () => Promise<void>, msg: string) => async () => { onClose(); try { await fn(); toast(msg); } catch { toast('Something went wrong.'); } };
   return (
     <Modal title="Options" onClose={onClose}>
       <div style={{ marginTop: 8 }}>
+        <button className="sr" onClick={() => setSending(true)}><Icon name="send" /><span className="grow"><b>Send to a friend</b></span></button>
         <button className="sr" onClick={act(() => hideItem(item.id), 'Post hidden')}><Icon name="eyeoff" /><span className="grow"><b>Hide this post</b></span></button>
         <button className="sr" onClick={act(() => notInterested(item), `We will show less ${item.cat}`)}><Icon name="ban" /><span className="grow"><b>Not interested in {item.cat}</b><br /><span className="sub">Show less like this</span></span></button>
         <button className="sr" onClick={act(() => toggleInterest(item.cat), follows ? `Unfollowed ${item.cat}` : `Following ${item.cat}`)}><Icon name="plus" /><span className="grow"><b>{follows ? 'Unfollow' : 'Follow'} topic: {item.cat}</b></span></button>
@@ -156,6 +161,7 @@ function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
         {item.community && isAdmin(user?.uid) && <button className="sr" onClick={act(async () => { await adminRemovePost(postIdOf(item.id)); await hideItem(item.id); }, 'Post removed')}><Icon name="ban" /><span className="grow"><b>Remove this photo (moderator)</b></span></button>}
         {item.community && item.authorId !== user?.uid && <button className="sr" onClick={act(async () => { await reportPost(postIdOf(item.id)); await hideItem(item.id); }, 'Reported. Thank you.')}><Icon name="ban" /><span className="grow"><b>Report this photo</b></span></button>}
       </div>
+      {sending && <SendToFriend item={item} onClose={() => { setSending(false); onClose(); }} />}
     </Modal>
   );
 }

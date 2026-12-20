@@ -7,6 +7,7 @@ import { Icon } from '../components/Icon';
 import { CATS } from '../data/feed';
 import { CITIES } from '../lib/weather';
 import { readImage } from '../lib/image';
+import { approveAvatar } from '../lib/photo';
 import { createBoardDoc } from '../lib/boards';
 import { art } from '../lib/art';
 import type { Category, UserDoc } from '../types';
@@ -50,6 +51,7 @@ export function Setup() {
     if (!interests.length) return setError('Pick at least one interest to personalise your Feed.');
     setBusy(true); setError('');
     try {
+      if (photo) { try { await approveAvatar(photo); } catch (e) { setError(e instanceof Error ? e.message : 'Could not check the photo.'); setBusy(false); return; } }
       const profile: Omit<UserDoc, 'uid'> = {
         name: user.displayName || name, username, bio: bio.trim(), interests, city, hue, photo, private: false,
         liked: [], bookmarks: [], hidden: [], catAdj: {}, reminders: [], friends: [], blocked: [], createdAt: Date.now(),
@@ -85,7 +87,7 @@ export function Setup() {
               <div className="row wrap" style={{ margin: '18px 0 4px' }}>
                 <Avatar name={name} hue={hue} photo={photo} size={72} />
                 <label className="btn sm" htmlFor="photo"><Icon name="image" size={15} /> Upload photo</label>
-                <input id="photo" type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; const r = await readImage(f, 256); if (r) setPhoto(r.data); }} />
+                <input id="photo" type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files?.[0]; if (!f) return; const r = await readImage(f, 256, 120_000); if (r) setPhoto(r.data); }} />
                 {photo && <button type="button" className="btn sm ghost" onClick={() => setPhoto(null)}>Remove</button>}
               </div>
               <div className="dots" role="group" aria-label="Avatar color" style={{ margin: '10px 0' }}>

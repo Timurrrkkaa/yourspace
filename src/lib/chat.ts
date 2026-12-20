@@ -4,16 +4,17 @@ import { db } from './firebase';
 import { notifyPush } from './push';
 
 export interface Chat { id: string; members: string[]; lastMessage: string; lastAt: number; lastFrom: string; reads?: Record<string, number> }
-export interface Message { id: string; from: string; text: string; createdAt: number }
+export interface Share { id: string; title: string; source: string; kind: 'news' | 'post'; url?: string }
+export interface Message { id: string; from: string; text: string; createdAt: number; img?: string; ratio?: number; share?: Share }
 
 export const chatIdFor = (a: string, b: string) => [a, b].sort().join('_');
 
-export async function sendMessage(me: string, other: string, text: string) {
+export async function sendMessage(me: string, other: string, text: string, share?: Share) {
   const id = chatIdFor(me, other);
   const now = Date.now();
   const batch = writeBatch(db);
-  batch.set(doc(db, 'chats', id), { members: [me, other].sort(), lastMessage: text.slice(0, 120), lastAt: now, lastFrom: me }, { merge: true });
-  batch.set(doc(collection(db, 'chats', id, 'messages')), { from: me, text, createdAt: now });
+  batch.set(doc(db, 'chats', id), { members: [me, other].sort(), lastMessage: (share ? '🔗 ' : '') + text.slice(0, 120), lastAt: now, lastFrom: me }, { merge: true });
+  batch.set(doc(collection(db, 'chats', id, 'messages')), { from: me, text, createdAt: now, ...(share ? { share } : {}) });
   await batch.commit();
   void notifyPush(id);
 }
@@ -38,8 +39,8 @@ export function useMessages(chatId: string | null) {
   useEffect(() => {
     setMsgs([]);
     if (!chatId) return;
-    return onSnapshot(query(collection(db, 'chats', chatId, 'messages'), orderBy('createdAt', 'asc'), limit(300)), snap => {
-      setMsgs(snap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Message, 'id'>) })));
+    return onSnapshot(query(collection(db, 'chats', chatId, 'messages'), orderBy('createdAt', 'desc'), limit(120)), snap => {
+      setMsgs(snap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<Message, 'id'>) })).reverse());
     }, () => setMsgs([]));
   }, [chatId]);
   return msgs;
