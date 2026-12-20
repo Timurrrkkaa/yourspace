@@ -22,16 +22,3 @@ export default async function handler(req: any, res: any) {
     res.status(200).json({ ok: true });
   } catch { res.status(200).json({ ok: false }); }
 }
-const response = await fetch(url, {
-  headers: {
-    authorization: `Client-ID ${key}`,
-    'accept-version': 'v1',
-  },
-});
-
-if (!response.ok) {
-  res.status(502).json({ ok: false });
-  return;
-}
-
-res.status(200).json({ ok: true });
