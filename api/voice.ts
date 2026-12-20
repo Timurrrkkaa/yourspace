@@ -113,7 +113,7 @@ async function countVoice(uid: string) {
 async function transcribe(buf: Buffer, mime: string): Promise<string> {
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw new Error('moderation-unavailable');
-  const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
+  const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : mime.includes('wav') ? 'wav' : mime.includes('mpeg') ? 'mp3' : 'webm';
   const form = new FormData();
   form.append('model', 'gpt-4o-mini-transcribe');
   form.append('file', new Blob([buf as unknown as BlobPart], { type: mime }), `voice.${ext}`);
@@ -138,10 +138,16 @@ export default async function handler(req: any, res: any) {
     res.status(400).json({ error: `Invalid voice message (${why}).` }); return;
   }
   const buf = Buffer.from(m[1], 'base64');
+  const box = buf.subarray(4, 8).toString('latin1');
   const isWebm = buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
-  const isMp4 = buf.subarray(4, 8).toString('latin1') === 'ftyp';
+  const isMp4 = ['ftyp', 'styp', 'moof', 'moov', 'mdat', 'free', 'skip', 'wide'].includes(box);
   const isOgg = buf.subarray(0, 4).toString('latin1') === 'OggS';
-  if (!(isWebm || isMp4 || isOgg)) { res.status(400).json({ error: 'This is not a valid recording.' }); return; }
+  const isWav = buf.subarray(0, 4).toString('latin1') === 'RIFF' && buf.subarray(8, 12).toString('latin1') === 'WAVE';
+  const isMp3 = buf.subarray(0, 3).toString('latin1') === 'ID3' || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0);
+  if (!(isWebm || isMp4 || isOgg || isWav || isMp3)) {
+    console.error('voice bad header', buf.subarray(0, 12).toString('hex'), String(audio.slice(0, 60)));
+    res.status(400).json({ error: `This is not a valid recording (${buf.subarray(0, 8).toString('hex')}).` }); return;
+  }
 
   try {
     const who = await verifyToken(token);
@@ -155,7 +161,7 @@ export default async function handler(req: any, res: any) {
     if (!other || list(other, 'blocked').includes(uid) || list(me, 'blocked').includes(to)) { res.status(403).json({ error: 'You cannot send a voice message to this person.' }); return; }
     if (!chat && !list(me, 'friends').includes(to)) { res.status(403).json({ error: 'You can only send voice messages to friends.' }); return; }
     await countVoice(uid);
-    const text = (await transcribe(buf, isMp4 ? 'audio/mp4' : isOgg ? 'audio/ogg' : 'audio/webm')).trim();
+    const text = (await transcribe(buf, isMp4 ? 'audio/mp4' : isOgg ? 'audio/ogg' : isWav ? 'audio/wav' : isMp3 ? 'audio/mpeg' : 'audio/webm')).trim();
     // Anything doubtful is refused: nobody reviews audio, so there is no "keep for review" path here.
     if (text && (await moderate([text.slice(0, 4000)])).v !== 'ok') {
       res.status(422).json({ error: 'This voice message was refused by the automatic safety check. See the Community rules.' }); return;
