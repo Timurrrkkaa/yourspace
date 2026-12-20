@@ -31,7 +31,7 @@ const SOURCES: Source[] = [
   { cat: 'World', source: 'Le Monde in English', url: 'https://www.lemonde.fr/en/rss/une.xml' },
 ];
 
-export interface RawItem { id: string; title: string; cat: string; source: string; url: string; img: string | null; summary: string; date: string }
+export interface RawItem { id: string; title: string; cat: string; source: string; url: string; img: string | null; summary: string; date: string; kind?: 'i'; ratio?: number }
 
 const decode = (s: string) => s
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -97,10 +97,42 @@ async function load(src: Source): Promise<RawItem[]> {
   } catch { return []; } finally { clearTimeout(t); }
 }
 
+// Aesthetic photos (Pexels, free API key in PEXELS_API_KEY). Each photo credits its photographer and links to Pexels.
+const PHOTO_QUERIES: Record<string, string> = {
+  Lifestyle: 'aesthetic lifestyle', Motivation: 'sunrise mountains', Business: 'minimal workspace desk', Technology: 'neon technology',
+  Travel: 'beautiful travel destination', Sports: 'sports action', Culture: 'art gallery museum', Education: 'books study aesthetic',
+  Photography: 'moody photography', 'Personal development': 'cozy journal morning', Science: 'galaxy nebula space',
+};
+
+interface PexelsPhoto { id: number; width: number; height: number; url: string; photographer: string; alt?: string; src: { large: string } }
+
+async function loadPhotos(): Promise<RawItem[]> {
+  const key = process.env.PEXELS_API_KEY;
+  if (!key) return [];
+  const page = 1 + (Math.floor(Date.now() / 3_600_000) % 6); // a fresh set every hour, cycling through 6 result pages
+  const lists = await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, q]) => {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 7000);
+    try {
+      const r = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=8&page=${page}`, { signal: ctl.signal, headers: { authorization: key } });
+      if (!r.ok) return [];
+      const photos = ((await r.json()) as { photos?: PexelsPhoto[] }).photos ?? [];
+      return photos.flatMap((p): RawItem[] => {
+        if (!p.src?.large?.startsWith('https://') || !p.url?.startsWith('https://')) return [];
+        return [{
+          id: `px${p.id}`, title: (p.alt || '').trim().slice(0, 90) || `${cat} inspiration`, cat, source: `Photo by ${p.photographer.slice(0, 40)} / Pexels`,
+          url: p.url, img: p.src.large, summary: '', date: '', kind: 'i', ratio: Math.min(1.5, Math.max(0.8, p.height / p.width)),
+        }];
+      });
+    } catch { return []; } finally { clearTimeout(t); }
+  }));
+  return lists.flat();
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default async function handler(_req: any, res: any) {
-  const lists = await Promise.all(SOURCES.map(load));
-  const all = lists.flat();
+  const [lists, photos] = await Promise.all([Promise.all(SOURCES.map(load)), loadPhotos()]);
+  const all = [...lists.flat(), ...photos];
   if (!all.length) { res.status(502).json({ error: 'No news source reachable' }); return; }
 
   const seen = new Set<string>();

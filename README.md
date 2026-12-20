@@ -103,3 +103,6 @@ minors), so keep the report button and review reports; add Terms/contact before 
 - **CSP:** shipped as `Content-Security-Policy-Report-Only` in `vercel.json`. Browse the app, then check Profile → Settings →
   "Legal & security" for blocked resources; fix the policy, then rename the header to `Content-Security-Policy`.
 - `api/notify.ts` now reads Firestore with the service account; `pushSubs` and `presence` are owner-only in the rules.
+
+## Aesthetic photos (Pexels)
+Add `PEXELS_API_KEY` (Secret) in Vercel and redeploy. `/api/news` then also returns Pexels photos for 11 categories (a new set every hour, cached 30 min), each credited "Photo by … / Pexels" with a link back. They mix with articles and member photos in the Feed. Without the key nothing changes.
