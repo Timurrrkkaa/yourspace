@@ -106,3 +106,5 @@ minors), so keep the report button and review reports; add Terms/contact before 
 
 ## Aesthetic photos (Pexels)
 Add `PEXELS_API_KEY` (Secret) in Vercel and redeploy. `/api/news` then also returns Pexels photos for 11 categories (a new set every hour, cached 30 min), each credited "Photo by … / Pexels" with a link back. They mix with articles and member photos in the Feed. Without the key nothing changes.
+
+Unsplash works too: add `UNSPLASH_ACCESS_KEY` (Secret; free demo app = 50 requests/hour, photos are cached ~1 h). Pexels and Unsplash can be used together.

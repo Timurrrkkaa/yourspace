@@ -97,7 +97,8 @@ async function load(src: Source): Promise<RawItem[]> {
   } catch { return []; } finally { clearTimeout(t); }
 }
 
-// Aesthetic photos (Pexels, free API key in PEXELS_API_KEY). Each photo credits its photographer and links to Pexels.
+// Aesthetic photos from Unsplash (UNSPLASH_ACCESS_KEY) and/or Pexels (PEXELS_API_KEY). Each photo credits its photographer
+// and links back to the provider. Photos are cached in memory for ~1 h per server instance to stay far below the free limits.
 const PHOTO_QUERIES: Record<string, string> = {
   Lifestyle: 'aesthetic lifestyle', Motivation: 'sunrise mountains', Business: 'minimal workspace desk', Technology: 'neon technology',
   Travel: 'beautiful travel destination', Sports: 'sports action', Culture: 'art gallery museum', Education: 'books study aesthetic',
@@ -105,28 +106,48 @@ const PHOTO_QUERIES: Record<string, string> = {
 };
 
 interface PexelsPhoto { id: number; width: number; height: number; url: string; photographer: string; alt?: string; src: { large: string } }
+interface UnsplashPhoto { id: string; width: number; height: number; alt_description?: string | null; urls: { regular: string }; links: { html: string }; user: { name: string } }
+
+async function getJson<T>(url: string, headers: Record<string, string>): Promise<T | null> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 7000);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, headers });
+    return r.ok ? ((await r.json()) as T) : null;
+  } catch { return null; } finally { clearTimeout(t); }
+}
+
+const ratioOf = (w: number, h: number) => Math.min(1.5, Math.max(0.8, h / w));
+let photoCache: { at: number; items: RawItem[] } | null = null;
 
 async function loadPhotos(): Promise<RawItem[]> {
-  const key = process.env.PEXELS_API_KEY;
-  if (!key) return [];
+  const pexels = process.env.PEXELS_API_KEY;
+  const unsplash = process.env.UNSPLASH_ACCESS_KEY;
+  if (!pexels && !unsplash) return [];
+  if (photoCache && Date.now() - photoCache.at < 55 * 60_000) return photoCache.items;
   const page = 1 + (Math.floor(Date.now() / 3_600_000) % 6); // a fresh set every hour, cycling through 6 result pages
-  const lists = await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, q]) => {
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 7000);
-    try {
-      const r = await fetch(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=8&page=${page}`, { signal: ctl.signal, headers: { authorization: key } });
-      if (!r.ok) return [];
-      const photos = ((await r.json()) as { photos?: PexelsPhoto[] }).photos ?? [];
-      return photos.flatMap((p): RawItem[] => {
-        if (!p.src?.large?.startsWith('https://') || !p.url?.startsWith('https://')) return [];
-        return [{
-          id: `px${p.id}`, title: (p.alt || '').trim().slice(0, 90) || `${cat} inspiration`, cat, source: `Photo by ${p.photographer.slice(0, 40)} / Pexels`,
-          url: p.url, img: p.src.large, summary: '', date: '', kind: 'i', ratio: Math.min(1.5, Math.max(0.8, p.height / p.width)),
-        }];
-      });
-    } catch { return []; } finally { clearTimeout(t); }
+  const out: RawItem[] = [];
+  await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, q]) => {
+    const enc = encodeURIComponent(q);
+    if (unsplash) {
+      const d = await getJson<{ results?: UnsplashPhoto[] }>(`https://api.unsplash.com/search/photos?query=${enc}&per_page=8&page=${page}&content_filter=high`, { authorization: `Client-ID ${unsplash}`, 'accept-version': 'v1' });
+      for (const p of d?.results ?? []) {
+        if (!p.urls?.regular?.startsWith('https://') || !p.links?.html?.startsWith('https://')) continue;
+        out.push({ id: `un${p.id}`, title: (p.alt_description || '').trim().slice(0, 90) || `${cat} inspiration`, cat, source: `Photo by ${p.user.name.slice(0, 40)} / Unsplash`,
+          url: `${p.links.html}?utm_source=yourspace&utm_medium=referral`, img: p.urls.regular, summary: '', date: '', kind: 'i', ratio: ratioOf(p.width, p.height) });
+      }
+    }
+    if (pexels) {
+      const d = await getJson<{ photos?: PexelsPhoto[] }>(`https://api.pexels.com/v1/search?query=${enc}&per_page=8&page=${page}`, { authorization: pexels });
+      for (const p of d?.photos ?? []) {
+        if (!p.src?.large?.startsWith('https://') || !p.url?.startsWith('https://')) continue;
+        out.push({ id: `px${p.id}`, title: (p.alt || '').trim().slice(0, 90) || `${cat} inspiration`, cat, source: `Photo by ${p.photographer.slice(0, 40)} / Pexels`,
+          url: p.url, img: p.src.large, summary: '', date: '', kind: 'i', ratio: ratioOf(p.width, p.height) });
+      }
+    }
   }));
-  return lists.flat();
+  if (out.length) photoCache = { at: Date.now(), items: out };
+  return out;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
