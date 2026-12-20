@@ -289,3 +289,9 @@ button,a,.chip,.tab{touch-action:manipulation}
 [data-theme=light] .dots button[aria-pressed=true]{border-color:var(--tx)}
 [data-theme=light] .wx{color:#f4f1fb;--tx:#f4f1fb;--mu:#cfc8e4}
 [data-theme=light] .prem{background:var(--s2)}
+
+.seen{font-size:11px;color:var(--dim)}
+.typing{font-size:12px;color:var(--mu);padding:2px 6px;font-style:italic}
+.recbar{align-items:center;justify-content:space-between}
+.recdot{color:#f43f5e;font-weight:600;font-variant-numeric:tabular-nums;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.4}}

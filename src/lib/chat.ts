@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { db } from './firebase';
 import { notifyPush } from './push';
 
-export interface Chat { id: string; members: string[]; lastMessage: string; lastAt: number; lastFrom: string; reads?: Record<string, number> }
+export interface Chat { id: string; members: string[]; lastMessage: string; lastAt: number; lastFrom: string; reads?: Record<string, number>; typing?: Record<string, number> }
 export interface Share { id: string; title: string; source: string; kind: 'news' | 'post'; url?: string; img?: string }
-export interface Message { id: string; from: string; text: string; createdAt: number; img?: string; ratio?: number; share?: Share; reactions?: Record<string, string>; replyTo?: { id: string; text: string; from: string } }
+export interface Message { id: string; from: string; text: string; createdAt: number; img?: string; ratio?: number; audio?: string; dur?: number; share?: Share; reactions?: Record<string, string>; replyTo?: { id: string; text: string; from: string } }
 export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🔥'];
 
 export const chatIdFor = (a: string, b: string) => [a, b].sort().join('_');
@@ -49,4 +49,13 @@ export function useMessages(chatId: string | null) {
 
 export async function reactToMessage(chatId: string, msgId: string, uid: string, emoji: string | null) {
   await updateDoc(doc(db, 'chats', chatId, 'messages', msgId), { [`reactions.${uid}`]: emoji ?? deleteField() });
+}
+
+let lastTyping = 0;
+/** Tells the other person we are typing (throttled; they only trust it for a few seconds). */
+export function pingTyping(chatId: string, uid: string) {
+  const now = Date.now();
+  if (now - lastTyping < 2500) return;
+  lastTyping = now;
+  updateDoc(doc(db, 'chats', chatId), { [`typing.${uid}`]: now }).catch(() => {});
 }

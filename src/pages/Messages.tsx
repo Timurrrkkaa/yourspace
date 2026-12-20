@@ -5,8 +5,9 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../context/ToastContext';
 import { useChatsCtx } from '../context/ChatsContext';
 import { trackPresence } from '../lib/presence';
+import { MAX_VOICE_SECONDS, sendVoiceMessage, startRecording, voiceSupported, type Recorder } from '../lib/voice';
 import { enablePush, pushStatus, setViewingChat, testPush, type PushStatus } from '../lib/push';
-import { REACTIONS, chatIdFor, reactToMessage, sendMessage, useMessages, type Chat, type Message } from '../lib/chat';
+import { REACTIONS, pingTyping, chatIdFor, reactToMessage, sendMessage, useMessages, type Chat, type Message } from '../lib/chat';
 import { sendPhotoMessage } from '../lib/photo';
 import { notifyPush } from '../lib/push';
 import { useNews } from '../context/NewsContext';
@@ -57,6 +58,29 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   }
   const endRef = useRef<HTMLDivElement>(null);
   const [sel, setSel] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [rec, setRec] = useState<{ r: Recorder; secs: number } | null>(null);
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1500); return () => window.clearInterval(t); }, []);
+  useEffect(() => () => { rec?.r.cancel(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!rec) return;
+    const t = window.setInterval(() => setRec(x => (x ? { ...x, secs: x.secs + 1 } : x)), 1000);
+    return () => window.clearInterval(t);
+  }, [!!rec]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (rec && rec.secs >= MAX_VOICE_SECONDS) void finishVoice(true); }, [rec?.secs]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function beginVoice() {
+    if (busy) return;
+    try { setRec({ r: await startRecording(), secs: 0 }); } catch { toast('Microphone not available. Allow it in your browser settings.'); }
+  }
+  async function finishVoice(sendIt: boolean) {
+    const cur0 = rec; if (!cur0) return;
+    setRec(null);
+    if (!sendIt) { cur0.r.cancel(); return; }
+    setBusy(true);
+    try { const { blob, seconds } = await cur0.r.stop(); if (!cur) return; const id = await sendVoiceMessage(cur, blob, seconds); void notifyPush(id); }
+    catch (e) { toast(e instanceof Error && e.message ? e.message : 'Voice message not sent.'); }
+    finally { setBusy(false); }
+  }
   const [reply, setReply] = useState<Message['replyTo'] | null>(null);
 
   // Conversations, plus the person we are about to write to for the first time.
@@ -82,6 +106,8 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     return () => { stopPresence(); setViewingChat(null); if (window.location.hash.startsWith('#social/')) window.history.replaceState(null, '', '#social'); };
   }, [cur, selfId]);
   const curChat = chats.find(c => c.members.includes(cur ?? '#'));
+  const lastMineId = [...msgs].reverse().find(x => x.from === selfId)?.id;
+  const otherTyping = !!cur && now - (curChat?.typing?.[cur] ?? 0) < 5000;
   const curUnread = !!curChat && isUnread(curChat) && open;
   useEffect(() => { if (curUnread && curChat) markRead(curChat.id); }, [curUnread, curChat?.lastAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, cur]);
@@ -136,13 +162,15 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
             const counts: Record<string, number> = {};
             Object.values(m.reactions ?? {}).forEach(e => { counts[e] = (counts[e] ?? 0) + 1; });
             const mineR = m.reactions?.[selfId];
-            const label = m.share ? `🔗 ${m.share.title}` : m.img ? '📷 Photo' : m.text;
+            const label = m.share ? `🔗 ${m.share.title}` : m.img ? '📷 Photo' : m.audio ? '🎤 Voice message' : m.text;
+            const seen = mine && m.id === lastMineId ? ((curChat?.reads?.[cur ?? ''] ?? 0) >= m.createdAt ? 'Seen ✓✓' : 'Sent ✓') : '';
             return (
               <div key={m.id} className={`mrow ${mine ? 'me' : ''}`}>
                 {m.replyTo && <div className="quote">{m.replyTo.text}</div>}
                 <div className={`bub ${m.share || m.img ? 'media' : ''} ${mine ? 'me' : ''}`} onClick={() => setSel(sel === m.id ? null : m.id)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') setSel(sel === m.id ? null : m.id); }}>
-                  {m.share ? <ShareCard m={m} /> : m.img ? <img src={m.img} alt="Photo" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 12 }} /> : m.text}
+                  {m.share ? <ShareCard m={m} /> : m.audio ? <audio controls preload="metadata" src={m.audio} onClick={e => e.stopPropagation()} style={{ maxWidth: '100%', height: 36 }} /> : m.img ? <img src={m.img} alt="Photo" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 12 }} /> : m.text}
                 </div>
+                {seen && <span className="seen">{seen}</span>}
                 {Object.keys(counts).length > 0 && <div className="rchips">{Object.entries(counts).map(([e, n]) => <span key={e} className={e === mineR ? 'on' : ''}>{e}{n > 1 ? ` ${n}` : ''}</span>)}</div>}
                 {sel === m.id && cur && (
                   <div className="mact">
@@ -153,15 +181,25 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
               </div>
             );
           }) : <p className="sub" style={{ margin: 'auto' }}>No messages yet.</p>}
+          {otherTyping && <div className="typing" aria-live="polite">{curPerson?.name ?? 'They'} is typing…</div>}
           <div ref={endRef} />
         </div>
         {reply && <div className="rpv"><span>Replying to: {reply.text}</span><button type="button" className="ib" aria-label="Cancel reply" onClick={() => setReply(null)}><Icon name="x" size={16} /></button></div>}
+        {rec ? (
+          <div className="cf recbar">
+            <button type="button" className="ib" aria-label="Cancel recording" onClick={() => void finishVoice(false)}><Icon name="trash" size={20} /></button>
+            <span className="recdot">● {Math.floor(rec.secs / 60)}:{String(rec.secs % 60).padStart(2, '0')}</span>
+            <button type="button" className="btn pri" aria-label="Send voice message" onClick={() => void finishVoice(true)}><Icon name="send" size={18} /></button>
+          </div>
+        ) : (
         <form className="cf" onSubmit={send}>
-          <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => pickPhoto(e.target.files?.[0])} />
-          <button type="button" className="ib" aria-label="Send a photo" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="image" size={20} /></button>
-          <input className="input" placeholder="Message…" autoComplete="off" maxLength={1000} aria-label="Message" value={draft} onChange={e => setDraft(e.target.value)} />
-          <button className="btn pri" aria-label="Send" disabled={busy}><Icon name="send" size={18} /></button>
-        </form>
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => pickPhoto(e.target.files?.[0])} />
+            <button type="button" className="ib" aria-label="Send a photo" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="image" size={20} /></button>
+            {voiceSupported() && !draft && <button type="button" className="ib" aria-label="Record a voice message" disabled={busy} onClick={() => void beginVoice()}><Icon name="mic" size={20} /></button>}
+            <input className="input" placeholder="Message…" autoComplete="off" maxLength={1000} aria-label="Message" value={draft} onChange={e => { setDraft(e.target.value); if (cur && e.target.value) pingTyping(chatIdFor(selfId, cur), selfId); }} />
+            <button className="btn pri" aria-label="Send" disabled={busy}><Icon name="send" size={18} /></button>
+          </form>
+        )}
       </div>
     </div>
     </div>
