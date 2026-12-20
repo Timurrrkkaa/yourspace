@@ -3,8 +3,9 @@ import { auth } from './firebase';
 
 export const MAX_VOICE_SECONDS = 60;
 
+/** Voice messages need paid transcription (OpenAI credit) for moderation, so they stay off until VITE_VOICE=1 is set in Vercel. */
 export function voiceSupported() {
-  return typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+  return import.meta.env.VITE_VOICE === '1' && typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 }
 
 export interface Recorder { stop: () => Promise<{ blob: Blob; seconds: number }>; cancel: () => void }
