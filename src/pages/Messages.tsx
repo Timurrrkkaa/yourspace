@@ -58,23 +58,32 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   }
   const endRef = useRef<HTMLDivElement>(null);
   const [sel, setSel] = useState<string | null>(null);
+  const wantRec = useRef(false);
   const [now, setNow] = useState(Date.now());
-  const [rec, setRec] = useState<{ r: Recorder; secs: number } | null>(null);
+  const [rec, setRec] = useState<{ r: Recorder | null; secs: number } | null>(null);
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1500); return () => window.clearInterval(t); }, []);
-  useEffect(() => () => { rec?.r.cancel(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { rec?.r?.cancel(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!rec) return;
+    if (!rec?.r) return;
     const t = window.setInterval(() => setRec(x => (x ? { ...x, secs: x.secs + 1 } : x)), 1000);
     return () => window.clearInterval(t);
-  }, [!!rec]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [!!rec?.r]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (rec && rec.secs >= MAX_VOICE_SECONDS) void finishVoice(true); }, [rec?.secs]); // eslint-disable-line react-hooks/exhaustive-deps
   async function beginVoice() {
-    if (busy) return;
-    try { setRec({ r: await startRecording(), secs: 0 }); } catch { toast('Microphone not available. Allow it in your browser settings.'); }
+    if (busy || rec) return;
+    wantRec.current = true;
+    setRec({ r: null, secs: 0 }); // show the bar at once; the microphone may take a moment (or ask permission)
+    try {
+      const r = await Promise.race([startRecording(), new Promise<never>((_, rej) => window.setTimeout(() => rej(new Error('timeout')), 10000))]);
+      if (!wantRec.current) { r.cancel(); return; }
+      setRec(x => (x ? { ...x, r } : x));
+    } catch (e) { wantRec.current = false; setRec(null); toast(e instanceof Error && e.message === 'timeout' ? 'The microphone did not start. Close the app, reopen it and try again.' : 'Microphone not available. Allow it in your browser settings.'); }
   }
   async function finishVoice(sendIt: boolean) {
     const cur0 = rec; if (!cur0) return;
+    wantRec.current = false;
     setRec(null);
+    if (!cur0.r) return;
     if (!sendIt) { cur0.r.cancel(); return; }
     setBusy(true);
     try { const { blob, seconds } = await cur0.r.stop(); if (!cur) return; const id = await sendVoiceMessage(cur, blob, seconds); void notifyPush(id); }
@@ -188,8 +197,8 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
         {rec ? (
           <div className="cf recbar">
             <button type="button" className="ib" aria-label="Cancel recording" onClick={() => void finishVoice(false)}><Icon name="trash" size={20} /></button>
-            <span className="recdot">● {Math.floor(rec.secs / 60)}:{String(rec.secs % 60).padStart(2, '0')}</span>
-            <button type="button" className="btn pri" aria-label="Send voice message" onClick={() => void finishVoice(true)}><Icon name="send" size={18} /></button>
+            <span className="recdot">{rec.r ? '●' : '…'} {Math.floor(rec.secs / 60)}:{String(rec.secs % 60).padStart(2, '0')}</span>
+            <button type="button" className="btn pri" aria-label="Send voice message" disabled={!rec.r} onClick={() => void finishVoice(true)}><Icon name="send" size={18} /></button>
           </div>
         ) : (
         <form className="cf" onSubmit={send}>
