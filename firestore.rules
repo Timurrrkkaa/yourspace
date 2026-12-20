@@ -188,6 +188,9 @@ service cloud.firestore {
     match /photoLimits/{id} {
       allow read, write: if false;
     }
+    match /photoCache/{id} {
+      allow read, write: if false; // shared Unsplash photo cache, server only
+    }
     match /userReports/{id} {
       allow read, write: if false;
     }

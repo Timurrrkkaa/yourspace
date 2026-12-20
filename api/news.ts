@@ -1,5 +1,59 @@
+import { createSign } from 'node:crypto';
+
 // Vercel serverless function: reads public RSS feeds and returns clean JSON.
 // Runs on every request (cached 30 min at the edge), so news refresh by themselves — no API key needed.
+
+// ---- Minimal Firebase access with a service account (no firebase-admin: lighter and reliable on Vercel) ----
+function serviceAccount() {
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT ?? '';
+  let sa: { project_id?: string; client_email?: string; private_key?: string } = {};
+  try { sa = JSON.parse(raw); } catch {
+    // Pasted with real line breaks inside the key: pull the three fields out by hand.
+    sa = {
+      project_id: raw.match(/"project_id"\s*:\s*"([^"]+)"/)?.[1],
+      client_email: raw.match(/"client_email"\s*:\s*"([^"]+)"/)?.[1],
+      private_key: raw.match(/-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----/)?.[0],
+    };
+  }
+  if (!sa.project_id || !sa.client_email || !sa.private_key) throw new Error('service-account-invalid');
+  return { projectId: sa.project_id, clientEmail: sa.client_email, privateKey: sa.private_key.replace(/\\n/g, '\n') };
+}
+
+let cached: { token: string; exp: number } | null = null;
+async function accessToken(): Promise<string> {
+  if (cached && cached.exp > Date.now() + 60_000) return cached.token;
+  const { clientEmail, privateKey } = serviceAccount();
+  const now = Math.floor(Date.now() / 1000);
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({ iss: clientEmail, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 })}`;
+  const sig = createSign('RSA-SHA256').update(unsigned).sign(privateKey, 'base64url');
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${unsigned}.${sig}` }),
+  });
+  if (!r.ok) throw new Error(`token-exchange-failed-${r.status}`);
+  const j = (await r.json()) as { access_token: string; expires_in?: number };
+  cached = { token: j.access_token, exp: Date.now() + (j.expires_in ?? 3600) * 1000 };
+  return cached.token;
+}
+
+type FsValue = { stringValue?: string; integerValue?: string; doubleValue?: number; nullValue?: null; arrayValue?: { values?: FsValue[] } };
+type FsDoc = { name?: string; fields?: Record<string, FsValue> };
+const docsUrl = () => `https://firestore.googleapis.com/v1/projects/${serviceAccount().projectId}/databases/(default)/documents`;
+const str = (v?: FsValue) => v?.stringValue ?? '';
+
+async function fs(method: string, path: string, body?: unknown): Promise<Response> {
+  return fetch(`${docsUrl()}${path}`, {
+    method, headers: { authorization: `Bearer ${await accessToken()}`, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
+  });
+}
+async function getDoc(path: string): Promise<FsDoc | null> {
+  const r = await fs('GET', `/${path}`);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`firestore-get-${r.status}`);
+  return (await r.json()) as FsDoc;
+}
+
 
 interface Source { cat: string; source: string; url: string }
 
@@ -108,49 +162,124 @@ const PHOTO_QUERIES: Record<string, string> = {
 interface PexelsPhoto { id: number; width: number; height: number; url: string; photographer: string; alt?: string; src: { large: string } }
 interface UnsplashPhoto { id: string; width: number; height: number; alt_description?: string | null; urls: { regular: string }; links: { html: string; download_location?: string }; user: { name: string; links?: { html?: string } } }
 
-async function getJson<T>(url: string, headers: Record<string, string>): Promise<T | null> {
+// Unsplash allows only 50 requests per hour in demo mode, and every refresh costs one request per category. Each
+// serverless instance has its own memory, so the photos are ALSO cached in Firestore (photoCache/unsplash) and
+// shared by every instance: a refresh happens at most every 3 hours, under a lock, with an hourly request budget,
+// and a cool-down after any refusal (rate limit) so that failures are never retried in a loop.
+const REFRESH_MS = 3 * 3_600_000;
+const COOLDOWN_MS = 30 * 60_000;
+const HOURLY_BUDGET = 30;
+
+type Fetched<T> = { data: T | null; status: number };
+async function getJson<T>(url: string, headers: Record<string, string>): Promise<Fetched<T>> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 7000);
   try {
     const r = await fetch(url, { signal: ctl.signal, headers });
-    return r.ok ? ((await r.json()) as T) : null;
-  } catch { return null; } finally { clearTimeout(t); }
+    return { data: r.ok ? ((await r.json()) as T) : null, status: r.status };
+  } catch { return { data: null, status: 0 }; } finally { clearTimeout(t); }
 }
 
 const ratioOf = (w: number, h: number) => Math.min(1.5, Math.max(0.8, h / w));
-let photoCache: { at: number; items: RawItem[] } | null = null;
+let photoCache: { at: number; items: RawItem[]; blockedUntil: number } | null = null;
+
+type Shared = { at: number; items: RawItem[]; blockedUntil: number; lockUntil: number; hour: string; n: number; updateTime?: string };
+async function readShared(): Promise<Shared | null> {
+  try {
+    const d = (await getDoc('photoCache/unsplash')) as (FsDoc & { updateTime?: string }) | null;
+    if (!d) return null;
+    const f = d.fields ?? {};
+    const num = (k: string) => Number(f[k]?.integerValue ?? 0);
+    let items: RawItem[] = [];
+    try { items = JSON.parse(str(f.items) || '[]') as RawItem[]; } catch { items = []; }
+    return { at: num('at'), items, blockedUntil: num('blockedUntil'), lockUntil: num('lockUntil'), hour: str(f.hour), n: num('n'), updateTime: d.updateTime };
+  } catch { return null; }
+}
+/** Writes the shared state. With `ifTime`, it only succeeds when nobody changed the document since we read it (lock). */
+async function writeShared(s: Omit<Shared, 'updateTime'>, cond = ''): Promise<boolean> {
+  const body = { fields: {
+    at: { integerValue: String(s.at) }, blockedUntil: { integerValue: String(s.blockedUntil) }, lockUntil: { integerValue: String(s.lockUntil) },
+    hour: { stringValue: s.hour }, n: { integerValue: String(s.n) }, items: { stringValue: JSON.stringify(s.items) },
+  } };
+  try {
+    return (await fs('PATCH', `/photoCache/unsplash${cond}`, body)).ok;
+  } catch { return false; }
+}
+
+async function fetchUnsplash(key: string, page: number): Promise<{ items: RawItem[]; refused: boolean; calls: number }> {
+  const out: RawItem[] = [];
+  let refused = false; let calls = 0;
+  await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, q]) => {
+    calls++;
+    const { data: d, status } = await getJson<{ results?: UnsplashPhoto[] }>(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&per_page=8&page=${page}&content_filter=high`, { authorization: `Client-ID ${key}`, 'accept-version': 'v1' });
+    if (status === 403 || status === 429) refused = true;
+    for (const p of d?.results ?? []) {
+      const profile = p.user?.links?.html;
+      if (!p.urls?.regular?.startsWith('https://') || !profile?.startsWith('https://')) continue;
+      out.push({ id: `un${p.id}`, title: (p.alt_description || '').trim().slice(0, 90) || `${cat} inspiration`, cat, source: `Photo by ${p.user.name.slice(0, 40)} / Unsplash`,
+        // Unsplash rule: credit Unsplash + the photographer, linking to the photographer's Unsplash profile.
+        url: `${profile}?utm_source=yourspace&utm_medium=referral`, img: p.urls.regular, summary: '', date: '', kind: 'i', ratio: ratioOf(p.width, p.height),
+        dl: p.links.download_location?.startsWith('https://api.unsplash.com/') ? p.links.download_location : undefined });
+    }
+  }));
+  return { items: out, refused, calls };
+}
+
+async function loadUnsplash(key: string): Promise<RawItem[]> {
+  const now = Date.now();
+  // 1) this instance's memory
+  if (photoCache && (now - photoCache.at < REFRESH_MS || now < photoCache.blockedUntil)) return photoCache.items;
+  const haveDb = !!process.env.FIREBASE_SERVICE_ACCOUNT;
+  const page = 1 + (Math.floor(now / REFRESH_MS) % 6); // a different set at each refresh
+  const stale = photoCache?.items ?? [];
+  if (!haveDb) { // no shared store: refresh rarely and back off hard on any failure
+    const r = await fetchUnsplash(key, page);
+    photoCache = { at: now, items: r.items.length ? r.items : stale, blockedUntil: r.refused || !r.items.length ? now + COOLDOWN_MS : 0 };
+    return photoCache.items;
+  }
+  // 2) the store shared by all instances
+  const sh = await readShared();
+  if (sh) photoCache = { at: sh.at, items: sh.items, blockedUntil: sh.blockedUntil };
+  if (sh && ((sh.items.length > 0 && now - sh.at < REFRESH_MS) || now < sh.blockedUntil || now < sh.lockUntil)) return sh.items;
+  const hour = new Date(now).toISOString().slice(0, 13);
+  const used = sh && sh.hour === hour ? sh.n : 0;
+  const keep = sh?.items ?? stale;
+  if (used + Object.keys(PHOTO_QUERIES).length > HOURLY_BUDGET) return keep;
+  // 3) take the lock (only one instance wins), then refresh
+  const base = { at: sh?.at ?? 0, items: keep, blockedUntil: 0, hour, n: used };
+  const cond = sh ? (sh.updateTime ? `?currentDocument.updateTime=${encodeURIComponent(sh.updateTime)}` : '') : '?currentDocument.exists=false';
+  const locked = await writeShared({ ...base, lockUntil: now + 60_000 }, cond);
+  if (!locked) return keep; // somebody else is refreshing
+  const r = await fetchUnsplash(key, page);
+  const ok = r.items.length > 0 && !r.refused;
+  const next = { at: ok ? now : (sh?.at ?? 0), items: ok ? r.items : keep, blockedUntil: ok ? 0 : now + COOLDOWN_MS, lockUntil: 0, hour, n: used + r.calls };
+  await writeShared(next);
+  photoCache = { at: next.at, items: next.items, blockedUntil: next.blockedUntil };
+  return next.items;
+}
+
+let pexelsCache: { at: number; items: RawItem[] } | null = null;
+async function loadPexels(key: string): Promise<RawItem[]> {
+  if (pexelsCache && Date.now() - pexelsCache.at < REFRESH_MS) return pexelsCache.items;
+  const page = 1 + (Math.floor(Date.now() / REFRESH_MS) % 6);
+  const out: RawItem[] = [];
+  await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, q]) => {
+    const { data: d } = await getJson<{ photos?: PexelsPhoto[] }>(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=8&page=${page}`, { authorization: key });
+    for (const p of d?.photos ?? []) {
+      if (!p.src?.large?.startsWith('https://') || !p.url?.startsWith('https://')) continue;
+      out.push({ id: `px${p.id}`, title: (p.alt || '').trim().slice(0, 90) || `${cat} inspiration`, cat, source: `Photo by ${p.photographer.slice(0, 40)} / Pexels`,
+        url: p.url, img: p.src.large, summary: '', date: '', kind: 'i', ratio: ratioOf(p.width, p.height) });
+    }
+  }));
+  pexelsCache = { at: Date.now(), items: out.length ? out : pexelsCache?.items ?? [] };
+  return pexelsCache.items;
+}
 
 async function loadPhotos(): Promise<RawItem[]> {
   const pexels = process.env.PEXELS_API_KEY;
   const unsplash = process.env.UNSPLASH_ACCESS_KEY;
-  if (!pexels && !unsplash) return [];
-  if (photoCache && Date.now() - photoCache.at < 55 * 60_000) return photoCache.items;
-  const page = 1 + (Math.floor(Date.now() / 3_600_000) % 6); // a fresh set every hour, cycling through 6 result pages
-  const out: RawItem[] = [];
-  await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, q]) => {
-    const enc = encodeURIComponent(q);
-    if (unsplash) {
-      const d = await getJson<{ results?: UnsplashPhoto[] }>(`https://api.unsplash.com/search/photos?query=${enc}&per_page=8&page=${page}&content_filter=high`, { authorization: `Client-ID ${unsplash}`, 'accept-version': 'v1' });
-      for (const p of d?.results ?? []) {
-        const profile = p.user?.links?.html;
-        if (!p.urls?.regular?.startsWith('https://') || !profile?.startsWith('https://')) continue;
-        out.push({ id: `un${p.id}`, title: (p.alt_description || '').trim().slice(0, 90) || `${cat} inspiration`, cat, source: `Photo by ${p.user.name.slice(0, 40)} / Unsplash`,
-          // Unsplash rule: credit Unsplash + the photographer, linking to the photographer's Unsplash profile.
-          url: `${profile}?utm_source=yourspace&utm_medium=referral`, img: p.urls.regular, summary: '', date: '', kind: 'i', ratio: ratioOf(p.width, p.height),
-          dl: p.links.download_location?.startsWith('https://api.unsplash.com/') ? p.links.download_location : undefined });
-      }
-    }
-    if (pexels) {
-      const d = await getJson<{ photos?: PexelsPhoto[] }>(`https://api.pexels.com/v1/search?query=${enc}&per_page=8&page=${page}`, { authorization: pexels });
-      for (const p of d?.photos ?? []) {
-        if (!p.src?.large?.startsWith('https://') || !p.url?.startsWith('https://')) continue;
-        out.push({ id: `px${p.id}`, title: (p.alt || '').trim().slice(0, 90) || `${cat} inspiration`, cat, source: `Photo by ${p.photographer.slice(0, 40)} / Pexels`,
-          url: p.url, img: p.src.large, summary: '', date: '', kind: 'i', ratio: ratioOf(p.width, p.height) });
-      }
-    }
-  }));
-  if (out.length) photoCache = { at: Date.now(), items: out };
-  return out;
+  const [u, p] = await Promise.all([unsplash ? loadUnsplash(unsplash) : [], pexels ? loadPexels(pexels) : []]);
+  return [...u, ...p];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
