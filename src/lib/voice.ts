@@ -10,7 +10,7 @@ export function voiceSupported() {
   return import.meta.env.VITE_VOICE === '1' && !!AC && !!navigator.mediaDevices?.getUserMedia;
 }
 
-export interface Recorder { stop: () => Promise<{ blob: Blob; seconds: number }>; cancel: () => void }
+export interface Recorder { stop: () => Promise<{ blob: Blob; seconds: number; info: string }>; cancel: () => void }
 
 function wav(samples: Int16Array): Blob {
   const buf = new ArrayBuffer(44 + samples.length * 2);
@@ -35,17 +35,19 @@ export async function startRecording(): Promise<Recorder> {
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { void ctx.close(); throw e; }
   // Never wait on resume(): on iOS it can stay pending and would block the recorder screen from appearing.
   void ctx.resume().catch(() => {});
+  // Safari can leave the context suspended after the permission prompt; wait briefly for it to run.
+  await Promise.race([ctx.resume().catch(() => {}), new Promise(r => window.setTimeout(r, 1500))]);
   const src = ctx.createMediaStreamSource(stream);
   const proc = ctx.createScriptProcessor(4096, 1, 1);
   const chunks: Float32Array[] = [];
-  const mute = ctx.createGain(); mute.gain.value = 0; // keep the node alive without playing the mic back
   proc.onaudioprocess = e => { chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
-  src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+  src.connect(proc); proc.connect(ctx.destination); // the node writes silence to its output, so nothing is played back
   const t0 = Date.now();
   const release = () => { try { proc.disconnect(); src.disconnect(); } catch { /* ignore */ } stream.getTracks().forEach(t => t.stop()); void ctx.close(); };
   return {
     stop: async () => {
       const inRate = ctx.sampleRate;
+      const info = `${ctx.state}, ${chunks.length} chunks, ${stream.getAudioTracks()[0]?.readyState ?? 'no track'}`;
       release();
       const total = chunks.reduce((n, c) => n + c.length, 0);
       const all = new Float32Array(total);
@@ -59,7 +61,7 @@ export async function startRecording(): Promise<Recorder> {
         const x = Math.max(-1, Math.min(1, b > a ? sum / (b - a) : 0));
         out[i] = x < 0 ? x * 0x8000 : x * 0x7fff;
       }
-      return { blob: wav(out), seconds: Math.round((Date.now() - t0) / 1000) };
+      return { blob: wav(out), seconds: Math.round((Date.now() - t0) / 1000), info };
     },
     cancel: () => release(),
   };
@@ -68,10 +70,10 @@ export async function startRecording(): Promise<Recorder> {
 const toDataUrl = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error('Could not read the recording.')); r.readAsDataURL(b); });
 
 /** The server transcribes and checks the voice message before storing it. */
-export async function sendVoiceMessage(to: string, blob: Blob, seconds: number) {
+export async function sendVoiceMessage(to: string, blob: Blob, seconds: number, info = '') {
   if (!auth.currentUser) throw new Error('Please sign in again.');
   if (seconds < 1) throw new Error('Recording too short.');
-  if (blob.size < 2000) throw new Error(`The recording is empty (${blob.size} bytes). Check microphone access and try again.`);
+  if (blob.size < 2000) throw new Error(`The recording is empty (${blob.size} bytes${info ? `; ${info}` : ''}). Check microphone access and try again.`);
   const audio = await toDataUrl(blob);
   if (audio.length > 700_000) throw new Error('Voice message too long.');
   const d = (await call('/api/voice', { to, audio, dur: Math.min(seconds, MAX_VOICE_SECONDS) })) as { chatId?: string };

@@ -86,7 +86,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     if (!cur0.r) return;
     if (!sendIt) { cur0.r.cancel(); return; }
     setBusy(true);
-    try { const { blob, seconds } = await cur0.r.stop(); if (!cur) return; const id = await sendVoiceMessage(cur, blob, seconds); void notifyPush(id); }
+    try { const { blob, seconds, info } = await cur0.r.stop(); if (!cur) return; const id = await sendVoiceMessage(cur, blob, seconds, info); void notifyPush(id); }
     catch (e) { toast(e instanceof Error && e.message ? e.message : 'Voice message not sent.'); }
     finally { setBusy(false); }
   }
