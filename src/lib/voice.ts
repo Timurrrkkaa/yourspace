@@ -12,7 +12,10 @@ export interface Recorder { stop: () => Promise<{ blob: Blob; seconds: number }>
 /** Starts recording the microphone (low bitrate so a minute stays small). */
 export async function startRecording(): Promise<Recorder> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
+  const safari = /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent) || /iPhone|iPad/.test(navigator.userAgent);
+  // Safari writes the most reliable files as MP4/AAC; other browsers as WebM/Opus.
+  const types = safari ? ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'] : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+  const type = types.find(t => MediaRecorder.isTypeSupported(t));
   const rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 24000 });
   const chunks: Blob[] = [];
   const t0 = Date.now();

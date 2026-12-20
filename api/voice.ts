@@ -139,7 +139,7 @@ export default async function handler(req: any, res: any) {
   }
   const buf = Buffer.from(m[1], 'base64');
   const box = buf.subarray(4, 8).toString('latin1');
-  const isWebm = buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+  const isWebm = ['1a45dfa3', '18538067', '1f43b675', '1c53bb6b', '1549a966', '1654ae6b'].includes(buf.subarray(0, 4).toString('hex'));
   const isMp4 = ['ftyp', 'styp', 'moof', 'moov', 'mdat', 'free', 'skip', 'wide'].includes(box);
   const isOgg = buf.subarray(0, 4).toString('latin1') === 'OggS';
   const isWav = buf.subarray(0, 4).toString('latin1') === 'RIFF' && buf.subarray(8, 12).toString('latin1') === 'WAVE';
