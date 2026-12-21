@@ -57,7 +57,7 @@ export function PostModal({ onClose }: { onClose: () => void }) {
       {!verified && (
         <div className="card" style={{ padding: 14, marginTop: 14 }}>
           <b>Verify your email to post</b>
-          <p className="sub" style={{ margin: '4px 0 10px' }}>This keeps spam accounts out. We send you a link, you click it, and you can post.</p>
+          <p className="sub" style={{ margin: '4px 0 10px' }}>This keeps spam accounts out. We send you a link, you click it, and you can post. Check your spam folder too: the email often lands there.</p>
           <div className="row wrap">
             <button className="btn sm pri" onClick={sendMail}>{sent ? 'Email sent, send again' : 'Send verification email'}</button>
             <button className="btn sm" onClick={check}>I verified it</button>

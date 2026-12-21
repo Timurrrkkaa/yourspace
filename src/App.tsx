@@ -14,6 +14,7 @@ import { Feed } from './pages/Feed';
 import { Social } from './pages/Social';
 import { Profile } from './pages/Profile';
 import { Legal } from './pages/Legal';
+import { VerifyEmail } from './components/VerifyEmail';
 import { go, useRoute, type Page } from './lib/router';
 import { useEffect, useState } from 'react';
 
@@ -68,6 +69,8 @@ function Shell() {
 
 function Gate() {
   const { configured, user, profile, loading } = useAuth();
+  const [, bump] = useState(0);
+  const [skipped, setSkipped] = useState(() => { try { return sessionStorage.getItem('ys.skipverify') === '1'; } catch { return false; } });
   if (!configured) {
     return (
       <div className="wl-main min-h-screen">
@@ -81,6 +84,9 @@ function Gate() {
   }
   if (loading) return <div className="min-h-screen grid place-items-center"><span className="sub">Loading…</span></div>;
   if (!user) return <Welcome />;
+  if (!user.emailVerified && !skipped) {
+    return <VerifyEmail onDone={() => bump(n => n + 1)} onSkip={() => { try { sessionStorage.setItem('ys.skipverify', '1'); } catch { /* ignore */ } setSkipped(true); }} />;
+  }
   if (!profile) return <Setup />;
   return <Shell />;
 }
