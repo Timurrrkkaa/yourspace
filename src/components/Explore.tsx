@@ -13,7 +13,7 @@ import { useFriends } from '../lib/friends';
 import type { Board, FeedItem } from '../types';
 
 /** Read-only look inside someone's public board. */
-function BoardPeek({ board, onClose }: { board: Board; onClose: () => void }) {
+export function BoardPeek({ board, onClose }: { board: Board; onClose: () => void }) {
   const { pins, loading } = usePins(board.id);
   return (
     <Modal wide title={board.name} subtitle={board.description || `${board.pinCount} items`} onClose={onClose}>

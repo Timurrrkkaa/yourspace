@@ -133,3 +133,17 @@ export type { Board };
 
 
   
+
+/** Swaps the position of two items (the board lists items by date, newest first). */
+export async function movePin(boardId: string, a: Pin, b: Pin) {
+  const batch = writeBatch(db);
+  batch.update(doc(pinsOf(boardId), a.id), { createdAt: b.createdAt });
+  batch.update(doc(pinsOf(boardId), b.id), { createdAt: a.createdAt });
+  await batch.commit();
+}
+export const setBoardCover = (boardId: string, img: string) => updateDoc(doc(db, 'boards', boardId), { cover: { img } });
+
+export interface PinComment { id: string; authorId: string; authorName: string; text: string; createdAt: number }
+export const addPinComment = (boardId: string, pinId: string, c: { authorId: string; authorName: string; text: string }) =>
+  addDoc(collection(db, 'boards', boardId, 'pins', pinId, 'comments'), { ...c, authorName: c.authorName.slice(0, 80), createdAt: Date.now() });
+export const deletePinComment = (boardId: string, pinId: string, id: string) => deleteDoc(doc(db, 'boards', boardId, 'pins', pinId, 'comments', id));

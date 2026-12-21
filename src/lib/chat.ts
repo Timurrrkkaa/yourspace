@@ -1,11 +1,11 @@
-import { collection, deleteField, doc, limit, updateDoc, onSnapshot, orderBy, query, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, limit, updateDoc, onSnapshot, orderBy, query, where, writeBatch } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { db } from './firebase';
 import { notifyPush } from './push';
 
 export interface Chat { id: string; members: string[]; lastMessage: string; lastAt: number; lastFrom: string; reads?: Record<string, number>; typing?: Record<string, number> }
 export interface Share { id: string; title: string; source: string; kind: 'news' | 'post'; url?: string; img?: string }
-export interface Message { id: string; from: string; text: string; createdAt: number; img?: string; ratio?: number; audio?: string; dur?: number; share?: Share; reactions?: Record<string, string>; replyTo?: { id: string; text: string; from: string } }
+export interface Message { id: string; from: string; text: string; createdAt: number; img?: string; ratio?: number; audio?: string; dur?: number; edited?: boolean; share?: Share; reactions?: Record<string, string>; replyTo?: { id: string; text: string; from: string } }
 export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🔥'];
 
 export const chatIdFor = (a: string, b: string) => [a, b].sort().join('_');
@@ -58,4 +58,11 @@ export function pingTyping(chatId: string, uid: string) {
   if (now - lastTyping < 2500) return;
   lastTyping = now;
   updateDoc(doc(db, 'chats', chatId), { [`typing.${uid}`]: now }).catch(e => console.warn('typing not sent', e));
+}
+
+export const editMessage = (chatId: string, msgId: string, text: string) => updateDoc(doc(db, 'chats', chatId, 'messages', msgId), { text, edited: true });
+/** Deletes one of your messages; when it was the last one, the conversation preview no longer shows its text. */
+export async function deleteMessage(chatId: string, msgId: string, wasLast: boolean) {
+  await deleteDoc(doc(db, 'chats', chatId, 'messages', msgId));
+  if (wasLast) await updateDoc(doc(db, 'chats', chatId), { lastMessage: 'Message deleted' }).catch(() => {});
 }

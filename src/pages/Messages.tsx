@@ -7,7 +7,9 @@ import { useChatsCtx } from '../context/ChatsContext';
 import { trackPresence } from '../lib/presence';
 import { MAX_VOICE_SECONDS, sendVoiceMessage, startRecording, voiceSupported, type Recorder } from '../lib/voice';
 import { enablePush, pushStatus, setViewingChat, testPush, type PushStatus } from '../lib/push';
-import { REACTIONS, pingTyping, chatIdFor, reactToMessage, sendMessage, useMessages, type Chat, type Message } from '../lib/chat';
+import { REACTIONS, pingTyping, chatIdFor, reactToMessage, editMessage, deleteMessage, sendMessage, useMessages, type Chat, type Message } from '../lib/chat';
+import { useAuth } from '../context/AuthContext';
+import { Modal } from '../components/Modal';
 import { sendPhotoMessage } from '../lib/photo';
 import { notifyPush } from '../lib/push';
 import { useNews } from '../context/NewsContext';
@@ -58,6 +60,10 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   }
   const endRef = useRef<HTMLDivElement>(null);
   const [sel, setSel] = useState<string | null>(null);
+  const { profile } = useAuth();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [fwd, setFwd] = useState<string | null>(null);
+  const [find, setFind] = useState<string | null>(null);
   const wantRec = useRef(false);
   const [now, setNow] = useState(Date.now());
   const [rec, setRec] = useState<{ r: Recorder | null; secs: number } | null>(null);
@@ -132,7 +138,11 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     const t = draft.trim();
     if (!t || !cur || busy) return;
     setBusy(true);
-    try { await sendMessage(selfId, cur, t, undefined, reply ?? undefined); setDraft(''); setReply(null); } catch { toast('Message not sent. Please try again.'); } finally { setBusy(false); }
+    try {
+      if (editing) { await editMessage(chatIdFor(selfId, cur), editing, t); setEditing(null); }
+      else { await sendMessage(selfId, cur, t, undefined, reply ?? undefined); setReply(null); }
+      setDraft('');
+    } catch { toast('Message not sent. Please try again.'); } finally { setBusy(false); }
   }
 
   const msgFor: Record<PushStatus, string> = {
@@ -170,9 +180,11 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
         <div className="row" style={{ padding: '12px 14px', borderBottom: '1px solid var(--line)' }}>
           <button className="ib back" aria-label="Back to conversations" onClick={() => setOpen(false)}><Icon name="back" /></button>
           {curPerson && <><Avatar name={curPerson.name} hue={curPerson.hue} photo={curPerson.photo} size={36} /><b>{curPerson.name}</b></>}
+          <button className="ib" style={{ marginLeft: 'auto' }} aria-label="Search in this conversation" onClick={() => setFind(find === null ? '' : null)}><Icon name="search" size={18} /></button>
         </div>
+        {find !== null && <div style={{ padding: '8px 14px' }}><input className="input" autoFocus type="search" placeholder="Search in this conversation…" aria-label="Search in this conversation" value={find} onChange={e => setFind(e.target.value)} /></div>}
         <div className="cm" aria-live="polite">
-          {msgs.length ? msgs.map(m => {
+          {msgs.length ? msgs.filter(m => !find?.trim() || (m.text ?? '').toLowerCase().includes(find.trim().toLowerCase())).map(m => {
             const mine = m.from === selfId;
             const counts: Record<string, number> = {};
             Object.values(m.reactions ?? {}).forEach(e => { counts[e] = (counts[e] ?? 0) + 1; });
@@ -185,12 +197,16 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
                 <div className={`bub ${m.share || m.img ? 'media' : ''} ${mine ? 'me' : ''}`} onClick={() => setSel(sel === m.id ? null : m.id)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') setSel(sel === m.id ? null : m.id); }}>
                   {m.share ? <ShareCard m={m} /> : m.audio ? <audio controls preload="metadata" src={m.audio} onClick={e => e.stopPropagation()} style={{ maxWidth: '100%', height: 36 }} /> : m.img ? <img src={m.img} alt="Photo" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 12 }} /> : m.text}
                 </div>
+                {m.edited && <span className="seen">edited</span>}
                 {seen && <span className="seen">{seen}</span>}
                 {Object.keys(counts).length > 0 && <div className="rchips">{Object.entries(counts).map(([e, n]) => <span key={e} className={e === mineR ? 'on' : ''}>{e}{n > 1 ? ` ${n}` : ''}</span>)}</div>}
                 {sel === m.id && cur && (
                   <div className="mact">
                     {REACTIONS.map(e => <button key={e} type="button" aria-label={`React ${e}`} className={e === mineR ? 'on' : ''} onClick={() => { void reactToMessage(chatIdFor(selfId, cur), m.id, selfId, e === mineR ? null : e).catch(() => toast('Reaction not saved.')); setSel(null); }}>{e}</button>)}
                     <button type="button" className="rp" onClick={() => { setReply({ id: m.id, text: label.slice(0, 80), from: m.from }); setSel(null); }}>Reply</button>
+                    {m.text && !m.share && !m.img && !m.audio && <button type="button" className="rp" onClick={() => { setFwd(m.text); setSel(null); }}>Forward</button>}
+                    {mine && m.text && !m.share && !m.img && !m.audio && <button type="button" className="rp" onClick={() => { setEditing(m.id); setDraft(m.text); setSel(null); }}>Edit</button>}
+                    {mine && <button type="button" className="rp" onClick={() => { if (window.confirm('Delete this message for everyone?')) void deleteMessage(chatIdFor(selfId, cur), m.id, m.id === msgs[msgs.length - 1]?.id).catch(() => toast('Could not delete the message.')); setSel(null); }}>Delete</button>}
                   </div>
                 )}
               </div>
@@ -199,6 +215,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
           <div ref={endRef} />
         </div>
         {otherTyping && <div className="typing" aria-live="polite">{curPerson?.name ?? 'They'} is typing…</div>}
+        {editing && <div className="rpv"><span>Editing message</span><button type="button" className="ib" aria-label="Cancel editing" onClick={() => { setEditing(null); setDraft(''); }}><Icon name="x" size={16} /></button></div>}
         {reply && <div className="rpv"><span>Replying to: {reply.text}</span><button type="button" className="ib" aria-label="Cancel reply" onClick={() => setReply(null)}><Icon name="x" size={16} /></button></div>}
         {rec ? (
           <div className="cf recbar">
@@ -216,6 +233,18 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
           </form>
         )}
       </div>
+    {fwd !== null && (
+      <Modal top title="Forward to…" onClose={() => setFwd(null)}>
+        <div style={{ display: 'grid', gap: 6, marginTop: 8, maxHeight: '55dvh', overflowY: 'auto' }}>
+          {(profile?.friends ?? []).map(id => people[id]).filter(Boolean).map(p => (
+            <button key={p.id} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={async () => { try { await sendMessage(selfId, p.id, `↪ ${fwd}`.slice(0, 1000)); toast(`Sent to ${p.name}`); setFwd(null); } catch { toast('Could not forward the message.'); } }}>
+              <Avatar name={p.name} hue={p.hue} photo={p.photo} size={36} /><div className="grow"><b>{p.name}</b></div>
+            </button>
+          ))}
+          {!(profile?.friends ?? []).length && <p className="sub">Add friends first to forward messages.</p>}
+        </div>
+      </Modal>
+    )}
     </div>
     </div>
   );

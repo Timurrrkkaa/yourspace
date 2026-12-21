@@ -16,6 +16,7 @@ import { Profile } from './pages/Profile';
 import { Legal } from './pages/Legal';
 import { NotifsProvider } from './context/NotifsContext';
 import { Bell } from './components/Bell';
+import { OfflineBanner } from './components/Skeleton';
 import { SearchButton } from './components/Search';
 import { VerifyEmail } from './components/VerifyEmail';
 import { go, useRoute, type Page } from './lib/router';
@@ -38,8 +39,19 @@ function NavButtons({ page }: { page: Page }) {
   );
 }
 
+function useOnline() {
+  const [on, setOn] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const u = () => setOn(true), d = () => setOn(false);
+    window.addEventListener('online', u); window.addEventListener('offline', d);
+    return () => { window.removeEventListener('online', u); window.removeEventListener('offline', d); };
+  }, []);
+  return on;
+}
+
 function Shell() {
   const { page, id } = useRoute();
+  const online = useOnline();
   return (
     <NotifsProvider>
     <BoardsProvider>
@@ -54,6 +66,7 @@ function Shell() {
         </aside>
         <div>
           <div className="topbar"><div className="logo"><i aria-hidden="true">✦</i>YourSpace</div><div className="row" style={{ gap: 4 }}><SearchButton /><Bell /></div></div>
+          <OfflineBanner online={online} />
           <main className="main" key={page}>
             <div className="page">
               {page === 'today' && <Today />}

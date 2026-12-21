@@ -15,3 +15,4 @@
 
 ## Other
 - Voice messages are enabled with VITE_VOICE=1 and GROQ_API_KEY; enable Zero Data Retention in the Groq console.
+- Board item comments and message edits are not moderated by OpenAI (only friends/collaborators can write them); review if the app opens up.

@@ -8,6 +8,7 @@ import { CATS } from '../data/feed';
 import { useNews } from '../context/NewsContext';
 import { usePosts } from '../context/PostsContext';
 import { PostModal } from '../components/PostModal';
+import { SkeletonCards } from '../components/Skeleton';
 import { Explore } from '../components/Explore';
 import { hash } from '../lib/hash';
 import type { Category, FeedItem } from '../types';
@@ -86,6 +87,7 @@ export function Feed() {
       </div>
       {posts.error && <p className="sub" role="alert" style={{ color: '#ff8a9a', marginTop: 10 }}>{posts.error === 'permission-denied' ? 'Community photos are blocked: publish the latest firestore.rules in Firebase (Firestore → Rules).' : 'Could not load the community photos.'}</p>}
       <div style={{ height: 14 }} />
+      {list.length === 0 && news.status === 'loading' && view !== 'friends' && <SkeletonCards />}
       <div className="masonry">
         {shown.map((it, i) => (
           <FeedCard key={`${it.id}-${i}`} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />

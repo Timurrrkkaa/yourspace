@@ -73,6 +73,23 @@ service cloud.firestore {
         allow write: if request.auth != null
           && (get(/databases/$(database)/documents/boards/$(boardId)).data.ownerId == request.auth.uid
               || request.auth.uid in get(/databases/$(database)/documents/boards/$(boardId)).data.get('collaborators', []));
+        // Short comments on an item, by the board's owner and collaborators.
+        match /comments/{commentId} {
+          allow read: if request.auth != null
+            && (get(/databases/$(database)/documents/boards/$(boardId)).data.visibility == 'public'
+                || get(/databases/$(database)/documents/boards/$(boardId)).data.ownerId == request.auth.uid
+                || request.auth.uid in get(/databases/$(database)/documents/boards/$(boardId)).data.get('collaborators', []));
+          allow create: if request.auth != null
+            && (get(/databases/$(database)/documents/boards/$(boardId)).data.ownerId == request.auth.uid
+                || request.auth.uid in get(/databases/$(database)/documents/boards/$(boardId)).data.get('collaborators', []))
+            && request.resource.data.keys().hasOnly(['authorId', 'authorName', 'text', 'createdAt'])
+            && request.resource.data.authorId == request.auth.uid
+            && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 300
+            && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 80;
+          allow delete: if request.auth != null
+            && (resource.data.authorId == request.auth.uid
+                || get(/databases/$(database)/documents/boards/$(boardId)).data.ownerId == request.auth.uid);
+        }
       }
     }
     // Web-push subscriptions and presence: only the owner touches them from the browser. The server reads them
@@ -178,7 +195,14 @@ service cloud.firestore {
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
           && reactionsOk(request.resource.data);
-        // You can delete your own messages (used when you delete your account).
+        // You can edit the text of your own text-only messages (never photos, voice or shares).
+        allow update: if request.auth != null
+          && resource.data.from == request.auth.uid
+          && !('img' in resource.data) && !('audio' in resource.data) && !('share' in resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited'])
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+          && request.resource.data.get('edited', true) == true;
+        // You can delete your own messages (also used when you delete your account).
         allow delete: if request.auth != null && resource.data.from == request.auth.uid;
       }
     }

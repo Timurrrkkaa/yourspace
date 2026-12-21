@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { collection, getDoc, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { BoardPeek } from '../components/Explore';
 import { useAuth } from '../context/AuthContext';
 import { useBoards, usePins } from '../context/BoardsContext';
 import { useToast } from '../context/ToastContext';
@@ -9,8 +12,9 @@ import { hash } from '../lib/hash';
 import { COVERS, coverSrc } from '../lib/cover';
 import { readImage } from '../lib/image';
 import { Credit } from '../components/Credit';
+import { SkeletonCards } from '../components/Skeleton';
 import { notifyEvent } from '../lib/posts';
-import { addPinDoc, createBoardDoc, createStarterBoards, deleteBoardDoc, deletePinDoc, inviteToBoard, leaveBoard, removeFromBoard, setPinItems, setPinNote, updateBoardDoc, type BoardInput } from '../lib/boards';
+import { addPinComment, deletePinComment, movePin, setBoardCover, type PinComment, addPinDoc, createBoardDoc, createStarterBoards, deleteBoardDoc, deletePinDoc, inviteToBoard, leaveBoard, removeFromBoard, setPinItems, setPinNote, updateBoardDoc, type BoardInput } from '../lib/boards';
 import { useFriends } from '../lib/friends';
 import { sendMessage } from '../lib/chat';
 import { Avatar } from '../components/Avatar';
@@ -178,8 +182,42 @@ function PinCard({ pin, onOpen }: { pin: Pin; onOpen: () => void }) {
   );
 }
 
-function PinModal({ boardId, pin, onClose }: { boardId: string; pin: Pin; onClose: () => void }) {
+function PinComments({ boardId, pin, ownerId, canWrite }: { boardId: string; pin: Pin; ownerId: string; canWrite: boolean }) {
+  const { user, profile } = useAuth();
   const toast = useToast();
+  const [list, setList] = useState<PinComment[]>([]);
+  const [text, setText] = useState('');
+  useEffect(() => onSnapshot(query(collection(db, 'boards', boardId, 'pins', pin.id, 'comments'), orderBy('createdAt', 'asc')),
+    snap => setList(snap.docs.map(d => ({ id: d.id, ...(d.data() as Omit<PinComment, 'id'>) }))), () => setList([])), [boardId, pin.id]);
+  const send = async (e: FormEvent) => {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t || !user) return;
+    try { await addPinComment(boardId, pin.id, { authorId: user.uid, authorName: profile?.name ?? 'Member', text: t }); setText(''); } catch { toast('Comment not sent.'); }
+  };
+  return (
+    <div style={{ marginTop: 16 }}>
+      <p className="eyebrow">Comments</p>
+      {list.length === 0 && <p className="sub" style={{ margin: '6px 0' }}>{canWrite ? 'No comments yet.' : 'No comments.'}</p>}
+      {list.map(c => (
+        <div key={c.id} className="row between" style={{ margin: '6px 0', alignItems: 'flex-start' }}>
+          <span><b>{c.authorName}</b> <span style={{ overflowWrap: 'anywhere' }}>{c.text}</span></span>
+          {(c.authorId === user?.uid || ownerId === user?.uid) && <button className="ib" aria-label="Delete comment" onClick={() => void deletePinComment(boardId, pin.id, c.id).catch(() => toast('Could not delete.'))}><Icon name="x" size={14} /></button>}
+        </div>
+      ))}
+      {canWrite && <form className="row" style={{ marginTop: 8 }} onSubmit={send}><input className="input" placeholder="Write a comment…" aria-label="Comment on this item" maxLength={300} value={text} onChange={e => setText(e.target.value)} /><button className="btn sm pri">Send</button></form>}
+    </div>
+  );
+}
+
+function PinModal({ boardId, pin, pins, ownerId, canWrite, onClose, onOpen }: { boardId: string; pin: Pin; pins: Pin[]; ownerId: string; canWrite: boolean; onClose: () => void; onOpen: (p: Pin) => void }) {
+  const { user } = useAuth();
+  const toast = useToast();
+  const at = pins.findIndex(p => p.id === pin.id);
+  const move = async (to: number) => {
+    const other = pins[to]; if (!other) return;
+    try { await movePin(boardId, pin, other); onOpen({ ...pin, createdAt: other.createdAt }); toast('Moved'); } catch { toast('Could not move the item.'); }
+  };
   const [note, setNote] = useState(pin.note);
   const [items, setItems] = useState(pin.items ?? []);
   const toggleItem = async (k: number) => {
@@ -200,6 +238,14 @@ function PinModal({ boardId, pin, onClose }: { boardId: string; pin: Pin; onClos
       {pin.url && /^https?:\/\//i.test(pin.url) && <p style={{ marginTop: 8 }}><a href={pin.url} target="_blank" rel="noopener noreferrer">{pin.url} ↗</a></p>}
       <label className="f" htmlFor="pnote">Your note</label>
       <textarea className="ta" id="pnote" maxLength={500} value={note} onChange={e => setNote(e.target.value)} />
+      <PinComments boardId={boardId} pin={pin} ownerId={ownerId} canWrite={canWrite} />
+      {canWrite && (
+        <div className="row wrap" style={{ marginTop: 14 }}>
+          <button className="btn sm" disabled={at <= 0} onClick={() => move(at - 1)}>Move earlier</button>
+          <button className="btn sm" disabled={at < 0 || at >= pins.length - 1} onClick={() => move(at + 1)}>Move later</button>
+          {user?.uid === ownerId && pin.img && /^(https:\/\/|data:image\/)/.test(pin.img) && pin.img.length < 200000 && pin.type !== 'note' && <button className="btn sm" onClick={async () => { try { await setBoardCover(boardId, pin.img!); toast('Board cover updated'); } catch { toast('Could not set the cover.'); } }}>Use as board cover</button>}
+        </div>
+      )}
       <div className="row wrap" style={{ marginTop: 18, justifyContent: 'space-between' }}>
         <button className="btn danger" onClick={async () => { try { await deletePinDoc(boardId, pin); toast('Removed from board'); onClose(); } catch { toast('Could not remove the item.'); } }}><Icon name="trash" size={16} /> Remove</button>
         <button className="btn pri" onClick={async () => { try { await setPinNote(boardId, pin.id, note.trim()); toast('Note saved'); onClose(); } catch { toast('Could not save the note.'); } }}>Save note</button>
@@ -274,6 +320,7 @@ function BoardDetail({ board }: { board: Board }) {
         </div>
         <div className="row wrap">
           <button className="btn pri" onClick={() => setModal('add')}><Icon name="plus" size={18} /> Add item</button>
+          <button className="btn" onClick={async () => { if (board.visibility !== 'public') { toast('Make the board public (Edit) to share a link.'); return; } const url = `${window.location.origin}/#boards/${board.id}`; try { if (navigator.share) await navigator.share({ title: board.name, url }); else { await navigator.clipboard.writeText(url); toast('Link copied'); } } catch { /* cancelled */ } }}><Icon name="share" size={16} /> Share</button>
           {isOwner && <button className="btn" onClick={() => setModal('invite')}><Icon name="users" size={16} /> Invite</button>}
           {isOwner && <button className="btn" onClick={() => setModal('edit')}><Icon name="edit" size={16} /> Edit</button>}
           {isOwner && <button className="ib" style={{ color: '#fda4af' }} aria-label="Delete board" onClick={() => setModal('delete')}><Icon name="trash" /></button>}
@@ -313,9 +360,20 @@ function BoardDetail({ board }: { board: Board }) {
           </div>
         </Modal>
       )}
-      {open && <PinModal boardId={board.id} pin={open} onClose={() => setOpen(null)} />}
+      {open && <PinModal boardId={board.id} pin={open} pins={pins} ownerId={board.ownerId} canWrite onClose={() => setOpen(null)} onOpen={setOpen} />}
     </>
   );
+}
+
+/** A public board opened from a shared link (read only). */
+function SharedBoard({ id }: { id: string }) {
+  const [b, setB] = useState<Board | null | undefined>(undefined);
+  useEffect(() => {
+    getDoc(doc(db, 'boards', id)).then(s => setB(s.exists() && (s.data() as Board).visibility === 'public' ? { id: s.id, ...(s.data() as Omit<Board, 'id'>) } : null)).catch(() => setB(null));
+  }, [id]);
+  if (b === undefined) return <p className="sub">Loading…</p>;
+  if (!b) return <div className="empty"><h3>Board not found</h3><p className="sub">It may be private, or it was deleted.</p><button className="btn" style={{ marginTop: 12 }} onClick={() => go('boards')}>Back to boards</button></div>;
+  return <BoardPeek board={b} onClose={() => go('boards')} />;
 }
 
 /* ---------- page ---------- */
@@ -329,7 +387,7 @@ export function Boards({ id }: { id?: string }) {
 
   if (id) {
     if (!ready) return <p className="sub">Loading…</p>;
-    if (!board) return <div className="empty"><h3>Board not found</h3><button className="btn" style={{ marginTop: 12 }} onClick={() => go('boards')}>Back to boards</button></div>;
+    if (!board) return <SharedBoard id={id} />;
     return <BoardDetail board={board} />;
   }
 
@@ -339,6 +397,7 @@ export function Boards({ id }: { id?: string }) {
         <div><p className="eyebrow">Your collections</p><h1>Boards</h1></div>
         <button className="btn pri" onClick={() => setCreating(true)}><Icon name="plus" size={18} /> New board</button>
       </header>
+      {!ready && <SkeletonCards n={4} ratio={0.8} />}
       {ready && boards.length === 0 && (
         <div className="card" style={{ marginBottom: 16 }}>
           <h3>Start with a few boards</h3>

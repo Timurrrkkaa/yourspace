@@ -60,7 +60,13 @@ export function NewsProvider({ children }: { children: ReactNode }) {
           return out;
         });
       })
-      .catch(() => { if (!off) setStatus('error'); });
+      .catch(() => {
+        if (off) return;
+        // No connection or the server failed: show what was seen last time rather than an empty page.
+        const old = Object.values(readSeen()).sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')).slice(0, 60);
+        if (old.length) setItems(i => (i.length ? i : old));
+        setStatus('error');
+      });
     return () => { off = true; };
   }, [tick]);
 
