@@ -9,7 +9,8 @@ import { Modal } from '../components/Modal';
 import { coverSrc } from '../lib/cover';
 import { useChatsCtx } from '../context/ChatsContext';
 import { Messages } from './Messages';
-import { reportUser } from '../lib/posts';
+import { notifyEvent, reportUser } from '../lib/posts';
+import { inviteFriend } from '../lib/invite';
 import type { Board, Person, UserDoc } from '../types';
 
 const toPerson = (id: string, d: Partial<UserDoc>): Person => ({
@@ -102,9 +103,19 @@ export function Social() {
   const friends = friendIds.map(id => real[id]).filter(p => p && !blocked.includes(p.id));
   const discover = Object.values(real).filter(p => !friendIds.includes(p.id) && !blocked.includes(p.id));
   const match = (p: Person) => { const s = q.trim().toLowerCase(); return !s || `${p.name} ${p.username} ${p.interests.join(' ')}`.toLowerCase().includes(s); };
+  // A person chosen in the global search opens here.
+  useEffect(() => {
+    const open = () => {
+      let id = ''; try { id = sessionStorage.getItem('ys.openPerson') ?? ''; } catch { /* ignore */ }
+      if (id && real[id]) { setView(real[id]); try { sessionStorage.removeItem('ys.openPerson'); } catch { /* ignore */ } }
+    };
+    open();
+    window.addEventListener('ys:openperson', open);
+    return () => window.removeEventListener('ys:openperson', open);
+  }, [real]);
   if (!profile) return null;
 
-  const addFriend = async (p: Person) => { try { await patch({ friends: arrayUnion(p.id) }); toast(`${p.name} added`); } catch { toast('Could not add friend.'); } };
+  const addFriend = async (p: Person) => { try { await patch({ friends: arrayUnion(p.id) }); notifyEvent('friend', p.id); toast(`${p.name} added`); } catch { toast('Could not add friend.'); } };
   const blockUser = async (p: Person) => {
     if (!window.confirm(`Block ${p.name}? They will not be able to message you, and you will no longer see them or their photos.`)) return;
     try { await patch({ blocked: arrayUnion(p.id), friends: arrayRemove(p.id) }); setView(null); toast(`${p.name} blocked`); } catch { toast('Could not block this person.'); }
@@ -149,7 +160,7 @@ export function Social() {
 
       {tab !== 'messages' && (list.length
         ? <div className="ug">{list.map(card)}</div>
-        : <div className="empty">{tab === 'friends' ? 'No friends yet — YourSpace works great solo. Try Discover.' : 'No other members yet. Share YourSpace with your friends so they can join.'}</div>)}
+        : <div className="empty">{tab === 'friends' ? 'No friends yet — YourSpace works great solo. Try Discover, or invite someone you know.' : 'No other members yet. Share YourSpace with your friends so they can join.'}<br /><button className="btn pri" style={{ marginTop: 12 }} onClick={() => void inviteFriend(profile.username, toast)}><Icon name="uplus" size={16} /> Invite a friend</button></div>)}
 
       {tab === 'messages' && user && <Messages selfId={user.uid} chats={chats} people={real} current={chatWith} onSelect={setChatWith} />}
 

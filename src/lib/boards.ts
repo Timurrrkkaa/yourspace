@@ -1,4 +1,5 @@
 
+import { COVERS } from './cover';
 import { trackDownload } from './unsplash';
 import {
   addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocs, increment, query,
@@ -27,6 +28,15 @@ export async function createBoardDoc(ownerId: string, data: BoardInput): Promise
     createdAt: Date.now(),
   });
   return ref.id;
+}
+
+/** A few private starter boards named after the person's interests (so the Boards page is never empty at the start). */
+export async function createStarterBoards(ownerId: string, interests: string[]) {
+  const picks = (interests.length ? interests : ['Inspiration', 'Ideas', 'To try']).slice(0, 3);
+  for (const [i, name] of picks.entries()) {
+    const c = COVERS[(i * 3) % COVERS.length];
+    await createBoardDoc(ownerId, { name: interests.length ? `${name} inspiration` : name, description: '', visibility: 'private', collaborative: false, cover: { seed: c.seed, motif: c.motif } });
+  }
 }
 
 /** Invite / remove friends on one of your boards. */

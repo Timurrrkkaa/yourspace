@@ -137,6 +137,18 @@ export default async function handler(req: any, res: any) {
       text: { stringValue: text }, createdAt: { integerValue: String(Date.now()) },
     } });
     if (!w.ok) throw new Error(`firestore-comment-${w.status}`);
+    // Tell the photo's author (best effort; never blocks the comment).
+    const authorId = str(post.fields.authorId);
+    if (authorId && authorId !== uid) {
+      try {
+        const cid = String(((await w.json()) as { name?: string }).name ?? '').split('/').pop() || String(Date.now());
+        await fs('PATCH', `/notifs/${authorId}/items/comment_${cid}`, { fields: {
+          type: { stringValue: 'comment' }, fromId: { stringValue: uid }, fromName: { stringValue: str(me?.fields?.name).slice(0, 60) },
+          text: { stringValue: `${str(me?.fields?.name).slice(0, 40) || 'Someone'} commented on your photo: ${text.slice(0, 80)}` },
+          link: { stringValue: 'feed' }, at: { integerValue: String(Date.now()) }, read: { booleanValue: false },
+        } });
+      } catch { /* ignore */ }
+    }
     res.status(200).json({ ok: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';

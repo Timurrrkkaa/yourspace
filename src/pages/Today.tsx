@@ -4,6 +4,7 @@ import { Avatar } from '../components/Avatar';
 import { Icon, type IconName } from '../components/Icon';
 import { FeedCard, useItemUI, ago } from '../components/feed';
 import { CITIES, cityName, fetchWeather, type Weather } from '../lib/weather';
+import { GetStarted } from '../components/GetStarted';
 import { CityPicker } from '../components/CityPicker';
 import { useNews } from '../context/NewsContext';
 import { hash, uid } from '../lib/hash';
@@ -81,6 +82,7 @@ export function Today() {
         <button onClick={() => go('profile')} aria-label="Open your profile"><Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={52} /></button>
       </header>
 
+      <GetStarted />
       <div className="gt">
         <section className="card wx" aria-label="Weather">
           {pickCity && <CityPicker onClose={() => setPickCity(false)} onPick={c => { patch({ city: c }); setPickCity(false); }} />}
@@ -130,7 +132,7 @@ export function Today() {
             ))}
           </div>
           <form className="row" style={{ marginTop: 12 }} onSubmit={addReminder}>
-            <input className="input" placeholder="Add a to-do…" aria-label="New reminder" maxLength={80} value={text} onChange={e => setText(e.target.value)} />
+            <input id="reminder-input" className="input" placeholder="Add a to-do…" aria-label="New reminder" maxLength={80} value={text} onChange={e => setText(e.target.value)} />
             <input className="input" type="date" aria-label="Due date (optional)" min={todayStr} value={due} onChange={e => setDue(e.target.value)} style={{ width: 'auto', flex: 'none' }} />
             <button className="btn pri sm" aria-label="Add reminder"><Icon name="plus" size={16} /></button>
           </form>

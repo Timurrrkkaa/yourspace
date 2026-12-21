@@ -14,6 +14,9 @@ import { Feed } from './pages/Feed';
 import { Social } from './pages/Social';
 import { Profile } from './pages/Profile';
 import { Legal } from './pages/Legal';
+import { NotifsProvider } from './context/NotifsContext';
+import { Bell } from './components/Bell';
+import { SearchButton } from './components/Search';
 import { VerifyEmail } from './components/VerifyEmail';
 import { go, useRoute, type Page } from './lib/router';
 import { useEffect, useState } from 'react';
@@ -38,17 +41,19 @@ function NavButtons({ page }: { page: Page }) {
 function Shell() {
   const { page, id } = useRoute();
   return (
+    <NotifsProvider>
     <BoardsProvider>
       <ChatsProvider>
       <PostsProvider>
       <div className="app">
         <aside className="side" aria-label="Main navigation">
           <div className="logo"><i aria-hidden="true">✦</i>YourSpace</div>
+          <div className="bellrow"><SearchButton /><Bell /></div>
           <nav style={{ display: 'grid', gap: 4 }}><NavButtons page={page} /></nav>
           <p className="tag">Discover. Save. Share.</p>
         </aside>
         <div>
-          <div className="topbar"><div className="logo"><i aria-hidden="true">✦</i>YourSpace</div></div>
+          <div className="topbar"><div className="logo"><i aria-hidden="true">✦</i>YourSpace</div><div className="row" style={{ gap: 4 }}><SearchButton /><Bell /></div></div>
           <main className="main" key={page}>
             <div className="page">
               {page === 'today' && <Today />}
@@ -64,6 +69,7 @@ function Shell() {
       </PostsProvider>
       </ChatsProvider>
     </BoardsProvider>
+    </NotifsProvider>
   );
 }
 

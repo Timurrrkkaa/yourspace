@@ -38,3 +38,6 @@ export async function deleteUserLeftovers(uid: string) {
     }
   } catch { /* best effort: do not block account deletion */ }
 }
+
+/** Tells another person about something you did (friend added, board invite, like). Best effort, never blocks. */
+export const notifyEvent = (type: 'friend' | 'invite' | 'like', to: string, ref?: string) => { void call('/api/event', { type, to, ref }).catch(() => {}); };

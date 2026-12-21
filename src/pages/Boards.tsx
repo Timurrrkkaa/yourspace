@@ -9,7 +9,8 @@ import { hash } from '../lib/hash';
 import { COVERS, coverSrc } from '../lib/cover';
 import { readImage } from '../lib/image';
 import { Credit } from '../components/Credit';
-import { addPinDoc, createBoardDoc, deleteBoardDoc, deletePinDoc, inviteToBoard, leaveBoard, removeFromBoard, setPinItems, setPinNote, updateBoardDoc, type BoardInput } from '../lib/boards';
+import { notifyEvent } from '../lib/posts';
+import { addPinDoc, createBoardDoc, createStarterBoards, deleteBoardDoc, deletePinDoc, inviteToBoard, leaveBoard, removeFromBoard, setPinItems, setPinNote, updateBoardDoc, type BoardInput } from '../lib/boards';
 import { useFriends } from '../lib/friends';
 import { sendMessage } from '../lib/chat';
 import { Avatar } from '../components/Avatar';
@@ -225,6 +226,7 @@ function InviteModal({ board, onClose }: { board: Board; onClose: () => void }) 
       else {
         if (invited.length >= 10) { toast('A board can have up to 10 collaborators.'); return; }
         await inviteToBoard(board.id, id);
+        notifyEvent('invite', id, board.id);
         try { await sendMessage(user.uid, id, `I added you to my board “${board.name}”. Open Boards to add your own photos and ideas.`); } catch { /* the invite itself worked */ }
         toast(`${name} can now add to this board`);
       }
@@ -318,9 +320,11 @@ function BoardDetail({ board }: { board: Board }) {
 
 /* ---------- page ---------- */
 export function Boards({ id }: { id?: string }) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const toast = useToast();
   const { boards, ready } = useBoards();
   const [creating, setCreating] = useState(false);
+  const [starting, setStarting] = useState(false);
   const board = id ? boards.find(b => b.id === id) : undefined;
 
   if (id) {
@@ -335,6 +339,13 @@ export function Boards({ id }: { id?: string }) {
         <div><p className="eyebrow">Your collections</p><h1>Boards</h1></div>
         <button className="btn pri" onClick={() => setCreating(true)}><Icon name="plus" size={18} /> New board</button>
       </header>
+      {ready && boards.length === 0 && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <h3>Start with a few boards</h3>
+          <p className="sub" style={{ margin: '6px 0 12px' }}>We can create private boards from your interests, so you can start saving right away. You can rename or delete them anytime.</p>
+          <button className="btn pri" disabled={starting} onClick={async () => { if (!user) return; setStarting(true); try { await createStarterBoards(user.uid, profile?.interests ?? []); } catch { toast('Could not create the boards. Please try again.'); } finally { setStarting(false); } }}>Create starter boards</button>
+        </div>
+      )}
       <div className="bgrid">
         {boards.map(b => (
           <button key={b.id} className="bc" aria-label={`Open board ${b.name}`} onClick={() => go('boards', b.id)}>

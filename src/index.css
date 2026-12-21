@@ -324,3 +324,8 @@ body::after{content:"";position:fixed;inset:auto auto -25% -15%;width:55vw;heigh
 .ov.top{align-items:start;padding:max(12px,env(safe-area-inset-top)) 12px 12px}
 .ov.top .md{border-radius:26px;max-height:80dvh;width:min(480px,100%);margin:0 auto}
 .lnk{background:none;border:0;padding:0;color:var(--ac2);text-decoration:underline;cursor:pointer;font:inherit}
+
+.bellbtn{position:relative}
+.bellbtn .nbadge{position:absolute;top:-2px;right:-2px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--ac);color:#fff;font-size:10px;font-style:normal;display:grid;place-items:center}
+.bellrow{display:flex;padding:0 6px 8px}
+@media(max-width:760px){.bellrow{display:none}}

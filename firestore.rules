@@ -189,6 +189,12 @@ service cloud.firestore {
     match /photoLimits/{id} {
       allow read, write: if false;
     }
+    match /notifs/{uid}/items/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow create: if false; // written by /api/event and /api/comment only
+    }
     match /photoCache/{id} {
       allow read, write: if false; // shared Unsplash photo cache, server only
     }
