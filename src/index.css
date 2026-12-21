@@ -319,3 +319,7 @@ body::after{content:"";position:fixed;inset:auto auto -25% -15%;width:55vw;heigh
 @media (max-width:760px){
   body.chat-open .cf,.chatwrap.open .cf{padding:10px;margin-bottom:calc(18px + env(safe-area-inset-bottom))}
 }
+
+/* Dialogs that contain a search box open at the TOP so the phone keyboard never hides them */
+.ov.top{align-items:start;padding:max(12px,env(safe-area-inset-top)) 12px 12px}
+.ov.top .md{border-radius:26px;max-height:80dvh;width:min(480px,100%);margin:0 auto}

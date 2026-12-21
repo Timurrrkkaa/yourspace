@@ -19,12 +19,12 @@ export function CityPicker({ onPick, onClose }: { onPick: (city: string) => void
   }, [q]);
 
   return (
-    <Modal title="Choose your city" subtitle="Only the city is saved, never your exact position." onClose={onClose}>
+    <Modal top title="Choose your city" subtitle="Only the city is saved, never your exact position." onClose={onClose}>
       <div style={{ marginTop: 12 }}>
         <input className="input" autoFocus placeholder="Search a city…" aria-label="Search a city" value={q} onChange={e => setQ(e.target.value)} />
         {err && <p className="sub" style={{ marginTop: 10 }}>Search is unavailable right now. Check your connection.</p>}
         {res && res.length === 0 && <p className="sub" style={{ marginTop: 10 }}>No city found. Try another spelling.</p>}
-        <div style={{ marginTop: 8 }}>
+        <div style={{ marginTop: 8, maxHeight: '45dvh', overflowY: 'auto' }}>
           {res?.map((p, i) => (
             <button key={`${p.lat},${p.lon},${i}`} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={() => onPick(encodeCity(p.name, p.lat, p.lon))}>
               <div className="grow"><b>{p.label}</b></div>

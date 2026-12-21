@@ -2,9 +2,9 @@ import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
-interface Props { title?: ReactNode; subtitle?: ReactNode; wide?: boolean; onClose: () => void; children: ReactNode }
+interface Props { title?: ReactNode; subtitle?: ReactNode; wide?: boolean; top?: boolean; onClose: () => void; children: ReactNode }
 
-export function Modal({ title, subtitle, wide, onClose, children }: Props) {
+export function Modal({ title, subtitle, wide, top, onClose, children }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
@@ -12,7 +12,7 @@ export function Modal({ title, subtitle, wide, onClose, children }: Props) {
   }, [onClose]);
 
   return createPortal(
-    <div className="ov" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={`ov ${top ? 'top' : ''}`} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`md ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" style={{ position: 'relative' }}>
         <div className="mh">
           <h2>{title}</h2>
