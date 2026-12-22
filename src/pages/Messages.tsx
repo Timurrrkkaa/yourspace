@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { SwipeReply } from '../components/SwipeReply';
 import { errMsg } from '../lib/errors';
 import { Avatar } from '../components/Avatar';
 import { Credit } from '../components/Credit';
@@ -134,6 +135,14 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   useEffect(() => { if (curUnread && curChat) markRead(curChat.id); }, [curUnread, curChat?.lastAt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, cur]);
 
+  const inputRef = useRef<HTMLInputElement>(null);
+  function startReply(m: Message, label: string) {
+    if (editing) { setEditing(null); setDraft(''); }
+    setReply({ id: m.id, text: label.slice(0, 80), from: m.from });
+    setSel(null);
+    inputRef.current?.focus(); // called directly from the gesture, so the iPhone keyboard opens
+  }
+
   async function send(e: FormEvent) {
     e.preventDefault();
     const t = draft.trim();
@@ -193,7 +202,8 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
             const label = m.share ? `🔗 ${m.share.title}` : m.img ? '📷 Photo' : m.audio ? '🎤 Voice message' : m.text;
             const seen = mine && m.id === lastMineId ? ((curChat?.reads?.[cur ?? ''] ?? 0) >= m.createdAt ? 'Seen ✓✓' : 'Sent ✓') : '';
             return (
-              <div key={m.id} className={`mrow ${mine ? 'me' : ''}`}>
+              <SwipeReply key={m.id} onReply={() => startReply(m, label)}>
+              <div className={`mrow ${mine ? 'me' : ''}`}>
                 {m.replyTo && <div className="quote">{m.replyTo.text}</div>}
                 <div className={`bub ${m.share || m.img ? 'media' : ''} ${mine ? 'me' : ''}`} onClick={() => setSel(sel === m.id ? null : m.id)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') setSel(sel === m.id ? null : m.id); }}>
                   {m.share ? <ShareCard m={m} /> : m.audio ? <audio controls preload="metadata" src={m.audio} onClick={e => e.stopPropagation()} style={{ maxWidth: '100%', height: 36 }} /> : m.img ? <img src={m.img} alt="Photo" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 12 }} /> : m.text}
@@ -204,13 +214,14 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
                 {sel === m.id && cur && (
                   <div className="mact">
                     {REACTIONS.map(e => <button key={e} type="button" aria-label={`React ${e}`} className={e === mineR ? 'on' : ''} onClick={() => { void reactToMessage(chatIdFor(selfId, cur), m.id, selfId, e === mineR ? null : e).catch(() => toast('Reaction not saved.')); setSel(null); }}>{e}</button>)}
-                    <button type="button" className="rp" onClick={() => { setReply({ id: m.id, text: label.slice(0, 80), from: m.from }); setSel(null); }}>Reply</button>
+                    <button type="button" className="rp" onClick={() => startReply(m, label)}>Reply</button>
                     {m.text && !m.share && !m.img && !m.audio && <button type="button" className="rp" onClick={() => { setFwd(m.text); setSel(null); }}>Forward</button>}
                     {mine && m.text && !m.share && !m.img && !m.audio && <button type="button" className="rp" onClick={() => { setEditing(m.id); setDraft(m.text); setSel(null); }}>Edit</button>}
                     {mine && <button type="button" className="rp" onClick={() => { if (window.confirm('Delete this message for everyone?')) void deleteMessage(chatIdFor(selfId, cur), m.id, m.id === msgs[msgs.length - 1]?.id).catch(() => toast('Could not delete the message.')); setSel(null); }}>Delete</button>}
                   </div>
                 )}
               </div>
+              </SwipeReply>
             );
           }) : <p className="sub" style={{ margin: 'auto' }}>No messages yet.</p>}
           <div ref={endRef} />
@@ -229,7 +240,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => pickPhoto(e.target.files?.[0])} />
             <button type="button" className="ib" aria-label="Send a photo" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="image" size={20} /></button>
             {voiceSupported() && !draft && <button type="button" className="ib" aria-label="Record a voice message" disabled={busy} onClick={() => void beginVoice()}><Icon name="mic" size={20} /></button>}
-            <input className="input" placeholder="Message…" autoComplete="off" maxLength={1000} aria-label="Message" value={draft} onChange={e => { setDraft(e.target.value); if (cur && e.target.value) pingTyping(chatIdFor(selfId, cur), selfId); }} />
+            <input ref={inputRef} className="input" placeholder="Message…" autoComplete="off" maxLength={1000} aria-label="Message" value={draft} onChange={e => { setDraft(e.target.value); if (cur && e.target.value) pingTyping(chatIdFor(selfId, cur), selfId); }} />
             <button className="btn pri" aria-label="Send" disabled={busy}><Icon name="send" size={18} /></button>
           </form>
         )}
