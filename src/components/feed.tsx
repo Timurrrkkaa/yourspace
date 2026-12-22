@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { errMsg } from '../lib/errors';
 import { art } from '../lib/art';
 import { hash } from '../lib/hash';
+import { learn, readTaste, whyShown } from '../lib/rank';
 import { BLURB } from '../data/feed';
 import { useAuth } from '../context/AuthContext';
 import { useBoards } from '../context/BoardsContext';
@@ -41,11 +42,11 @@ interface CardProps {
 }
 
 export function FeedCard({ item, onOpen, onSave, onShare, onMore }: CardProps) {
-  const { profile, toggleLike, toggleBookmark } = useAuth();
+  const { user, profile, toggleLike, toggleBookmark } = useAuth();
   const liked = !!profile?.liked.includes(item.id);
   const saved = !!profile?.bookmarks.includes(item.id);
   return (
-    <article className="mc">
+    <article className="mc" data-id={item.id}>
       <div className="im" role="button" tabIndex={0} aria-label={`Open ${item.title}`} style={{ aspectRatio: `1/${item.ratio}` }}
         onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen(); }}>
         <img src={itemArt(item)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={fallback(item)} />
@@ -58,8 +59,8 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore }: CardProps) {
         <p className="meta"><Credit source={item.source} url={item.url} />{item.date ? ' · ' + ago(item.date) : ''}</p>
       </div>
       <div className="acts">
-        <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => toggleLike(item)}><Icon name="heart" /></button>
-        <button className={`ib ${saved ? 'on' : ''}`} aria-pressed={saved} aria-label="Bookmark" onClick={() => toggleBookmark(item.id)}><Icon name="bookmark" /></button>
+        <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => { if (!liked) learn(user?.uid, 'like', item); void toggleLike(item); }}><Icon name="heart" /></button>
+        <button className={`ib ${saved ? 'on' : ''}`} aria-pressed={saved} aria-label="Bookmark" onClick={() => { if (!saved) learn(user?.uid, 'save', item); void toggleBookmark(item.id); }}><Icon name="bookmark" /></button>
         <button className="ib" aria-label="Share" onClick={onShare}><Icon name="share" /></button>
         {onMore && <button className="ib" style={{ marginLeft: 'auto' }} aria-label="More options" onClick={onMore}><Icon name="more" /></button>}
       </div>
@@ -88,8 +89,8 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
         <button className="btn" onClick={() => setSending(true)}><Icon name="send" size={16} /> Send to a friend</button>
         {item.url && <button className="btn" onClick={() => window.open(item.url, '_blank', 'noopener,noreferrer')}><Icon name="ext" size={16} /> {item.kind === 'i' ? (item.source.endsWith('Unsplash') ? 'Photographer on Unsplash' : 'View on Pexels') : 'Read the article'}</button>}
         {item.community && item.authorId !== user?.uid && <button className="btn" onClick={report}><Icon name="ban" size={16} /> Report</button>}
-        <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => toggleLike(item)}><Icon name="heart" /></button>
-        <button className={`ib ${saved ? 'on' : ''}`} aria-pressed={saved} aria-label="Bookmark" onClick={() => toggleBookmark(item.id)}><Icon name="bookmark" /></button>
+        <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => { if (!liked) learn(user?.uid, 'like', item); void toggleLike(item); }}><Icon name="heart" /></button>
+        <button className={`ib ${saved ? 'on' : ''}`} aria-pressed={saved} aria-label="Bookmark" onClick={() => { if (!saved) learn(user?.uid, 'save', item); void toggleBookmark(item.id); }}><Icon name="bookmark" /></button>
         <button className="ib" aria-label="Share" onClick={onShare}><Icon name="share" /></button>
       </div>
       {item.community && <PostSocial item={item} />}
@@ -108,7 +109,7 @@ function SaveSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
     setBusy(id);
     try {
       if (on) { await unsaveItemFromBoard(id, item.id); toast(`Removed from ${bName}`); }
-      else { await saveItemToBoard(id, item); toast(`Saved to ${bName}`); }
+      else { await saveItemToBoard(id, item); learn(user?.uid, 'save', item); toast(`Saved to ${bName}`); }
     } catch (e) { toast(errMsg(e, 'Could not update the board. Please try again.')); } finally { setBusy(null); }
   }
 
@@ -119,6 +120,7 @@ function SaveSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
     try {
       const id = await createBoardDoc(user.uid, { name: n, description: '', visibility: 'private', collaborative: false, cover: COVERS[hash(n) % COVERS.length] });
       await saveItemToBoard(id, item);
+      learn(user?.uid, 'save', item);
       toast(`Saved to new board “${n}”`);
       onClose();
     } catch (e) { toast(errMsg(e, 'Could not create the board. Please try again.')); setBusy(null); }
@@ -156,10 +158,11 @@ function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
   const act = (fn: () => Promise<void>, msg: string) => async () => { onClose(); try { await fn(); toast(msg); } catch (e) { toast(errMsg(e, 'Something went wrong.')); } };
   return (
     <Modal title="Options" onClose={onClose}>
+      {profile && user && <p className="sub" style={{ margin: '8px 10px 4px' }}><b>Why you see this:</b> {whyShown(item, profile, readTaste(user.uid))}</p>}
       <div style={{ marginTop: 8 }}>
         <button className="sr" onClick={() => setSending(true)}><Icon name="send" /><span className="grow"><b>Send to a friend</b></span></button>
-        <button className="sr" onClick={act(() => hideItem(item.id), 'Post hidden')}><Icon name="eyeoff" /><span className="grow"><b>Hide this post</b></span></button>
-        <button className="sr" onClick={act(() => notInterested(item), `We will show less ${item.cat}`)}><Icon name="ban" /><span className="grow"><b>Not interested in {item.cat}</b><br /><span className="sub">Show less like this</span></span></button>
+        <button className="sr" onClick={act(() => { learn(user?.uid, 'hide', item); return hideItem(item.id); }, 'Post hidden')}><Icon name="eyeoff" /><span className="grow"><b>Hide this post</b></span></button>
+        <button className="sr" onClick={act(() => { learn(user?.uid, 'less', item); return notInterested(item); }, `We will show less ${item.cat}`)}><Icon name="ban" /><span className="grow"><b>Not interested in {item.cat}</b><br /><span className="sub">Show less like this</span></span></button>
         <button className="sr" onClick={act(() => toggleInterest(item.cat), follows ? `Unfollowed ${item.cat}` : `Following ${item.cat}`)}><Icon name="plus" /><span className="grow"><b>{follows ? 'Unfollow' : 'Follow'} topic: {item.cat}</b></span></button>
         {item.url && <button className="sr" onClick={() => { onClose(); window.open(item.url, '_blank', 'noopener,noreferrer'); }}><Icon name="ext" /><span className="grow"><b>View original source</b></span></button>}
         {item.community && isAdmin(user?.uid) && <button className="sr" onClick={act(async () => { await adminRemovePost(postIdOf(item.id)); await hideItem(item.id); }, 'Post removed')}><Icon name="ban" /><span className="grow"><b>Remove this photo (moderator)</b></span></button>}
@@ -174,9 +177,11 @@ function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
 export function useItemUI() {
   const [view, setView] = useState<{ kind: 'open' | 'save' | 'more'; item: FeedItem } | null>(null);
   const toast = useToast();
+  const { user } = useAuth();
   const close = () => setView(null);
 
   async function share(item: FeedItem) {
+    learn(user?.uid, 'share', item);
     const url = item.url ?? `${window.location.origin}${window.location.pathname}#feed`;
     try {
       if (navigator.share) await navigator.share({ title: item.title, url });
@@ -190,7 +195,7 @@ export function useItemUI() {
   if (view?.kind === 'more') modals = <MoreSheet item={view.item} onClose={close} />;
 
   return {
-    open: (item: FeedItem) => setView({ kind: 'open', item }),
+    open: (item: FeedItem) => { learn(user?.uid, 'open', item); setView({ kind: 'open', item }); },
     save: (item: FeedItem) => setView({ kind: 'save', item }),
     more: (item: FeedItem) => setView({ kind: 'more', item }),
     share,

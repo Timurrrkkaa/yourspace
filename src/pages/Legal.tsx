@@ -69,7 +69,7 @@ function Privacy() {
       <p>Some of these providers are located outside the European Economic Area; transfers rely on the safeguards they offer, such as standard contractual clauses.</p>
 
       <h2>Storage on your device</h2>
-      <p>YourSpace uses your browser’s local storage for your settings and recent news items, and a service worker for notifications. We do not use advertising or tracking cookies.</p>
+      <p>YourSpace uses your browser’s local storage for your settings, recent news items and, if Feed personalisation is on, what you open and look at in the Feed (to rank it; you can switch this off or reset it in Feed → Customize). It also uses a service worker for notifications. We do not use advertising or tracking cookies.</p>
 
       <h2>How long we keep data</h2>
       <p>Until you delete it or your account. Deleting your account removes your profile, boards and photos. Messages you sent may remain visible to the other person in their conversation until the conversation is cleaned up.</p>

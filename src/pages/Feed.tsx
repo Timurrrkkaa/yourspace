@@ -10,11 +10,15 @@ import { usePosts } from '../context/PostsContext';
 import { PostModal } from '../components/PostModal';
 import { SkeletonCards } from '../components/Skeleton';
 import { Explore } from '../components/Explore';
-import { hash } from '../lib/hash';
+import { forgetTaste, markSeen, personalisationOn, rankFeed, readTaste, setPersonalisation } from '../lib/rank';
+import { useToast } from '../context/ToastContext';
 import type { Category, FeedItem } from '../types';
 
 export function Feed() {
-  const { profile, toggleInterest } = useAuth();
+  const { user, profile, toggleInterest, patch } = useAuth();
+  const toast = useToast();
+  const [personal, setPersonal] = useState(personalisationOn);
+  const [version, setVersion] = useState(0); // bumps when the person changes how the Feed is chosen
   const prefs = usePrefs();
   const ui = useItemUI();
   const news = useNews();
@@ -32,9 +36,10 @@ export function Feed() {
   const list = useMemo<FeedItem[]>(() => {
     if (!profile) return [];
     const friendIds = profile.friends;
-    let l = (view === 'friends' ? posts.items.filter(p => !!p.authorId && friendIds.includes(p.authorId)) : [...posts.items, ...news.items]).filter(i => !profile.hidden.includes(i.id) && !(i.authorId && profile.blocked.includes(i.authorId)))
-      .map(i => ({ i, s: (profile.interests.includes(i.cat) ? 3 : 0) + (profile.catAdj[i.cat] ?? 0) + (i.community ? 2.5 : 0) + (i.kind === 'i' && !i.community ? 1.6 : 0) + (hash(i.id + 'x') % 100) / 70 }))
-      .sort((a, b) => b.s - a.s).map(x => x.i);
+    const base = (view === 'friends' ? posts.items.filter(p => !!p.authorId && friendIds.includes(p.authorId)) : [...posts.items, ...news.items]).filter(i => !profile.hidden.includes(i.id) && !(i.authorId && profile.blocked.includes(i.authorId)))
+;
+    // Friends is a simple timeline; "For you" is ranked by the rules in lib/rank.ts.
+    let l = view === 'friends' ? [...base].sort((x, y) => (y.date ?? '').localeCompare(x.date ?? '')) : rankFeed(base, profile, readTaste(user?.uid ?? ''), cat === 'All');
     if (cat !== 'All') l = l.filter(i => i.cat === cat);
     const query = q.trim().toLowerCase();
     if (query) l = l.filter(i => `${i.title} ${i.cat} ${i.source}`.toLowerCase().includes(query));
@@ -44,20 +49,37 @@ export function Feed() {
     }
     return l;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, news.items, posts.items, cat, q, interestsKey, profile?.friends.length, profile?.hidden.length, prefs.premium, prefs.mute]);
+  }, [view, news.items, posts.items, cat, q, interestsKey, profile?.friends.length, profile?.hidden.length, prefs.premium, prefs.mute, version]);
 
   useEffect(() => { setCount(12); }, [cat, q, view]);
 
   useEffect(() => {
     const el = sentinel.current;
     if (!el || !list.length) return;
-    const io = new IntersectionObserver(en => { if (en[0].isIntersecting) setCount(c => c + 8); }, { rootMargin: '600px' });
+    const io = new IntersectionObserver(en => { if (en[0].isIntersecting) setCount(c => c + 12); }, { rootMargin: '600px' });
     io.observe(el);
     return () => io.disconnect();
   }, [list.length, count]);
 
+  // Remember what was really looked at (on screen for a moment), so the next visit brings new things.
+  useEffect(() => {
+    if (!user || view !== 'foryou') return;
+    const timers = new Map<Element, number>();
+    const io = new IntersectionObserver(entries => entries.forEach(e => {
+      const id = (e.target as HTMLElement).dataset.id;
+      if (!id) return;
+      if (e.isIntersecting) timers.set(e.target, window.setTimeout(() => { markSeen(user.uid, [id]); io.unobserve(e.target); }, 1200));
+      else window.clearTimeout(timers.get(e.target));
+    }), { threshold: 0.6 });
+    document.querySelectorAll('.mc[data-id]').forEach(el => io.observe(el));
+    return () => { io.disconnect(); timers.forEach(t => window.clearTimeout(t)); };
+  }, [user, view, list, count]);
+
   if (!profile) return null;
-  const shown = list.slice(0, count);
+  // Each batch is its own grid, so loading more never moves the cards already on screen.
+  const lead = list.length > 3 && view === 'foryou' ? 1 : 0;
+  const batches: FeedItem[][] = [];
+  for (let at = 0; at < Math.min(count + lead, list.length); at += at === 0 ? 12 + lead : 12) batches.push(list.slice(at, at === 0 ? 12 + lead : at + 12));
 
   return (
     <>
@@ -88,20 +110,28 @@ export function Feed() {
       {posts.error && <p className="sub" role="alert" style={{ color: 'var(--danger)', marginTop: 10 }}>{posts.error === 'permission-denied' ? 'Community photos are blocked: publish the latest firestore.rules in Firebase (Firestore → Rules).' : 'Could not load the community photos.'}</p>}
       <div style={{ height: 14 }} />
       {list.length === 0 && news.status === 'loading' && view !== 'friends' && <SkeletonCards />}
-      <div className={shown.length > 3 ? 'masonry lead' : 'masonry'}>
-        {shown.map((it, i) => (
-          <FeedCard key={`${it.id}-${i}`} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />
-        ))}
-      </div>
+      {batches.map((batch, n) => (
+        <div key={n} className={n === 0 && lead ? 'masonry lead' : 'masonry'}>
+          {batch.map(it => <FeedCard key={it.id} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />)}
+        </div>
+      ))}
       {list.length === 0
         ? <div className="empty">{view === 'friends' ? 'No photos from your friends yet. Add friends in Social, and invite them to post!' : news.status === 'loading' ? 'Loading the latest stories…' : news.status === 'error' ? <>Could not load the news. <button className="btn sm" onClick={news.reload}>Try again</button></> : 'Nothing here. Try another category or search.'}</div>
-        : count < list.length ? <div className="sentinel" ref={sentinel}>Loading more…</div> : <p className="sub" style={{ textAlign: 'center', margin: '20px 0' }}>You are all caught up. New stories appear throughout the day.</p>}
+        : count + lead < list.length ? <div className="sentinel" ref={sentinel}>Loading more…</div> : <div className="empty"><h3>You are all caught up</h3><p className="sub" style={{ margin: '6px 0 16px' }}>New stories arrive throughout the day.</p><button className="btn" onClick={() => { setView('explore'); window.scrollTo({ top: 0 }); }}>Explore the community</button></div>}
       </>}
 
       {custom && (
         <Modal title="Customize your Feed" subtitle="Follow topics you care about. Your Feed adapts to what you follow, like and hide." onClose={() => setCustom(false)}>
           <div className="chips" style={{ flexWrap: 'wrap', marginTop: 14 }}>
             {CATS.map(c => <button key={c} className="chip" aria-pressed={profile.interests.includes(c)} onClick={() => toggleInterest(c)}>{c}</button>)}
+          </div>
+          <div className="card" style={{ marginTop: 18, padding: 16 }}>
+            <div className="row between">
+              <span><b>Personalise my Feed</b><br /><span className="sub">Uses the topics you follow and what you open, like, save or hide.</span></span>
+              <button className="sw2" aria-pressed={personal} aria-label="Personalise my Feed" onClick={() => { setPersonalisation(!personal); setPersonal(!personal); setVersion(v => v + 1); }} />
+            </div>
+            <p className="sub" style={{ margin: '10px 0', fontSize: 13 }}>Fresh stories and your friends come first, things you have already seen move down, and about one card in six is from outside your usual topics. What you open and look at is remembered on this device only. Switch it off to see everything newest first.</p>
+            <button className="btn sm" onClick={() => { forgetTaste(user?.uid ?? ''); void patch({ catAdj: {} }); setVersion(v => v + 1); toast('The Feed forgot what it learned on this device'); }}>Reset what it learned</button>
           </div>
           <div className={`card ${prefs.premium ? '' : 'lock'}`} style={{ marginTop: 18, padding: 16 }}>
             <div className="row between"><b><Icon name="crown" size={16} /> Mute keywords</b>{!prefs.premium && <span className="proto">Premium</span>}</div>
