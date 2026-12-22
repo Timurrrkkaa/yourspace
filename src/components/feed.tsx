@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { errMsg } from '../lib/errors';
 import { art } from '../lib/art';
 import { hash } from '../lib/hash';
 import { BLURB } from '../data/feed';
@@ -108,7 +109,7 @@ function SaveSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
     try {
       if (on) { await unsaveItemFromBoard(id, item.id); toast(`Removed from ${bName}`); }
       else { await saveItemToBoard(id, item); toast(`Saved to ${bName}`); }
-    } catch { toast('Could not update the board. Please try again.'); } finally { setBusy(null); }
+    } catch (e) { toast(errMsg(e, 'Could not update the board. Please try again.')); } finally { setBusy(null); }
   }
 
   async function create() {
@@ -120,7 +121,7 @@ function SaveSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
       await saveItemToBoard(id, item);
       toast(`Saved to new board “${n}”`);
       onClose();
-    } catch { toast('Could not create the board. Please try again.'); setBusy(null); }
+    } catch (e) { toast(errMsg(e, 'Could not create the board. Please try again.')); setBusy(null); }
   }
 
   return (
@@ -152,7 +153,7 @@ function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
   const toast = useToast();
   const [sending, setSending] = useState(false);
   const follows = !!profile?.interests.includes(item.cat);
-  const act = (fn: () => Promise<void>, msg: string) => async () => { onClose(); try { await fn(); toast(msg); } catch { toast('Something went wrong.'); } };
+  const act = (fn: () => Promise<void>, msg: string) => async () => { onClose(); try { await fn(); toast(msg); } catch (e) { toast(errMsg(e, 'Something went wrong.')); } };
   return (
     <Modal title="Options" onClose={onClose}>
       <div style={{ marginTop: 8 }}>

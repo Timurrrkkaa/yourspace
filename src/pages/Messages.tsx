@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { errMsg } from '../lib/errors';
 import { Avatar } from '../components/Avatar';
 import { Credit } from '../components/Credit';
 import { Icon } from '../components/Icon';
@@ -142,7 +143,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
       if (editing) { await editMessage(chatIdFor(selfId, cur), editing, t); setEditing(null); }
       else { await sendMessage(selfId, cur, t, undefined, reply ?? undefined); setReply(null); }
       setDraft('');
-    } catch { toast('Message not sent. Please try again.'); } finally { setBusy(false); }
+    } catch (e) { toast(errMsg(e, 'Message not sent. Please try again.')); } finally { setBusy(false); }
   }
 
   const msgFor: Record<PushStatus, string> = {
@@ -237,7 +238,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
       <Modal top title="Forward to…" onClose={() => setFwd(null)}>
         <div style={{ display: 'grid', gap: 6, marginTop: 8, maxHeight: '55dvh', overflowY: 'auto' }}>
           {(profile?.friends ?? []).map(id => people[id]).filter(Boolean).map(p => (
-            <button key={p.id} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={async () => { try { await sendMessage(selfId, p.id, `↪ ${fwd}`.slice(0, 1000)); toast(`Sent to ${p.name}`); setFwd(null); } catch { toast('Could not forward the message.'); } }}>
+            <button key={p.id} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={async () => { try { await sendMessage(selfId, p.id, `↪ ${fwd}`.slice(0, 1000)); toast(`Sent to ${p.name}`); setFwd(null); } catch (e) { toast(errMsg(e, 'Could not forward the message.')); } }}>
               <Avatar name={p.name} hue={p.hue} photo={p.photo} size={36} /><div className="grow"><b>{p.name}</b></div>
             </button>
           ))}

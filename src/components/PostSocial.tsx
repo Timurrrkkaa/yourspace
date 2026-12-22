@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { errMsg } from '../lib/errors';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { deleteComment, iLike, likeCount, listComments, postComment, type Comment } from '../lib/social';
@@ -58,7 +59,7 @@ export function PostSocial({ item }: { item: FeedItem }) {
               <p style={{ overflowWrap: 'anywhere' }}>{c.text}</p>
             </div>
             {(c.authorId === user?.uid || item.authorId === user?.uid) && (
-              <button className="ib" style={{ width: 28, height: 28 }} aria-label="Delete comment" onClick={async () => { try { await deleteComment(postId, c.id); setList(l => (l ?? []).filter(x => x.id !== c.id)); } catch { toast('Could not delete.'); } }}>×</button>
+              <button className="ib" style={{ width: 28, height: 28 }} aria-label="Delete comment" onClick={async () => { try { await deleteComment(postId, c.id); setList(l => (l ?? []).filter(x => x.id !== c.id)); } catch (e) { toast(errMsg(e, 'Could not delete.')); } }}>×</button>
             )}
           </div>
         ))}

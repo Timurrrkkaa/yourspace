@@ -58,6 +58,7 @@ function Shell() {
       <ChatsProvider>
       <PostsProvider>
       <div className="app">
+        <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
         <aside className="side" aria-label="Main navigation">
           <div className="logo"><i aria-hidden="true">✦</i>YourSpace</div>
           <div className="bellrow"><SearchButton /><Bell /></div>
@@ -67,7 +68,7 @@ function Shell() {
         <div>
           <div className="topbar"><div className="logo"><i aria-hidden="true">✦</i>YourSpace</div><div className="row" style={{ gap: 4 }}><SearchButton /><Bell /></div></div>
           <OfflineBanner online={online} />
-          <main className="main" key={page}>
+          <main className="main" id="main" tabIndex={-1} key={page}>
             <div className="page">
               {page === 'today' && <Today />}
               {page === 'boards' && <Boards id={id} />}

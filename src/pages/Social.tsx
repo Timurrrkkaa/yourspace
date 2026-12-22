@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { errMsg } from '../lib/errors';
 import { arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
@@ -11,6 +12,8 @@ import { useChatsCtx } from '../context/ChatsContext';
 import { Messages } from './Messages';
 import { notifyEvent, reportUser } from '../lib/posts';
 import { inviteFriend } from '../lib/invite';
+import { BoardPeek } from '../components/Explore';
+import { usePosts } from '../context/PostsContext';
 import type { Board, Person, UserDoc } from '../types';
 
 const toPerson = (id: string, d: Partial<UserDoc>): Person => ({
@@ -51,6 +54,9 @@ export function usePeople(friendIds: string[], selfId: string) {
 
 function PersonModal({ p, isFriend, onToggle, onMessage, onBlock, onClose }: { p: Person; isFriend: boolean; onToggle: () => void; onMessage: () => void; onBlock: () => void; onClose: () => void }) {
   const [boards, setBoards] = useState<Board[] | null>(null);
+  const [peek, setPeek] = useState<Board | null>(null);
+  const posts = usePosts();
+  const photos = posts.items.filter(i => i.authorId === p.id).slice(0, 6);
   const [reporting, setReporting] = useState(false);
   const [sent, setSent] = useState('');
   const send = async (reason: string) => { try { await reportUser(p.id, reason); setSent('Thanks, we will review this report.'); setReporting(false); } catch (e) { setSent(e instanceof Error ? e.message : 'Could not send the report.'); } };
@@ -80,9 +86,18 @@ function PersonModal({ p, isFriend, onToggle, onMessage, onBlock, onClose }: { p
       {boards === null && <p className="sub">Loading…</p>}
       {boards && (boards.length ? (
         <div className="ug" style={{ gridTemplateColumns: '1fr 1fr' }}>{boards.map(b => (
-          <div className="bc" key={b.id}><div className="cv" style={{ aspectRatio: '16/10' }}><img src={coverSrc(b.cover, 300, 190)} alt="" /><span className="t" style={{ fontSize: 15 }}>{b.name}</span></div><div className="m"><span>{b.pinCount} items</span></div></div>
+          <div className="bc" key={b.id} role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setPeek(b)} onKeyDown={e => { if (e.key === 'Enter') setPeek(b); }}><div className="cv" style={{ aspectRatio: '16/10' }}><img src={coverSrc(b.cover, 300, 190)} alt="" /><span className="t" style={{ fontSize: 15 }}>{b.name}</span></div><div className="m"><span>{b.pinCount} items</span></div></div>
         ))}</div>
       ) : <p className="sub">No public boards yet.</p>)}
+      {photos.length > 0 && (
+        <>
+          <h3 style={{ margin: '18px 0 10px' }}>Photos</h3>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8 }}>
+            {photos.map(i => <img key={i.id} src={i.img ?? ''} alt={i.title} loading="lazy" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 12 }} />)}
+          </div>
+        </>
+      )}
+      {peek && <BoardPeek board={peek} onClose={() => setPeek(null)} />}
     </Modal>
   );
 }
@@ -115,13 +130,13 @@ export function Social() {
   }, [real]);
   if (!profile) return null;
 
-  const addFriend = async (p: Person) => { try { await patch({ friends: arrayUnion(p.id) }); notifyEvent('friend', p.id); toast(`${p.name} added`); } catch { toast('Could not add friend.'); } };
+  const addFriend = async (p: Person) => { try { await patch({ friends: arrayUnion(p.id) }); notifyEvent('friend', p.id); toast(`${p.name} added`); } catch (e) { toast(errMsg(e, 'Could not add friend.')); } };
   const blockUser = async (p: Person) => {
     if (!window.confirm(`Block ${p.name}? They will not be able to message you, and you will no longer see them or their photos.`)) return;
-    try { await patch({ blocked: arrayUnion(p.id), friends: arrayRemove(p.id) }); setView(null); toast(`${p.name} blocked`); } catch { toast('Could not block this person.'); }
+    try { await patch({ blocked: arrayUnion(p.id), friends: arrayRemove(p.id) }); setView(null); toast(`${p.name} blocked`); } catch (e) { toast(errMsg(e, 'Could not block this person.')); }
   };
   const openChat = (id: string) => { setChatWith(id); setTab('messages'); setView(null); };
-  const removeFriend = async (p: Person) => { try { await patch({ friends: arrayRemove(p.id) }); toast(`${p.name} removed`); } catch { toast('Could not remove friend.'); } };
+  const removeFriend = async (p: Person) => { try { await patch({ friends: arrayRemove(p.id) }); toast(`${p.name} removed`); } catch (e) { toast(errMsg(e, 'Could not remove friend.')); } };
 
   const card = (p: Person) => {
     const isF = friendIds.includes(p.id);

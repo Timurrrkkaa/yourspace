@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { errMsg } from '../lib/errors';
 import { collection, getDoc, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { BoardPeek } from '../components/Explore';
@@ -43,7 +44,7 @@ function BoardForm({ board, onClose }: { board?: Board; onClose: () => void }) {
     try {
       if (board) { await updateBoardDoc(board.id, data); toast('Board updated'); onClose(); }
       else { const id = await createBoardDoc(user.uid, data); toast('Board created'); onClose(); go('boards', id); }
-    } catch { toast('Could not save the board. Please try again.'); setBusy(false); }
+    } catch (e) { toast(errMsg(e, 'Could not save the board. Please try again.')); setBusy(false); }
   }
 
   return (
@@ -105,7 +106,7 @@ function AddPin({ boardId, onClose }: { boardId: string; onClose: () => void }) 
         ratio: type === 'image' ? img!.ratio : [1.2, 1, 1.3][hash(ttl) % 3], seed: 'u' + ttl, motif: motifFor(ttl), source: '',
       });
       toast('Added to board'); onClose();
-    } catch { toast('Could not add the item. Images must be small — try another one.'); setBusy(false); }
+    } catch (e) { toast(errMsg(e, 'Could not add the item. Images must be small — try another one.')); setBusy(false); }
   }
 
   const types = [['image', 'Image', 'image'], ['link', 'Link', 'link'], ['article', 'Article', 'link'], ['note', 'Note', 'note'], ['list', 'List', 'check']] as const;
@@ -193,7 +194,7 @@ function PinComments({ boardId, pin, ownerId, canWrite }: { boardId: string; pin
     e.preventDefault();
     const t = text.trim();
     if (!t || !user) return;
-    try { await addPinComment(boardId, pin.id, { authorId: user.uid, authorName: profile?.name ?? 'Member', text: t }); setText(''); } catch { toast('Comment not sent.'); }
+    try { await addPinComment(boardId, pin.id, { authorId: user.uid, authorName: profile?.name ?? 'Member', text: t }); setText(''); } catch (e) { toast(errMsg(e, 'Comment not sent.')); }
   };
   return (
     <div style={{ marginTop: 16 }}>
@@ -216,14 +217,14 @@ function PinModal({ boardId, pin, pins, ownerId, canWrite, onClose, onOpen }: { 
   const at = pins.findIndex(p => p.id === pin.id);
   const move = async (to: number) => {
     const other = pins[to]; if (!other) return;
-    try { await movePin(boardId, pin, other); onOpen({ ...pin, createdAt: other.createdAt }); toast('Moved'); } catch { toast('Could not move the item.'); }
+    try { await movePin(boardId, pin, other); onOpen({ ...pin, createdAt: other.createdAt }); toast('Moved'); } catch (e) { toast(errMsg(e, 'Could not move the item.')); }
   };
   const [note, setNote] = useState(pin.note);
   const [items, setItems] = useState(pin.items ?? []);
   const toggleItem = async (k: number) => {
     const next = items.map((i, j) => (j === k ? { ...i, d: !i.d } : i));
     setItems(next);
-    try { await setPinItems(boardId, pin.id, next); } catch { toast('Could not save.'); setItems(items); }
+    try { await setPinItems(boardId, pin.id, next); } catch (e) { toast(errMsg(e, 'Could not save.')); setItems(items); }
   };
   const src = pin.img || art(pin.seed, pin.motif, 400, Math.round(400 * pin.ratio));
   return (
@@ -243,12 +244,12 @@ function PinModal({ boardId, pin, pins, ownerId, canWrite, onClose, onOpen }: { 
         <div className="row wrap" style={{ marginTop: 14 }}>
           <button className="btn sm" disabled={at <= 0} onClick={() => move(at - 1)}>Move earlier</button>
           <button className="btn sm" disabled={at < 0 || at >= pins.length - 1} onClick={() => move(at + 1)}>Move later</button>
-          {user?.uid === ownerId && pin.img && /^(https:\/\/|data:image\/)/.test(pin.img) && pin.img.length < 200000 && pin.type !== 'note' && <button className="btn sm" onClick={async () => { try { await setBoardCover(boardId, pin.img!); toast('Board cover updated'); } catch { toast('Could not set the cover.'); } }}>Use as board cover</button>}
+          {user?.uid === ownerId && pin.img && /^(https:\/\/|data:image\/)/.test(pin.img) && pin.img.length < 200000 && pin.type !== 'note' && <button className="btn sm" onClick={async () => { try { await setBoardCover(boardId, pin.img!); toast('Board cover updated'); } catch (e) { toast(errMsg(e, 'Could not set the cover.')); } }}>Use as board cover</button>}
         </div>
       )}
       <div className="row wrap" style={{ marginTop: 18, justifyContent: 'space-between' }}>
-        <button className="btn danger" onClick={async () => { try { await deletePinDoc(boardId, pin); toast('Removed from board'); onClose(); } catch { toast('Could not remove the item.'); } }}><Icon name="trash" size={16} /> Remove</button>
-        <button className="btn pri" onClick={async () => { try { await setPinNote(boardId, pin.id, note.trim()); toast('Note saved'); onClose(); } catch { toast('Could not save the note.'); } }}>Save note</button>
+        <button className="btn danger" onClick={async () => { try { await deletePinDoc(boardId, pin); toast('Removed from board'); onClose(); } catch (e) { toast(errMsg(e, 'Could not remove the item.')); } }}><Icon name="trash" size={16} /> Remove</button>
+        <button className="btn pri" onClick={async () => { try { await setPinNote(boardId, pin.id, note.trim()); toast('Note saved'); onClose(); } catch (e) { toast(errMsg(e, 'Could not save the note.')); } }}>Save note</button>
       </div>
     </Modal>
   );
@@ -276,7 +277,7 @@ function InviteModal({ board, onClose }: { board: Board; onClose: () => void }) 
         try { await sendMessage(user.uid, id, `I added you to my board “${board.name}”. Open Boards to add your own photos and ideas.`); } catch { /* the invite itself worked */ }
         toast(`${name} can now add to this board`);
       }
-    } catch { toast('Could not update the invitation.'); } finally { setBusy(''); }
+    } catch (e) { toast(errMsg(e, 'Could not update the invitation.')); } finally { setBusy(''); }
   }
 
   return (
@@ -346,7 +347,7 @@ function BoardDetail({ board }: { board: Board }) {
           <p style={{ margin: '10px 0 20px' }}>You will no longer see “{board.name}”. The items you added stay on the board.</p>
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <button className="btn ghost" onClick={() => setModal(null)}>Cancel</button>
-            <button className="btn danger" onClick={async () => { try { await leaveBoard(board.id, user!.uid); toast('You left the board'); go('boards'); } catch { toast('Could not leave the board.'); } }}>Leave</button>
+            <button className="btn danger" onClick={async () => { try { await leaveBoard(board.id, user!.uid); toast('You left the board'); go('boards'); } catch (e) { toast(errMsg(e, 'Could not leave the board.')); } }}>Leave</button>
           </div>
         </Modal>
       )}
@@ -356,7 +357,7 @@ function BoardDetail({ board }: { board: Board }) {
           <p style={{ margin: '10px 0 20px' }}>“{board.name}” and its {board.pinCount} items will be removed. This cannot be undone.</p>
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <button className="btn ghost" onClick={() => setModal(null)}>Cancel</button>
-            <button className="btn danger" onClick={async () => { try { await deleteBoardDoc(board.id); toast('Board deleted'); go('boards'); } catch { toast('Could not delete the board.'); } }}>Delete</button>
+            <button className="btn danger" onClick={async () => { try { await deleteBoardDoc(board.id); toast('Board deleted'); go('boards'); } catch (e) { toast(errMsg(e, 'Could not delete the board.')); } }}>Delete</button>
           </div>
         </Modal>
       )}
@@ -402,7 +403,7 @@ export function Boards({ id }: { id?: string }) {
         <div className="card" style={{ marginBottom: 16 }}>
           <h3>Start with a few boards</h3>
           <p className="sub" style={{ margin: '6px 0 12px' }}>We can create private boards from your interests, so you can start saving right away. You can rename or delete them anytime.</p>
-          <button className="btn pri" disabled={starting} onClick={async () => { if (!user) return; setStarting(true); try { await createStarterBoards(user.uid, profile?.interests ?? []); } catch { toast('Could not create the boards. Please try again.'); } finally { setStarting(false); } }}>Create starter boards</button>
+          <button className="btn pri" disabled={starting} onClick={async () => { if (!user) return; setStarting(true); try { await createStarterBoards(user.uid, profile?.interests ?? []); } catch (e) { toast(errMsg(e, 'Could not create the boards. Please try again.')); } finally { setStarting(false); } }}>Create starter boards</button>
         </div>
       )}
       <div className="bgrid">
