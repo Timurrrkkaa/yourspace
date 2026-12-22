@@ -19,7 +19,9 @@ import { PostSocial } from './PostSocial';
 import { SendToFriend } from './SendToFriend';
 import type { FeedItem } from '../types';
 
-export const itemArt = (it: FeedItem, w = 400) => it.img || art(it.seed, it.motif, w, Math.round(w * it.ratio));
+// Unsplash serves 1080 px by default: ask for a lighter file so pictures appear quickly on a phone.
+const light = (url: string) => (url.startsWith('https://images.unsplash.com/') ? url.replace(/([?&]w=)1080\b/, '$1700') : url);
+export const itemArt = (it: FeedItem, w = 400) => (it.img ? light(it.img) : '') || art(it.seed, it.motif, w, Math.round(w * it.ratio));
 const fallback = (it: FeedItem) => (e: React.SyntheticEvent<HTMLImageElement>) => {
   const el = e.currentTarget;
   if (el.dataset.fb) return;

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePrefs } from '../context/PrefsContext';
 import { FeedCard, useItemUI } from '../components/feed';
+import { Masonry } from '../components/Masonry';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { CATS } from '../data/feed';
@@ -76,10 +77,9 @@ export function Feed() {
   }, [user, view, list, count]);
 
   if (!profile) return null;
-  // Each batch is its own grid, so loading more never moves the cards already on screen.
   const lead = list.length > 3 && view === 'foryou' ? 1 : 0;
-  const batches: FeedItem[][] = [];
-  for (let at = 0; at < Math.min(count + lead, list.length); at += at === 0 ? 12 + lead : 12) batches.push(list.slice(at, at === 0 ? 12 + lead : at + 12));
+  const shown = list.slice(lead, lead + count);
+  const card = (it: FeedItem) => <FeedCard key={it.id} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />;
 
   return (
     <>
@@ -110,11 +110,8 @@ export function Feed() {
       {posts.error && <p className="sub" role="alert" style={{ color: 'var(--danger)', marginTop: 10 }}>{posts.error === 'permission-denied' ? 'Community photos are blocked: publish the latest firestore.rules in Firebase (Firestore → Rules).' : 'Could not load the community photos.'}</p>}
       <div style={{ height: 14 }} />
       {list.length === 0 && news.status === 'loading' && view !== 'friends' && <SkeletonCards />}
-      {batches.map((batch, n) => (
-        <div key={n} className={n === 0 && lead ? 'masonry lead' : 'masonry'}>
-          {batch.map(it => <FeedCard key={it.id} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />)}
-        </div>
-      ))}
+      {lead === 1 && <div className="masonry lead">{card(list[0])}</div>}
+      <Masonry items={shown} render={card} />
       {list.length === 0
         ? <div className="empty">{view === 'friends' ? 'No photos from your friends yet. Add friends in Social, and invite them to post!' : news.status === 'loading' ? 'Loading the latest stories…' : news.status === 'error' ? <>Could not load the news. <button className="btn sm" onClick={news.reload}>Try again</button></> : 'Nothing here. Try another category or search.'}</div>
         : count + lead < list.length ? <div className="sentinel" ref={sentinel}>Loading more…</div> : <div className="empty"><h3>You are all caught up</h3><p className="sub" style={{ margin: '6px 0 16px' }}>New stories arrive throughout the day.</p><button className="btn" onClick={() => { setView('explore'); window.scrollTo({ top: 0 }); }}>Explore the community</button></div>}

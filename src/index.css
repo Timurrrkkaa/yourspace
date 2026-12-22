@@ -170,10 +170,10 @@ label.f{display:block;font-size:13px;font-weight:500;color:var(--mu);margin:16px
 
 /* ---------- content grid (Feed, pins) ---------- */
 .masonry{column-count:2;column-gap:14px}
-@media(min-width:700px){.masonry{column-count:3;column-gap:22px}}
-@media(min-width:1180px){.masonry{column-count:4}}
+@media(min-width:700px){.masonry:not(.lead){column-count:3;column-gap:22px}}
+@media(min-width:1180px){.masonry:not(.lead){column-count:4}}
 .mc{display:block;position:relative;break-inside:avoid;margin-bottom:24px}
-.mc .im{display:block;width:100%;position:relative;overflow:hidden;cursor:pointer;border-radius:var(--r);background:var(--s2)}
+.mc .im{display:block;width:100%;position:relative;overflow:hidden;cursor:pointer;border-radius:var(--r);background:var(--s3)}
 .mc .im img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.2,.7,.3,1)}
 .mc:hover .im img{transform:scale(1.025)}
 .mc .body{padding:10px 2px 0}
@@ -191,8 +191,13 @@ label.f{display:block;font-size:13px;font-weight:500;color:var(--mu);margin:16px
 @media(hover:hover){.savebtn{opacity:0;transition:opacity var(--fast)}.mc:hover .savebtn,.savebtn:focus-visible{opacity:1}}
 .note{padding:18px;min-height:120px;background:var(--s1);border:1px solid var(--line);border-top:2px solid var(--ac);border-radius:var(--r);cursor:pointer}
 .note p{font-size:14px;margin-top:6px;white-space:pre-wrap}
+/* Feed columns (see components/Masonry.tsx). */
+.cols{display:flex;gap:14px;align-items:flex-start}
+.col{flex:1;min-width:0}
+@media(min-width:700px){.cols{gap:22px}}
+.masonry.lead{column-count:1}
 /* The first story of the Feed is presented like a magazine opening. */
-.masonry.lead>.mc:first-child{column-span:all;margin-bottom:var(--sp-6)}
+.masonry.lead>.mc:first-child{margin-bottom:var(--sp-6)}
 .masonry.lead>.mc:first-child .im{aspect-ratio:4/3!important;border-radius:var(--r-l)}
 .masonry.lead>.mc:first-child .ttl{font-size:clamp(20px,2.8vw,30px);letter-spacing:-.025em;line-height:1.2;max-width:720px;margin-top:4px}
 @media(min-width:700px){.masonry.lead>.mc:first-child .im{aspect-ratio:21/10!important}}
