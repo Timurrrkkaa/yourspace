@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import '@fontsource/dancing-script/600.css';
+import '@fontsource/sora/600.css';
 
-const MIN_MS = 3300;
+const MIN_MS = 2800;
 
 /** Opening animation: a dot, three lines that grow from it into a Y, then "your space" written by hand. */
 export function Splash({ ready, onDone }: { ready: boolean; onDone: () => void }) {

@@ -357,8 +357,8 @@ body[data-accent=lilac]{--acg:linear-gradient(135deg,#7c4dff,#6d4fd6)}
 .splash .dot{transform-box:fill-box;transform-origin:center;animation:sp-pop .5s cubic-bezier(.3,1.6,.5,1) both}
 .splash .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:sp-draw .6s cubic-bezier(.4,0,.2,1) forwards}
 .splash .l1{animation-delay:.5s}.splash .l2{animation-delay:.62s}.splash .l3{animation-delay:.74s}
-.splash-word{font-family:'Dancing Script','Snell Roundhand','Segoe Script',cursive;font-weight:600;font-size:clamp(38px,9vw,64px);line-height:1.2;color:var(--tx);padding:4px 10px 10px}
-.splash-word span{display:inline-block;clip-path:inset(-20% 100% -20% 0);animation:sp-write 1.7s cubic-bezier(.45,.05,.3,1) 1.35s forwards}
+.splash-word{font-family:'Sora',system-ui,-apple-system,sans-serif;font-weight:600;font-size:clamp(30px,7.5vw,48px);letter-spacing:-.02em;line-height:1.2;color:var(--tx);padding:10px}
+.splash-word span{display:inline-block;clip-path:inset(-20% 100% -20% 0);animation:sp-write 1s cubic-bezier(.45,.05,.3,1) 1.3s forwards}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @keyframes sp-pop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes sp-draw{to{stroke-dashoffset:0}}
