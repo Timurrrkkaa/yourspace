@@ -153,11 +153,25 @@ async function load(src: Source): Promise<RawItem[]> {
 
 // Aesthetic photos from Unsplash (UNSPLASH_ACCESS_KEY) and/or Pexels (PEXELS_API_KEY). Each photo credits its photographer
 // and links back to the provider. Photos are cached in memory for ~1 h per server instance to stay far below the free limits.
-const PHOTO_QUERIES: Record<string, string> = {
-  Lifestyle: 'aesthetic lifestyle', Motivation: 'sunrise mountains', Business: 'minimal workspace desk', Technology: 'neon technology',
-  Travel: 'beautiful travel destination', Sports: 'sports action', Culture: 'art gallery museum', Education: 'books study aesthetic',
-  Photography: 'moody photography', 'Personal development': 'cozy journal morning', Science: 'galaxy nebula space',
+// Several concrete subjects per topic (people doing things, not generic scenery). Each refresh uses the next one,
+// so a topic never shows the same kind of picture for long. Bump QUERY_VERSION after editing to refresh the cache.
+const QUERY_VERSION = 2;
+const PHOTO_QUERIES: Record<string, string[]> = {
+  Lifestyle: ['friends cooking together at home', 'cozy apartment interior', 'coffee shop morning', 'weekend picnic friends'],
+  Motivation: ['person training early morning', 'athlete determination', 'artist working in studio', 'student studying late at night'],
+  Business: ['team meeting creative office', 'entrepreneur working laptop cafe', 'small shop owner', 'designer sketching at desk'],
+  Technology: ['person using laptop code', 'electronics workshop', 'robotics engineer', 'modern gadgets on desk'],
+  Travel: ['old town street travel', 'train journey window', 'traveler exploring city', 'coastal village summer'],
+  Sports: ['runner in action', 'basketball game street', 'climbing gym', 'football training'],
+  Culture: ['art gallery visitors', 'live concert crowd', 'theatre stage performance', 'street art mural'],
+  Education: ['students in library', 'open books and notes', 'university lecture', 'science class experiment'],
+  Photography: ['photographer with camera', 'street photography city', 'film camera still life', 'portrait natural light'],
+  'Personal development': ['writing in journal', 'meditation at home', 'reading a book by window', 'yoga practice'],
+  Science: ['laboratory research microscope', 'telescope night sky', 'scientist at work', 'natural history museum'],
 };
+const queryFor = (queries: string[], now = Date.now()) => queries[Math.floor(now / REFRESH_MS) % queries.length];
+/** Which result page to ask for: moves on once every query has had its turn. */
+const pageFor = (now = Date.now()) => 1 + (Math.floor(now / REFRESH_MS / 4) % 3);
 
 interface PexelsPhoto { id: number; width: number; height: number; url: string; photographer: string; alt?: string; src: { large: string } }
 interface UnsplashPhoto { id: string; width: number; height: number; alt_description?: string | null; urls: { regular: string }; links: { html: string; download_location?: string }; user: { name: string; links?: { html?: string } } }
@@ -183,7 +197,7 @@ async function getJson<T>(url: string, headers: Record<string, string>): Promise
 const ratioOf = (w: number, h: number) => Math.min(1.5, Math.max(0.8, h / w));
 let photoCache: { at: number; items: RawItem[]; blockedUntil: number } | null = null;
 
-type Shared = { at: number; items: RawItem[]; blockedUntil: number; lockUntil: number; hour: string; n: number; lastStatus?: string; updateTime?: string };
+type Shared = { at: number; items: RawItem[]; blockedUntil: number; lockUntil: number; hour: string; n: number; v?: number; lastStatus?: string; updateTime?: string };
 async function readShared(): Promise<Shared | null> {
   try {
     const d = (await getDoc('photoCache/unsplash')) as (FsDoc & { updateTime?: string }) | null;
@@ -192,14 +206,14 @@ async function readShared(): Promise<Shared | null> {
     const num = (k: string) => Number(f[k]?.integerValue ?? 0);
     let items: RawItem[] = [];
     try { items = JSON.parse(str(f.items) || '[]') as RawItem[]; } catch { items = []; }
-    return { at: num('at'), items, blockedUntil: num('blockedUntil'), lockUntil: num('lockUntil'), hour: str(f.hour), n: num('n'), lastStatus: str(f.lastStatus), updateTime: d.updateTime };
+    return { at: num('at'), items, blockedUntil: num('blockedUntil'), lockUntil: num('lockUntil'), hour: str(f.hour), n: num('n'), v: num('v'), lastStatus: str(f.lastStatus), updateTime: d.updateTime };
   } catch { return null; }
 }
 /** Writes the shared state. With `ifTime`, it only succeeds when nobody changed the document since we read it (lock). */
 async function writeShared(s: Omit<Shared, 'updateTime'>, cond = ''): Promise<boolean> {
   const body = { fields: {
     at: { integerValue: String(s.at) }, blockedUntil: { integerValue: String(s.blockedUntil) }, lockUntil: { integerValue: String(s.lockUntil) },
-    hour: { stringValue: s.hour }, n: { integerValue: String(s.n) }, lastStatus: { stringValue: s.lastStatus ?? '' }, items: { stringValue: JSON.stringify(s.items) },
+    hour: { stringValue: s.hour }, n: { integerValue: String(s.n) }, v: { integerValue: String(s.v ?? 0) }, lastStatus: { stringValue: s.lastStatus ?? '' }, items: { stringValue: JSON.stringify(s.items) },
   } };
   try {
     return (await fs('PATCH', `/photoCache/unsplash${cond}`, body)).ok;
@@ -209,8 +223,9 @@ async function writeShared(s: Omit<Shared, 'updateTime'>, cond = ''): Promise<bo
 async function fetchUnsplash(key: string, page: number): Promise<{ items: RawItem[]; refused: boolean; calls: number; statuses: string }> {
   const out: RawItem[] = [];
   let refused = false; let calls = 0; const seenStatus: Record<number, number> = {};
-  await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, q]) => {
+  await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, queries]) => {
     calls++;
+    const q = queryFor(queries);
     const { data: d, status } = await getJson<{ results?: UnsplashPhoto[] }>(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&per_page=8&page=${page}&content_filter=high`, { authorization: `Client-ID ${key}`, 'accept-version': 'v1' });
     seenStatus[status] = (seenStatus[status] ?? 0) + 1;
     if (status === 403 || status === 429) refused = true;
@@ -231,7 +246,7 @@ async function loadUnsplash(key: string): Promise<RawItem[]> {
   // 1) this instance's memory
   if (photoCache && (now - photoCache.at < REFRESH_MS || now < photoCache.blockedUntil)) return photoCache.items;
   const haveDb = !!process.env.FIREBASE_SERVICE_ACCOUNT;
-  const page = 1 + (Math.floor(now / REFRESH_MS) % 6); // a different set at each refresh
+  const page = pageFor(now);
   const stale = photoCache?.items ?? [];
   if (!haveDb) { // no shared store: refresh rarely and back off hard on any failure
     const r = await fetchUnsplash(key, page);
@@ -241,19 +256,19 @@ async function loadUnsplash(key: string): Promise<RawItem[]> {
   // 2) the store shared by all instances
   const sh = await readShared();
   if (sh) photoCache = { at: sh.at, items: sh.items, blockedUntil: sh.blockedUntil };
-  if (sh && ((sh.items.length > 0 && now - sh.at < REFRESH_MS) || now < sh.blockedUntil || now < sh.lockUntil)) return sh.items;
+  if (sh && ((sh.items.length > 0 && sh.v === QUERY_VERSION && now - sh.at < REFRESH_MS) || now < sh.blockedUntil || now < sh.lockUntil)) return sh.items;
   const hour = new Date(now).toISOString().slice(0, 13);
   const used = sh && sh.hour === hour ? sh.n : 0;
   const keep = sh?.items ?? stale;
   if (used + Object.keys(PHOTO_QUERIES).length > HOURLY_BUDGET) return keep;
   // 3) take the lock (only one instance wins), then refresh
-  const base = { at: sh?.at ?? 0, items: keep, blockedUntil: 0, hour, n: used, lastStatus: sh?.lastStatus };
+  const base = { at: sh?.at ?? 0, items: keep, blockedUntil: 0, hour, n: used, v: sh?.v ?? 0, lastStatus: sh?.lastStatus };
   const cond = sh ? (sh.updateTime ? `?currentDocument.updateTime=${encodeURIComponent(sh.updateTime)}` : '') : '?currentDocument.exists=false';
   const locked = await writeShared({ ...base, lockUntil: now + 60_000 }, cond);
   if (!locked) return keep; // somebody else is refreshing
   const r = await fetchUnsplash(key, page);
   const ok = r.items.length > 0 && !r.refused;
-  const next = { at: ok ? now : (sh?.at ?? 0), items: ok ? r.items : keep, blockedUntil: ok ? 0 : now + COOLDOWN_MS, lockUntil: 0, hour, n: used + r.calls, lastStatus: `${new Date(now).toISOString()} Unsplash answers: ${r.statuses || 'none'}; ${r.items.length} photos; ${r.calls} requests` };
+  const next = { at: ok ? now : (sh?.at ?? 0), items: ok ? r.items : keep, blockedUntil: ok ? 0 : now + COOLDOWN_MS, lockUntil: 0, hour, n: used + r.calls, v: ok ? QUERY_VERSION : (sh?.v ?? 0), lastStatus: `${new Date(now).toISOString()} Unsplash answers: ${r.statuses || 'none'}; ${r.items.length} photos; ${r.calls} requests` };
   await writeShared(next);
   photoCache = { at: next.at, items: next.items, blockedUntil: next.blockedUntil };
   return next.items;
@@ -262,9 +277,10 @@ async function loadUnsplash(key: string): Promise<RawItem[]> {
 let pexelsCache: { at: number; items: RawItem[] } | null = null;
 async function loadPexels(key: string): Promise<RawItem[]> {
   if (pexelsCache && Date.now() - pexelsCache.at < REFRESH_MS) return pexelsCache.items;
-  const page = 1 + (Math.floor(Date.now() / REFRESH_MS) % 6);
+  const page = pageFor();
   const out: RawItem[] = [];
-  await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, q]) => {
+  await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, queries]) => {
+    const q = queryFor(queries);
     const { data: d } = await getJson<{ photos?: PexelsPhoto[] }>(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=8&page=${page}`, { authorization: key });
     for (const p of d?.photos ?? []) {
       if (!p.src?.large?.startsWith('https://') || !p.url?.startsWith('https://')) continue;
