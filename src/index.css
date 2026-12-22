@@ -116,13 +116,13 @@ svg{flex:none}
 .bellbtn .nbadge{position:absolute;top:0;right:0;margin:0;min-width:16px;height:16px;padding:0 4px;font-size:10px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
-.chip{padding:6px 13px;border-radius:var(--r-s);border:1px solid var(--line);color:var(--mu);font-size:13px;font-weight:500;white-space:nowrap;transition:color var(--fast),border-color var(--fast),background var(--fast)}
+.chip{flex:none;padding:6px 13px;border-radius:var(--r-s);border:1px solid var(--line);color:var(--mu);font-size:13px;font-weight:500;white-space:nowrap;transition:color var(--fast),border-color var(--fast),background var(--fast)}
 .chip:hover{color:var(--tx);border-color:var(--line2)}
 .chip.on,.chip[aria-pressed=true]{background:var(--tx);border-color:var(--tx);color:var(--bg)}
 span.chip.on{background:transparent;color:var(--mu);border-color:var(--line2);cursor:default}
 .tabs{display:flex;gap:26px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:var(--sp-5);scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
-.tab{padding:10px 0 11px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--mu);font-size:14px;font-weight:500;white-space:nowrap;transition:color var(--fast),border-color var(--fast)}
+.tab{flex:none;padding:10px 0 11px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--mu);font-size:14px;font-weight:500;white-space:nowrap;transition:color var(--fast),border-color var(--fast)}
 .tab:hover{color:var(--tx)}
 .tab[aria-selected=true]{color:var(--tx);border-color:var(--ac);font-weight:600}
 .seg{display:flex;gap:4px;padding:4px;background:var(--s2);border-radius:var(--r)}
@@ -357,7 +357,7 @@ label.f{display:block;font-size:13px;font-weight:500;color:var(--mu);margin:16px
 }
 
 /* ---------- accessibility & platform ---------- */
-@media(pointer:coarse){.ib,.navbtn,.chip,.btn.sm,.mact button{min-height:44px;min-width:44px}.mc .acts .ib{width:44px;height:44px}.cb{width:26px;height:26px}}
+@media(pointer:coarse){.ib,.navbtn,.mact button{min-height:44px;min-width:44px}.chip,.btn.sm{min-height:44px}.mc .acts .ib{width:44px;height:44px}.cb{width:26px;height:26px}}
 /* iPhone Safari zooms on fields smaller than 16px. */
 @media(hover:none) and (pointer:coarse){input,select,textarea,.input,.select,.ta{font-size:16px}}
 @media(prefers-reduced-transparency:reduce){.glass,.bottom,.md,.mact,.toast{background:var(--s1);backdrop-filter:none;-webkit-backdrop-filter:none}}
