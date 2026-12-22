@@ -18,6 +18,7 @@ import { NotifsProvider } from './context/NotifsContext';
 import { Bell } from './components/Bell';
 import { OfflineBanner } from './components/Skeleton';
 import { SearchButton } from './components/Search';
+import { Splash } from './components/Splash';
 import { VerifyEmail } from './components/VerifyEmail';
 import { go, useRoute, type Page } from './lib/router';
 import { useEffect, useState } from 'react';
@@ -90,6 +91,7 @@ function Shell() {
 function Gate() {
   const { configured, user, profile, loading } = useAuth();
   const [, bump] = useState(0);
+  const [splashDone, setSplashDone] = useState(() => { try { return sessionStorage.getItem('ys.splash') === '1'; } catch { return false; } });
   const [skipped, setSkipped] = useState(() => { try { return sessionStorage.getItem('ys.skipverify') === '1'; } catch { return false; } });
   if (!configured) {
     return (
@@ -102,6 +104,7 @@ function Gate() {
       </div>
     );
   }
+  if (!splashDone) return <Splash ready={!loading} onDone={() => { try { sessionStorage.setItem('ys.splash', '1'); } catch { /* ignore */ } setSplashDone(true); }} />;
   if (loading) return <div className="min-h-screen grid place-items-center"><span className="sub">Loading…</span></div>;
   if (!user) return <Welcome />;
   if (!user.emailVerified && !skipped) {

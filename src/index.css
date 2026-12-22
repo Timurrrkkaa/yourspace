@@ -349,3 +349,18 @@ body[data-accent=lilac]{--acg:linear-gradient(135deg,#7c4dff,#6d4fd6)}
 .skip:focus{top:10px}
 @media(pointer:coarse){.ib,.navbtn,.chip,.btn.sm,.cb,.mact button{min-height:44px;min-width:44px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* ===== Opening animation ===== */
+.splash{position:fixed;inset:0;z-index:500;display:grid;place-content:center;justify-items:center;gap:6px;background:var(--bg);transition:opacity .45s ease}
+.splash.out{opacity:0;pointer-events:none}
+.splash-y{width:min(34vw,150px);height:auto;overflow:visible;filter:drop-shadow(0 0 22px color-mix(in srgb,var(--ac) 45%,transparent))}
+.splash .dot{transform-box:fill-box;transform-origin:center;animation:sp-pop .5s cubic-bezier(.3,1.6,.5,1) both}
+.splash .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:sp-draw .6s cubic-bezier(.4,0,.2,1) forwards}
+.splash .l1{animation-delay:.5s}.splash .l2{animation-delay:.62s}.splash .l3{animation-delay:.74s}
+.splash-word{font-family:'Dancing Script','Snell Roundhand','Segoe Script',cursive;font-weight:600;font-size:clamp(38px,9vw,64px);line-height:1.2;color:var(--tx);padding:4px 10px 10px}
+.splash-word span{display:inline-block;clip-path:inset(-20% 100% -20% 0);animation:sp-write 1.7s cubic-bezier(.45,.05,.3,1) 1.35s forwards}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@keyframes sp-pop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes sp-draw{to{stroke-dashoffset:0}}
+@keyframes sp-write{to{clip-path:inset(-20% 0 -20% 0)}}
+@media(prefers-reduced-motion:reduce){.splash .ln{stroke-dashoffset:0;animation:none}.splash .dot{animation:none}.splash-word span{clip-path:none;animation:none}}
