@@ -324,7 +324,7 @@ function BoardDetail({ board }: { board: Board }) {
           <button className="btn" onClick={async () => { if (board.visibility !== 'public') { toast('Make the board public (Edit) to share a link.'); return; } const url = `${window.location.origin}/#boards/${board.id}`; try { if (navigator.share) await navigator.share({ title: board.name, url }); else { await navigator.clipboard.writeText(url); toast('Link copied'); } } catch { /* cancelled */ } }}><Icon name="share" size={16} /> Share</button>
           {isOwner && <button className="btn" onClick={() => setModal('invite')}><Icon name="users" size={16} /> Invite</button>}
           {isOwner && <button className="btn" onClick={() => setModal('edit')}><Icon name="edit" size={16} /> Edit</button>}
-          {isOwner && <button className="ib" style={{ color: '#fda4af' }} aria-label="Delete board" onClick={() => setModal('delete')}><Icon name="trash" /></button>}
+          {isOwner && <button className="ib" style={{ color: 'var(--danger)' }} aria-label="Delete board" onClick={() => setModal('delete')}><Icon name="trash" /></button>}
           {!isOwner && <button className="btn ghost" onClick={() => setModal('leave')}>Leave board</button>}
         </div>
       </header>
@@ -395,7 +395,7 @@ export function Boards({ id }: { id?: string }) {
   return (
     <>
       <header className="hd">
-        <div><p className="eyebrow">Your collections</p><h1>Boards</h1></div>
+        <div><h1>Boards</h1></div>
         <button className="btn pri" onClick={() => setCreating(true)}><Icon name="plus" size={18} /> New board</button>
       </header>
       {!ready && <SkeletonCards n={4} ratio={0.8} />}

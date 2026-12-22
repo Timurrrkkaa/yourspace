@@ -1,3 +1,4 @@
+import { HUES, tone } from '../lib/tones';
 import { useState, type FormEvent } from 'react';
 import { doc, getDoc, runTransaction } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -12,7 +13,6 @@ import { createBoardDoc } from '../lib/boards';
 import { art } from '../lib/art';
 import type { Category, UserDoc } from '../types';
 
-const HUES = [265, 330, 200, 150, 30, 0];
 const STARTERS = [
   { name: 'My Future', description: 'Where I want to be in five years.', cover: { seed: 'sw1', motif: 'orbit' as const } },
   { name: 'Travel', description: 'Places and trips I am saving for.', cover: { seed: 'sw2', motif: 'peaks' as const } },
@@ -91,12 +91,12 @@ export function Setup() {
                 {photo && <button type="button" className="btn sm ghost" onClick={() => setPhoto(null)}>Remove</button>}
               </div>
               <div className="dots" role="group" aria-label="Avatar color" style={{ margin: '10px 0' }}>
-                {HUES.map(h => <button key={h} type="button" style={{ background: `hsl(${h} 70% 55%)` }} aria-label={`Avatar color ${h}`} aria-pressed={h === hue} onClick={() => setHue(h)} />)}
+                {HUES.map(h => <button key={h} type="button" style={{ background: tone(h) }} aria-label={`Avatar color ${h}`} aria-pressed={h === hue} onClick={() => setHue(h)} />)}
               </div>
               <form onSubmit={next} noValidate>
                 <label className="f" htmlFor="un">Username</label>
                 <input className="input" id="un" maxLength={24} autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} placeholder="e.g. alex.martin" autoFocus />
-                <label className="f" htmlFor="bio">Short bio <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>(optional)</span></label>
+                <label className="f" htmlFor="bio">Short bio (optional)</label>
                 <textarea className="ta" id="bio" maxLength={160} style={{ minHeight: 70 }} value={bio} onChange={e => setBio(e.target.value)} />
                 <p className="err" role="alert">{error}</p>
                 <button className="btn pri big" disabled={busy}>{busy ? 'Checking…' : 'Continue'}</button>
@@ -114,7 +114,7 @@ export function Setup() {
                 {CATS.map(c => <button key={c} type="button" className="chip" aria-pressed={interests.includes(c)} onClick={() => toggle(c)}>{c}</button>)}
               </div>
               <label className="f" htmlFor="city">Your city (for the weather)</label>
-              <select className="select" id="city" style={{ width: '100%', borderRadius: 14, padding: '11px 14px' }} value={city} onChange={e => setCity(e.target.value)}>
+              <select className="select" id="city" style={{ width: '100%', padding: '10px 13px' }} value={city} onChange={e => setCity(e.target.value)}>
                 {Object.keys(CITIES).map(c => <option key={c}>{c}</option>)}
               </select>
               <p className="err" role="alert">{error}</p>

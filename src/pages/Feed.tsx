@@ -62,15 +62,15 @@ export function Feed() {
   return (
     <>
       <header className="hd">
-        <div><p className="eyebrow">For you</p><h1>Feed</h1></div>
+        <div><h1>Feed</h1></div>
         <div className="row">
           <button className="btn pri" onClick={() => setPosting(true)}><Icon name="plus" size={16} /> Post</button>
           <button className="btn" onClick={() => setCustom(true)}><Icon name="sliders" size={16} /> Customize</button>
         </div>
       </header>
-      <div className="seg" style={{ marginBottom: 12 }} role="group" aria-label="Feed view">
+      <div className="tabs" role="tablist" aria-label="Feed view">
         {([['foryou', 'For you'], ['friends', 'Friends'], ['explore', 'Explore']] as const).map(([v, label]) => (
-          <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{label}</button>
+          <button key={v} type="button" className="tab" role="tab" aria-selected={view === v} onClick={() => setView(v)}>{label}</button>
         ))}
       </div>
       {view === 'explore' ? <Explore ui={ui} /> : <>
@@ -82,13 +82,13 @@ export function Feed() {
       </div>
       <div className="chips" role="group" aria-label="Filter by category">
         {(['All', ...CATS] as const).map(c => (
-          <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}{c !== 'All' && profile.interests.includes(c) ? ' ★' : ''}</button>
+          <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}{c !== 'All' && profile.interests.includes(c) ? ' ·' : ''}</button>
         ))}
       </div>
-      {posts.error && <p className="sub" role="alert" style={{ color: '#ff8a9a', marginTop: 10 }}>{posts.error === 'permission-denied' ? 'Community photos are blocked: publish the latest firestore.rules in Firebase (Firestore → Rules).' : 'Could not load the community photos.'}</p>}
+      {posts.error && <p className="sub" role="alert" style={{ color: 'var(--danger)', marginTop: 10 }}>{posts.error === 'permission-denied' ? 'Community photos are blocked: publish the latest firestore.rules in Firebase (Firestore → Rules).' : 'Could not load the community photos.'}</p>}
       <div style={{ height: 14 }} />
       {list.length === 0 && news.status === 'loading' && view !== 'friends' && <SkeletonCards />}
-      <div className="masonry">
+      <div className={shown.length > 3 ? 'masonry lead' : 'masonry'}>
         {shown.map((it, i) => (
           <FeedCard key={`${it.id}-${i}`} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />
         ))}

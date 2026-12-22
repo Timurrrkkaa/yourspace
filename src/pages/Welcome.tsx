@@ -6,6 +6,7 @@ import {
 import { auth } from '../lib/firebase';
 import { authMessage } from '../lib/authErrors';
 import { art } from '../lib/art';
+import { Logo } from '../components/Logo';
 import { Icon } from '../components/Icon';
 
 type Screen = 'home' | 'login' | 'signup' | 'reset';
@@ -84,16 +85,13 @@ export function Welcome() {
         <div className="wl-in">
           {screen === 'home' && (
             <>
-              <div className="logo big"><i aria-hidden="true">✦</i>YourSpace</div>
+              <Logo big />
               <h1 style={{ fontSize: 'clamp(40px,6vw,60px)', margin: '8px 0 14px' }}>
                 Discover.<br />Save.<br />
-                <span style={{ background: 'var(--acg)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>Share.</span>
+                <span style={{ color: 'var(--ac)' }}>Share.</span>
               </h1>
               <p className="sub" style={{ fontSize: 16, maxWidth: 380 }}>Your day, your ideas, your world. One personal space for what is happening, what inspires you, and the people you share it with.</p>
-              <div className="wl-feats">
-                <span><Icon name="sun" size={16} /> Today</span><span><Icon name="grid" size={16} /> Boards</span>
-                <span><Icon name="compass" size={16} /> Feed</span><span><Icon name="users" size={16} /> Social</span>
-              </div>
+              <div style={{ height: 32 }} />
               <button className="btn pri big" onClick={() => to('signup')} autoFocus>Create account</button>
               <button className="btn big" style={{ marginTop: 10 }} onClick={() => to('login')}>Log in</button>
             </>
@@ -129,7 +127,7 @@ export function Welcome() {
                 <input className="input" id="name" name="name" maxLength={40} autoComplete="given-name" autoFocus />
                 <label className="f" htmlFor="email">Email</label>
                 <input className="input" id="email" name="email" type="email" autoComplete="email" />
-                <label className="f" htmlFor="password">Password <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>(8+ characters)</span></label>
+                <label className="f" htmlFor="password">Password (8+ characters)</label>
                 {pwField('password', 'new-password')}
                 <label className="row" style={{ marginTop: 16, gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
                   <input type="checkbox" name="terms" style={{ marginTop: 4 }} />

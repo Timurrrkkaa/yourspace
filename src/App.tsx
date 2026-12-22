@@ -18,6 +18,7 @@ import { NotifsProvider } from './context/NotifsContext';
 import { Bell } from './components/Bell';
 import { OfflineBanner } from './components/Skeleton';
 import { SearchButton } from './components/Search';
+import { Logo } from './components/Logo';
 import { Splash } from './components/Splash';
 import { VerifyEmail } from './components/VerifyEmail';
 import { go, useRoute, type Page } from './lib/router';
@@ -61,13 +62,13 @@ function Shell() {
       <div className="app">
         <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
         <aside className="side" aria-label="Main navigation">
-          <div className="logo"><i aria-hidden="true">✦</i>YourSpace</div>
+          <Logo />
           <div className="bellrow"><SearchButton /><Bell /></div>
           <nav style={{ display: 'grid', gap: 4 }}><NavButtons page={page} /></nav>
           <p className="tag">Discover. Save. Share.</p>
         </aside>
         <div>
-          <div className="topbar"><div className="logo"><i aria-hidden="true">✦</i>YourSpace</div><div className="row" style={{ gap: 4 }}><SearchButton /><Bell /></div></div>
+          <div className="topbar"><Logo /><div className="row" style={{ gap: 4 }}><SearchButton /><Bell /></div></div>
           <OfflineBanner online={online} />
           <main className="main" id="main" tabIndex={-1} key={page}>
             <div className="page">
@@ -97,7 +98,7 @@ function Gate() {
     return (
       <div className="wl-main min-h-screen">
         <div className="wl-in">
-          <div className="logo big"><i aria-hidden="true">✦</i>YourSpace</div>
+          <Logo big />
           <h1 style={{ fontSize: 28 }}>Firebase is not configured</h1>
           <p className="sub" style={{ marginTop: 8 }}>Copy <code>.env.example</code> to <code>.env</code>, fill in your Firebase web app config, then restart the dev server.</p>
         </div>

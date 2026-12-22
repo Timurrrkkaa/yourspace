@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import '@fontsource-variable/inter';
+import { applyTheme, readTheme } from './lib/theme';
 import './index.css';
 
 // Content-Security-Policy runs in report-only mode first: remember what it would block so we can fix the policy.
@@ -11,6 +13,8 @@ document.addEventListener('securitypolicyviolation', e => {
     if (!list.includes(line)) { list.push(line); sessionStorage.setItem('ys_csp', JSON.stringify(list.slice(-30))); }
   } catch { /* ignore */ }
 });
+
+applyTheme(readTheme()); // before the first paint, so there is no colour flash
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

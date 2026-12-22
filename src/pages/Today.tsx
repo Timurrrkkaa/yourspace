@@ -64,6 +64,8 @@ export function Today() {
   const todayStr = new Date().toLocaleDateString('en-CA');
   const dueLabel = (d?: string) => !d ? '' : d < todayStr ? 'Overdue' : d === todayStr ? 'Today' : new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
   const sorted = [...profile.reminders].sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? '9999').localeCompare(b.due ?? '9999'));
+  // Open to-dos that are for today, overdue or undated.
+  const openCount = profile.reminders.filter(r => !r.done && (!r.due || r.due <= todayStr)).length;
   const addNote = (e: FormEvent) => {
     e.preventDefault();
     const t = note.trim();
@@ -78,8 +80,12 @@ export function Today() {
         <div>
           <p className="eyebrow">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h1>{greet}, {first}</h1>
+          <p className="overview">
+            {wx.data && <><b>{wx.data.now}° and {wx.data.label.toLowerCase()}</b> in {cityName(profile.city)}. </>}
+            {openCount === 0 ? 'Nothing on your list today.' : <><b>{openCount} thing{openCount === 1 ? '' : 's'}</b> to do.</>}
+          </p>
         </div>
-        <button onClick={() => go('profile')} aria-label="Open your profile"><Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={52} /></button>
+        <button className="avlink" onClick={() => go('profile')} aria-label="Open your profile"><Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={52} /></button>
       </header>
 
       <GetStarted />
@@ -126,7 +132,7 @@ export function Today() {
               <div key={r.id} className={`li ${r.done ? 'done' : ''}`}>
                 <button className="cb" onClick={() => toggle(r.id)} aria-label={`Mark “${r.text}” as ${r.done ? 'not done' : 'done'}`}><Icon name="check" size={14} /></button>
                 <span className="tx grow">{r.text}</span>
-                {r.due && !r.done && <span className="sub" style={{ fontSize: 12, color: r.due < todayStr ? '#fda4af' : undefined }}>{dueLabel(r.due)}</span>}
+                {r.due && !r.done && <span className="sub" style={{ fontSize: 12, color: r.due < todayStr ? 'var(--danger)' : undefined }}>{dueLabel(r.due)}</span>}
                 <button className="ib" style={{ width: 28, height: 28 }} onClick={() => remove(r.id)} aria-label="Delete reminder"><Icon name="x" size={14} /></button>
               </div>
             ))}
@@ -158,7 +164,7 @@ export function Today() {
       <section className="sec" aria-label="World in 5">
         <div className="row between wrap">
           <div><h2>World in 5</h2><p className="sub">Five things that matter, in neutral language, with sources you can check.</p></div>
-          <span className="proto">Live · {news.updated ? 'updated ' + ago(news.updated) : news.status === 'error' ? 'offline' : 'loading…'}</span>
+          <span className="sub" style={{ fontSize: 12 }}>{news.updated ? 'updated ' + ago(news.updated) : news.status === 'error' ? 'offline' : 'loading…'}</span>
         </div>
         {news.status === 'error' && <div className="empty">Could not load the news. <button className="btn sm" onClick={news.reload}>Try again</button></div>}
         {news.status === 'loading' && <div className="empty">Loading today's headlines…</div>}
@@ -167,7 +173,7 @@ export function Today() {
             <details className="it" key={n.id}>
               <summary>
                 <span className="n">{i + 1}</span>
-                <span><span className="eyebrow" style={{ color: 'var(--ac2)' }}>{n.tag}</span><br /><b style={{ fontSize: 16 }}>{n.title}</b><br /><span className="sub">{n.summary}</span></span>
+                <span><span className="eyebrow">{n.tag}</span><b>{n.title}</b><span className="sub">{n.summary}</span></span>
               </summary>
               <div className="dt">
                 <b>Source</b>{n.source} · {ago(n.date)}

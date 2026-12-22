@@ -1,10 +1,11 @@
 import { useState } from 'react';
+import { HUES, tone } from '../lib/tones';
 import { deleteUser, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup } from 'firebase/auth';
 import { arrayRemove, deleteDoc, doc } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { useBoards } from '../context/BoardsContext';
-import { usePrefs, type Accent } from '../context/PrefsContext';
+import { usePrefs } from '../context/PrefsContext';
 import { useToast } from '../context/ToastContext';
 import { Avatar } from '../components/Avatar';
 import { Icon } from '../components/Icon';
@@ -27,8 +28,6 @@ import { go } from '../lib/router';
 import { usePeople } from './Social';
 import type { Category, FeedItem } from '../types';
 
-const HUES = [265, 330, 200, 150, 30, 0];
-const ACCENTS: [Accent, string][] = [['violet', '#8b5cf6'], ['magenta', '#d946ef'], ['indigo', '#6366f1'], ['lilac', '#a78bfa']];
 
 function EditProfile({ onClose }: { onClose: () => void }) {
   const { profile, patch } = useAuth();
@@ -61,7 +60,7 @@ function EditProfile({ onClose }: { onClose: () => void }) {
         {photo && <button type="button" className="btn sm ghost" onClick={() => setPhoto(null)}>Remove</button>}
       </div>
       <div className="dots" role="group" aria-label="Avatar color">
-        {HUES.map(h => <button key={h} style={{ background: `hsl(${h} 70% 55%)` }} aria-label={`Avatar color ${h}`} aria-pressed={h === hue} onClick={() => setHue(h)} />)}
+        {HUES.map(h => <button key={h} style={{ background: tone(h) }} aria-label={`Avatar color ${h}`} aria-pressed={h === hue} onClick={() => setHue(h)} />)}
       </div>
       <label className="f" htmlFor="en">Display name</label>
       <input className="input" id="en" maxLength={40} value={name} onChange={e => setName(e.target.value)} autoFocus />
@@ -70,7 +69,7 @@ function EditProfile({ onClose }: { onClose: () => void }) {
       <label className="f" htmlFor="eb">Biography</label>
       <textarea className="ta" id="eb" maxLength={160} value={bio} onChange={e => setBio(e.target.value)} />
       <label className="f" htmlFor="ec">City</label>
-      <select className="select" id="ec" style={{ width: '100%', borderRadius: 14, padding: '11px 14px' }} value={city} onChange={e => (e.target.value === '__other' ? setPickCity(true) : setCity(e.target.value))}>
+      <select className="select" id="ec" style={{ width: '100%', padding: '10px 13px' }} value={city} onChange={e => (e.target.value === '__other' ? setPickCity(true) : setCity(e.target.value))}>
         {!(city in CITIES) && <option value={city}>{cityName(city)}</option>}
         {Object.keys(CITIES).map(c => <option key={c}>{c}</option>)}
         <option value="__other">Other city…</option>
@@ -140,22 +139,17 @@ export function Profile() {
   const saved = profile.bookmarks.map(id => news.byId(id) ?? posts.byId(id)).filter((x): x is FeedItem => !!x);
   const mine = posts.items.filter(i => i.authorId === user.uid);
   const friends = profile.friends.map(id => people[id]).filter(Boolean);
-  const tabs = [['boards', 'Public boards'], ['saved', 'Saved'], ['photos', 'My photos'], ['friends', 'Friends'], ['settings', 'Settings']] as const;
+  const tabs = [['boards', 'Public boards'], ['saved', 'Saved'], ['photos', 'My photos'], ['friends', `Friends (${profile.friends.length})`], ['settings', 'Settings']] as const;
 
   return (
     <>
       <div className="ph">
         <Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={96} />
         <div className="grow" style={{ minWidth: 240 }}>
-          <h1 style={{ fontSize: 30 }}>{profile.name}</h1>
+          <h1>{profile.name}</h1>
           <p className="sub">@{profile.username}{profile.private ? ' · private' : ''}</p>
-          {profile.bio && <p style={{ marginTop: 8, maxWidth: 520 }}>{profile.bio}</p>}
-          <div className="chips" style={{ flexWrap: 'wrap', marginTop: 12 }}>{profile.interests.map(i => <span key={i} className="chip on">{i}</span>)}</div>
-          <div className="stats">
-            <div><b>{pub.length}</b><span>Public boards</span></div>
-            <div><b>{saved.length}</b><span>Saved</span></div>
-            <div><b>{profile.friends.length}</b><span>Friends</span></div>
-          </div>
+          {profile.bio && <p style={{ marginTop: 14, maxWidth: 520, fontSize: 17 }}>{profile.bio}</p>}
+          <p className="interests">{profile.interests.join('  ·  ')}</p>
         </div>
         <button className="btn" onClick={() => setModal('edit')}><Icon name="edit" size={16} /> Edit profile</button>
       </div>
@@ -193,7 +187,7 @@ export function Profile() {
       ) : <div className="empty">No friends yet — that is fine, YourSpace works great solo.</div>)}
 
       {tab === 'settings' && (
-        <div className="ug" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', alignItems: 'start' }}>
+        <div className="ug" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(300px,100%),1fr))', alignItems: 'start', gap: 20 }}>
           <div className="card">
             <h3>Privacy</h3>
             <div className="row between" style={{ marginTop: 12 }}>
@@ -204,13 +198,10 @@ export function Profile() {
           <div className="card">
             <h3>Appearance</h3>
             <p className="eyebrow" style={{ margin: '12px 0 8px' }}>Theme</p>
-            <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              {(['dark', 'light', 'auto'] as const).map(t => <button key={t} className="chip" aria-pressed={prefs.theme === t} onClick={() => prefs.setTheme(t)}>{t === 'auto' ? 'Auto (device)' : t === 'dark' ? 'Dark' : 'Light'}</button>)}
+            <div className="seg" role="group" aria-label="Theme">
+              {([['light', 'Light'], ['dark', 'Dark'], ['mono', 'Mono'], ['auto', 'Auto']] as const).map(([t, l]) => <button key={t} type="button" aria-pressed={prefs.theme === t} onClick={() => prefs.setTheme(t)}>{l}</button>)}
             </div>
-            <p className="eyebrow" style={{ margin: '16px 0 8px' }}>Accent color</p>
-            <div className="dots">
-              {ACCENTS.map(([a, c]) => <button key={a} style={{ background: c }} aria-label={`${a} accent`} aria-pressed={prefs.accent === a} onClick={() => prefs.setAccent(a)} />)}
-            </div>
+            <p className="sub" style={{ marginTop: 10, fontSize: 13 }}>Mono is black, white and grey. Mono and Auto follow your device's light or dark setting.</p>
           </div>
           <div className="card">
             <h3>Blocked people</h3>

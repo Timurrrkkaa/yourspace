@@ -1,3 +1,4 @@
+import { Logo } from './Logo';
 import { useEffect, useState } from 'react';
 import { sendEmailVerification, signOut } from 'firebase/auth';
 import { auth } from '../lib/firebase';
@@ -42,7 +43,7 @@ export function VerifyEmail({ onDone, onSkip }: { onDone: () => void; onSkip: ()
   return (
     <div className="wl-main min-h-screen">
       <div className="wl-in" style={{ maxWidth: 460 }}>
-        <div className="logo big"><i aria-hidden="true">✦</i>YourSpace</div>
+        <Logo big />
         <h1 style={{ fontSize: 30, margin: '18px 0 6px' }}>Verify your email</h1>
         <p className="sub">We sent a link to <b>{email}</b>. Click it, and you can post photos and send pictures to friends right away.</p>
         <div className="card" style={{ padding: 14, marginTop: 16 }}>

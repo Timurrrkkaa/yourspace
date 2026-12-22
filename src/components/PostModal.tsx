@@ -79,7 +79,7 @@ export function PostModal({ onClose }: { onClose: () => void }) {
         {CATS.map(c => <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}
       </div>
       <p className="sub" style={{ fontSize: 12, margin: '14px 0' }}>Only post photos you took or have the right to share. No nudity, graphic violence or self-harm. Other members can report a photo, and it is hidden after several reports.</p>
-      {error && <p role="alert" style={{ color: '#ff8a9a', margin: '0 0 10px' }}>{error}</p>}
+      {error && <p role="alert" style={{ color: 'var(--danger)', margin: '0 0 10px' }}>{error}</p>}
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn ghost" onClick={onClose}>Cancel</button>
         <button className="btn pri" disabled={!img || busy || !verified} onClick={publish}>{busy ? 'Checking & publishing…' : 'Publish'}</button>

@@ -1,3 +1,5 @@
+import { tone } from '../lib/tones';
+
 interface Props { name: string; hue?: number; photo?: string | null; size?: number }
 
 export function Avatar({ name, hue = 265, photo, size = 44 }: Props) {
@@ -13,7 +15,7 @@ export function Avatar({ name, hue = 265, photo, size = 44 }: Props) {
         width: size,
         height: size,
         fontSize: Math.round(size * 0.38),
-        background: `linear-gradient(135deg,hsl(${hue} 70% 55%),hsl(${(hue + 50) % 360} 70% 40%))`,
+        background: tone(hue),
       }}
     >
       {initials || '?'}

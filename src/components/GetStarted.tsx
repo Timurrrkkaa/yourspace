@@ -33,14 +33,14 @@ export function GetStarted() {
         <button className="ib" aria-label="Hide this checklist" onClick={dismiss}><Icon name="x" size={16} /></button>
       </div>
       <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
-        {steps.map(s => (
-          <div key={s.label} className="row between" style={{ opacity: s.done ? 0.55 : 1 }}>
-            <span><b>{s.done ? '✓ ' : '○ '}{s.label}</b><br /><span className="sub" style={{ fontSize: 12 }}>{s.hint}</span></span>
+        {steps.filter(s => !s.done).map(s => (
+          <div key={s.label} className="row between">
+            <span><b>{s.label}</b><br /><span className="sub" style={{ fontSize: 12 }}>{s.hint}</span></span>
             {!s.done && <button className="btn sm" onClick={s.act}>{s.cta}</button>}
           </div>
         ))}
       </div>
-      <button className="btn sm pri" style={{ marginTop: 12 }} onClick={() => void inviteFriend(profile.username, toast)}><Icon name="uplus" size={15} /> Invite a friend to YourSpace</button>
+      <button className="btn sm ghost" style={{ marginTop: 10, marginLeft: -12, color: 'var(--ac2)' }} onClick={() => void inviteFriend(profile.username, toast)}><Icon name="uplus" size={15} /> Invite a friend to YourSpace</button>
     </section>
   );
 }

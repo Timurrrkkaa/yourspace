@@ -2,7 +2,8 @@ import type { Motif } from '../types';
 import { rnd, hash } from './hash';
 
 /** Generated artwork used as placeholder imagery until a photo API (Unsplash/Pexels) is connected. */
-const PAL: [number, number][] = [[262, 70], [285, 62], [320, 68], [225, 72], [190, 65], [345, 70], [28, 80], [160, 55]];
+// Brand palette only: cobalt, soft blue and cool neutrals.
+const PAL: [number, number][] = [[221, 72], [214, 78], [224, 58], [220, 8], [221, 72], [216, 14], [214, 50], [220, 4]];
 const cache = new Map<string, string>();
 
 export function art(seed: string, motif: Motif = 'orbit', w = 400, H = 500): string {
@@ -12,7 +13,7 @@ export function art(seed: string, motif: Motif = 'orbit', w = 400, H = 500): str
   const r = rnd(seed);
   const p = PAL[Math.floor(r() * PAL.length)];
   const a = p[0];
-  const b = (a + 25 + r() * 45) % 360;
+  const b = a + r() * 6 - 3;
   const sat = p[1];
   const W = w;
   const light = `hsl(${a} 90% 80%)`;

@@ -19,7 +19,7 @@ export function Splash({ ready, onDone }: { ready: boolean; onDone: () => void }
     <div className={`splash ${leaving ? 'out' : ''}`} role="status" aria-label="Loading YourSpace">
       <svg className="splash-y" viewBox="0 0 100 100" aria-hidden="true">
         <defs>
-          <linearGradient id="spg" gradientUnits="userSpaceOnUse" x1="14" y1="8" x2="86" y2="96"><stop offset="0" stopColor="var(--ac2)" /><stop offset="1" stopColor="var(--ac)" /></linearGradient>
+          <linearGradient id="spg" gradientUnits="userSpaceOnUse" x1="14" y1="8" x2="86" y2="96"><stop offset="0" stopColor="var(--soft)" /><stop offset="1" stopColor="var(--ac)" /></linearGradient>
         </defs>
         <g fill="none" stroke="url(#spg)" strokeWidth="5" strokeLinecap="round">
           <path className="ln l1" d="M50 48 L19 12" pathLength="1" />

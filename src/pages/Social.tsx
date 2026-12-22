@@ -161,7 +161,7 @@ export function Social() {
   return (
     <>
       <header className="hd">
-        <div><p className="eyebrow">Community</p><h1>Social</h1></div>
+        <div><h1>Social</h1></div>
         {tab !== 'messages' && (
           <div className="search">
             <span aria-hidden="true"><Icon name="search" size={18} /></span>
