@@ -1,3 +1,4 @@
+import { GlassTabs } from '../components/GlassTabs';
 import { useEffect, useRef, useState } from 'react';
 import { errMsg } from '../lib/errors';
 import { arrayRemove, arrayUnion, collection, doc, getDoc, getDocs, limit, query, where } from 'firebase/firestore';
@@ -169,9 +170,7 @@ export function Social() {
           </div>
         )}
       </header>
-      <div className="tabs" role="tablist">
-        {tabs.map(([k, l]) => <button key={k} className="tab" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
-      </div>
+      <div className="views"><GlassTabs label="Social sections" value={tab} onChange={setTab} options={tabs} /></div>
 
       {tab !== 'messages' && (list.length
         ? <div className="ug">{list.map(card)}</div>

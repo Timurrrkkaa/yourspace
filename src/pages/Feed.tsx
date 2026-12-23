@@ -1,3 +1,4 @@
+import { GlassTabs } from '../components/GlassTabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePrefs } from '../context/PrefsContext';
@@ -90,11 +91,7 @@ export function Feed() {
           <button className="tool pri" aria-label="Post a photo" onClick={() => setPosting(true)}><Icon name="plus" /></button>
         </div>
       </header>
-      <div className="seg views" role="tablist" aria-label="Feed view">
-        {([['foryou', 'For you'], ['friends', 'Friends'], ['explore', 'Explore']] as const).map(([v, label]) => (
-          <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}>{label}</button>
-        ))}
-      </div>
+      <div className="views"><GlassTabs label="Feed view" value={view} onChange={setView} options={[['foryou', 'For you'], ['friends', 'Friends'], ['explore', 'Explore']]} /></div>
       {view === 'explore' ? <Explore ui={ui} /> : <>
       <div className="feedsearch">
         <div className="search">
@@ -102,11 +99,7 @@ export function Feed() {
           <input className="input" type="search" placeholder="Search the feed" aria-label="Search the feed" value={q} onChange={e => setQ(e.target.value)} />
         </div>
       </div>
-      <div className="chips" role="group" aria-label="Filter by category">
-        {(['All', ...CATS] as const).map(c => (
-          <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}{c !== 'All' && profile.interests.includes(c) ? ' ·' : ''}</button>
-        ))}
-      </div>
+      <GlassTabs scroll label="Filter by category" value={cat} onChange={setCat} options={(['All', ...CATS] as const).map(c => [c, c !== 'All' && profile.interests.includes(c) ? `${c} ·` : c] as const)} />
       {posts.error && <p className="sub" role="alert" style={{ color: 'var(--danger)', marginTop: 10 }}>{posts.error === 'permission-denied' ? 'Community photos are blocked: publish the latest firestore.rules in Firebase (Firestore → Rules).' : 'Could not load the community photos.'}</p>}
       <div style={{ height: 14 }} />
       {list.length === 0 && news.status === 'loading' && view !== 'friends' && <SkeletonCards />}

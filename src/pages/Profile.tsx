@@ -1,3 +1,4 @@
+import { GlassTabs } from '../components/GlassTabs';
 import { useState } from 'react';
 import { HUES, tone } from '../lib/tones';
 import { deleteUser, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup } from 'firebase/auth';
@@ -213,9 +214,7 @@ export function Profile() {
         <button className="btn" onClick={() => setModal('edit')}><Icon name="edit" size={16} /> Edit profile</button>
       </div>
 
-      <div className="seg views" role="tablist" aria-label="Profile content">
-        {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
-      </div>
+      <div className="views"><GlassTabs label="Profile content" value={tab} onChange={setTab} options={tabs} /></div>
 
       {tab === 'boards' && (pub.length ? (
         <div className="bgrid">{pub.map(b => (
