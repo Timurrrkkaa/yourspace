@@ -6,6 +6,7 @@ import { Credit } from '../components/Credit';
 import { Icon } from '../components/Icon';
 import { useToast } from '../context/ToastContext';
 import { useChatsCtx } from '../context/ChatsContext';
+import { lastSeenText, useLastSeen } from '../lib/lastSeen';
 import { trackPresence } from '../lib/presence';
 import { MAX_VOICE_SECONDS, sendVoiceMessage, startRecording, voiceSupported, type Recorder } from '../lib/voice';
 import { enablePush, pushStatus, setViewingChat, testPush, type PushStatus } from '../lib/push';
@@ -109,6 +110,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const cur = current ?? rows[0]?.id ?? null;
   const msgs = useMessages(cur ? chatIdFor(selfId, cur) : null);
   const curPerson = cur ? people[cur] : undefined;
+  const seenAt = useLastSeen(cur);
 
   useEffect(() => { setOpen(!!current); }, [current]);
   // While a conversation is open the page behaves like a full-screen chat (CSS hides the tab bar).
@@ -203,7 +205,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
       <div className="cp">
         <div className="row" style={{ padding: '12px 14px', borderBottom: '1px solid var(--line)' }}>
           <button className="ib back" aria-label="Back to conversations" onClick={() => setOpen(false)}><Icon name="back" /></button>
-          {curPerson && <><Avatar name={curPerson.name} hue={curPerson.hue} photo={curPerson.photo} size={36} /><b>{curPerson.name}</b></>}
+          {curPerson && <><Avatar name={curPerson.name} hue={curPerson.hue} photo={curPerson.photo} size={36} /><span style={{ lineHeight: 1.25, minWidth: 0 }}><b>{curPerson.name}</b>{seenAt !== null && <span className="sub" style={{ display: 'block', fontSize: 12 }}>{lastSeenText(seenAt, now)}</span>}</span></>}
           <button className="ib" style={{ marginLeft: 'auto' }} aria-label="Search in this conversation" onClick={() => setFind(find === null ? '' : null)}><Icon name="search" size={18} /></button>
         </div>
         {find !== null && <div style={{ padding: '8px 14px' }}><input className="input" autoFocus type="search" placeholder="Search in this conversation…" aria-label="Search in this conversation" value={find} onChange={e => setFind(e.target.value)} /></div>}

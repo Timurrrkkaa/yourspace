@@ -72,6 +72,7 @@ export interface UserDoc {
   hue: number;
   photo: string | null;
   private: boolean;
+  hideLastSeen: boolean;
   liked: string[];
   bookmarks: string[];
   hidden: string[];

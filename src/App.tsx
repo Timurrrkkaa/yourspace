@@ -19,6 +19,7 @@ import { Bell } from './components/Bell';
 import { OfflineBanner } from './components/Skeleton';
 import { SearchButton } from './components/Search';
 import { Avatar } from './components/Avatar';
+import { trackLastSeen } from './lib/lastSeen';
 import { Logo } from './components/Logo';
 import { Splash } from './components/Splash';
 import { VerifyEmail } from './components/VerifyEmail';
@@ -61,6 +62,8 @@ function useOnline() {
 function Shell() {
   const { page, id } = useRoute();
   const online = useOnline();
+  const me = useAuth().profile;
+  useEffect(() => (me ? trackLastSeen(me.uid, me.hideLastSeen) : undefined), [me?.uid, me?.hideLastSeen]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <NotifsProvider>
     <BoardsProvider>

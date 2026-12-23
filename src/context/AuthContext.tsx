@@ -34,6 +34,7 @@ function normalize(uid: string, d: Partial<UserDoc>): UserDoc {
     hue: d.hue ?? 265,
     photo: d.photo ?? null,
     private: d.private ?? false,
+    hideLastSeen: d.hideLastSeen ?? false,
     liked: d.liked ?? [],
     bookmarks: d.bookmarks ?? [],
     hidden: d.hidden ?? [],

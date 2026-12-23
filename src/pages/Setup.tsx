@@ -53,7 +53,7 @@ export function Setup() {
     try {
       if (photo) { try { await approveAvatar(photo); } catch (e) { setError(e instanceof Error ? e.message : 'Could not check the photo.'); setBusy(false); return; } }
       const profile: Omit<UserDoc, 'uid'> = {
-        name: user.displayName || name, username, bio: bio.trim(), interests, city, hue, photo, private: false,
+        name: user.displayName || name, username, bio: bio.trim(), interests, city, hue, photo, private: false, hideLastSeen: false,
         liked: [], bookmarks: [], hidden: [], catAdj: {}, reminders: [], notes: [], friends: [], blocked: [], createdAt: Date.now(),
       };
       await runTransaction(db, async tx => {

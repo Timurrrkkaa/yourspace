@@ -28,7 +28,7 @@ export async function deleteUserPosts(uid: string) {
 
 /** Everything that belongs to a user outside their profile, boards and photos: push data, presence and their messages. */
 export async function deleteUserLeftovers(uid: string) {
-  await Promise.allSettled([deleteDoc(doc(db, 'pushSubs', uid)), deleteDoc(doc(db, 'presence', uid))]);
+  await Promise.allSettled([deleteDoc(doc(db, 'pushSubs', uid)), deleteDoc(doc(db, 'presence', uid)), deleteDoc(doc(db, 'lastSeen', uid))]);
   try {
     const chats = await getDocs(query(collection(db, 'chats'), where('members', 'array-contains', uid)));
     for (const c of chats.docs) {

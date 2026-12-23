@@ -164,6 +164,10 @@ export function Profile() {
           <span>Private profile<br /><span className="sub">Hidden from Discover; only people you added can open your profile</span></span>
           <button className="sw2" aria-pressed={profile.private} aria-label="Private profile" onClick={() => patch({ private: !profile.private })} />
         </div>
+        <div className="row between" style={{ marginTop: 16 }}>
+          <span>Show when I was last online<br /><span className="sub">Only people you added as friends can see it, in your conversation</span></span>
+          <button className="sw2" aria-pressed={!profile.hideLastSeen} aria-label="Show when I was last online" onClick={() => patch({ hideLastSeen: !profile.hideLastSeen })} />
+        </div>
       </div>
       <div className="card">
         <h3>Blocked people</h3>
