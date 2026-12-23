@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { SwipeReply } from '../components/SwipeReply';
 import { errMsg } from '../lib/errors';
 import { Avatar } from '../components/Avatar';
@@ -60,7 +60,10 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     catch (e) { toast(e instanceof Error && e.message ? e.message : 'Photo not sent.'); }
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   }
-  const endRef = useRef<HTMLDivElement>(null);
+  // The conversation stays on its latest message unless the reader has scrolled up to older ones.
+  const listRef = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  const toEnd = () => { const el = listRef.current; if (el && atEnd.current) el.scrollTop = el.scrollHeight; };
   const [sel, setSel] = useState<string | null>(null);
   const { profile } = useAuth();
   const [editing, setEditing] = useState<string | null>(null);
@@ -133,7 +136,18 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const otherTyping = !!cur && typedAt > 0 && now - seenTyping.current.at < 5000 && !(curChat?.lastFrom === cur && curChat.lastAt >= typedAt);
   const curUnread = !!curChat && isUnread(curChat) && open;
   useEffect(() => { if (curUnread && curChat) markRead(curChat.id); }, [curUnread, curChat?.lastAt]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [msgs.length, cur]);
+  const hasRows = rows.length > 0;
+  useLayoutEffect(() => { atEnd.current = true; }, [cur, open]);
+  useLayoutEffect(() => {
+    if (msgs[msgs.length - 1]?.from === selfId) atEnd.current = true; // what I just sent is always shown
+    toEnd();
+  }, [cur, open, msgs.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // the keyboard, the reply bar or "is typing" shrink the list: keep the end in view
+    if (!listRef.current || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(toEnd);
+    watch.observe(listRef.current);
+    return () => watch.disconnect();
+  }, [hasRows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const inputRef = useRef<HTMLInputElement>(null);
   function startReply(m: Message, label: string) {
@@ -193,7 +207,9 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
           <button className="ib" style={{ marginLeft: 'auto' }} aria-label="Search in this conversation" onClick={() => setFind(find === null ? '' : null)}><Icon name="search" size={18} /></button>
         </div>
         {find !== null && <div style={{ padding: '8px 14px' }}><input className="input" autoFocus type="search" placeholder="Search in this conversation…" aria-label="Search in this conversation" value={find} onChange={e => setFind(e.target.value)} /></div>}
-        <div className="cm" aria-live="polite">
+        <div className="cm" aria-live="polite" ref={listRef}
+          onScroll={e => { const el = e.currentTarget; if (el.clientHeight) atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}
+          onLoadCapture={toEnd} onLoadedMetadataCapture={toEnd}>
           {msgs.length ? msgs.filter(m => !find?.trim() || (m.text ?? '').toLowerCase().includes(find.trim().toLowerCase())).map(m => {
             const mine = m.from === selfId;
             const counts: Record<string, number> = {};
@@ -224,7 +240,6 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
               </SwipeReply>
             );
           }) : <p className="sub" style={{ margin: 'auto' }}>No messages yet.</p>}
-          <div ref={endRef} />
         </div>
         {otherTyping && <div className="typing" aria-live="polite">{curPerson?.name ?? 'They'} is typing…</div>}
         {editing && <div className="rpv"><span>Editing message</span><button type="button" className="ib" aria-label="Cancel editing" onClick={() => { setEditing(null); setDraft(''); }}><Icon name="x" size={16} /></button></div>}
