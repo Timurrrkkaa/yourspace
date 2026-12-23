@@ -153,28 +153,32 @@ async function load(src: Source): Promise<RawItem[]> {
 
 // Aesthetic photos from Unsplash (UNSPLASH_ACCESS_KEY) and/or Pexels (PEXELS_API_KEY). Each photo credits its photographer
 // and links back to the provider. Photos are cached in memory for ~1 h per server instance to stay far below the free limits.
-// Several concrete subjects per topic (people doing things, not generic scenery). Each refresh uses the next one,
-// so a topic never shows the same kind of picture for long. Bump QUERY_VERSION after editing to refresh the cache.
-const QUERY_VERSION = 2;
+// Each topic rotates through a few art-directed looks: light, mood and composition rather than stock-style actions.
+// "topic:x" reads an Unsplash editorial topic instead of searching. Bump QUERY_VERSION after editing to refresh the cache.
+const QUERY_VERSION = 3;
 const PHOTO_QUERIES: Record<string, string[]> = {
-  Lifestyle: ['friends cooking together at home', 'cozy apartment interior', 'coffee shop morning', 'weekend picnic friends'],
-  Motivation: ['person training early morning', 'athlete determination', 'artist working in studio', 'student studying late at night'],
-  Business: ['team meeting creative office', 'entrepreneur working laptop cafe', 'small shop owner', 'designer sketching at desk'],
-  Technology: ['person using laptop code', 'electronics workshop', 'robotics engineer', 'modern gadgets on desk'],
-  Travel: ['old town street travel', 'train journey window', 'traveler exploring city', 'coastal village summer'],
-  Sports: ['runner in action', 'basketball game street', 'climbing gym', 'football training'],
-  Culture: ['art gallery visitors', 'live concert crowd', 'theatre stage performance', 'street art mural'],
-  Education: ['students in library', 'open books and notes', 'university lecture', 'science class experiment'],
-  Photography: ['photographer with camera', 'street photography city', 'film camera still life', 'portrait natural light'],
-  'Personal development': ['writing in journal', 'meditation at home', 'reading a book by window', 'yoga practice'],
-  Science: ['laboratory research microscope', 'telescope night sky', 'scientist at work', 'natural history museum'],
+  Lifestyle: ['aesthetic interior sunlight', 'slow morning linen coffee', 'cozy bedroom warm light', 'flowers on table shadow', 'summer picnic film'],
+  Motivation: ['mountain summit silhouette', 'runner golden hour silhouette', 'lone figure minimal architecture', 'surfer at sunrise'],
+  Business: ['minimal workspace natural light', 'modern office architecture', 'desk notebook shadow', 'topic:business-work'],
+  Technology: ['minimal tech setup dark', 'neon city night', 'futuristic architecture blue', 'vintage electronics still life'],
+  Travel: ['topic:travel', 'mediterranean street light', 'japan street evening', 'train window landscape film'],
+  Sports: ['tennis court aerial minimal', 'swimming pool lane aerial', 'basketball court sunset', 'skateboarding golden hour'],
+  Culture: ['museum gallery minimal', 'theatre red curtain', 'vinyl record moody', 'topic:architecture-interior'],
+  Education: ['old library architecture', 'open book window light', 'bookshop aesthetic', 'university hallway light'],
+  Photography: ['topic:street-photography', 'topic:film', '35mm film portrait', 'long shadows street minimal'],
+  'Personal development': ['journal morning light', 'calm sea minimal', 'reading by window soft light', 'forest path mist'],
+  Science: ['night sky stars landscape', 'macro water droplet leaf', 'observatory night', 'abstract light prism'],
 };
+const PER_REQUEST = 30;
+const KEEP_PER_TOPIC = 10;
+/** Stock-photo moments that do not fit the look of the Feed. */
+const UNWANTED = /\b(drink(ing|s)?\b.*\bwater|water bottle|mock-?up|logo|advertis\w*|screenshot|text that|sign that|banner|3d render|ai generated|covid|face mask)\b/i;
 const queryFor = (queries: string[], now = Date.now()) => queries[Math.floor(now / REFRESH_MS) % queries.length];
 /** Which result page to ask for: moves on once every query has had its turn. */
-const pageFor = (now = Date.now()) => 1 + (Math.floor(now / REFRESH_MS / 4) % 3);
+const pageFor = (now = Date.now()) => 1 + (Math.floor(now / REFRESH_MS / 5) % 3);
 
 interface PexelsPhoto { id: number; width: number; height: number; url: string; photographer: string; alt?: string; src: { large: string } }
-interface UnsplashPhoto { id: string; width: number; height: number; alt_description?: string | null; urls: { regular: string }; links: { html: string; download_location?: string }; user: { name: string; links?: { html?: string } } }
+interface UnsplashPhoto { id: string; width: number; height: number; alt_description?: string | null; likes?: number; premium?: boolean; plus?: boolean; urls: { regular: string }; links: { html: string; download_location?: string }; user: { name: string; links?: { html?: string } } }
 
 // Unsplash allows only 50 requests per hour in demo mode, and every refresh costs one request per category. Each
 // serverless instance has its own memory, so the photos are ALSO cached in Firestore (photoCache/unsplash) and
@@ -220,24 +224,46 @@ async function writeShared(s: Omit<Shared, 'updateTime'>, cond = ''): Promise<bo
   } catch { return false; }
 }
 
+/** Free photos only, best-liked first, one per photographer (no near-identical series), never the same photo twice. */
+function curate(list: UnsplashPhoto[], taken: Set<string>): UnsplashPhoto[] {
+  const authors = new Set<string>();
+  return [...list].sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0)).filter(p => {
+    const author = p.user?.links?.html ?? '';
+    if (!author.startsWith('https://') || !p.urls?.regular?.startsWith('https://images.unsplash.com/') || p.premium || p.plus) return false;
+    if (taken.has(p.id) || authors.has(author) || UNWANTED.test(p.alt_description ?? '')) return false;
+    taken.add(p.id); authors.add(author);
+    return true;
+  }).slice(0, KEEP_PER_TOPIC);
+}
+
 async function fetchUnsplash(key: string, page: number): Promise<{ items: RawItem[]; refused: boolean; calls: number; statuses: string }> {
-  const out: RawItem[] = [];
   let refused = false; let calls = 0; const seenStatus: Record<number, number> = {};
-  await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, queries]) => {
+  const headers = { authorization: `Client-ID ${key}`, 'accept-version': 'v1' };
+  const ask = async <T,>(path: string) => {
     calls++;
+    const r = await getJson<T>(`https://api.unsplash.com/${path}`, headers);
+    seenStatus[r.status] = (seenStatus[r.status] ?? 0) + 1;
+    if (r.status === 403 || r.status === 429) refused = true;
+    return r;
+  };
+  const search = async (q: string) => (await ask<{ results?: UnsplashPhoto[] }>(`search/photos?query=${encodeURIComponent(q)}&per_page=${PER_REQUEST}&page=${page}&content_filter=high`)).data?.results ?? [];
+  const found = await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, queries]) => {
     const q = queryFor(queries);
-    const { data: d, status } = await getJson<{ results?: UnsplashPhoto[] }>(`https://api.unsplash.com/search/photos?query=${encodeURIComponent(q)}&per_page=8&page=${page}&content_filter=high`, { authorization: `Client-ID ${key}`, 'accept-version': 'v1' });
-    seenStatus[status] = (seenStatus[status] ?? 0) + 1;
-    if (status === 403 || status === 429) refused = true;
-    for (const p of d?.results ?? []) {
-      const profile = p.user?.links?.html;
-      if (!p.urls?.regular?.startsWith('https://') || !profile?.startsWith('https://')) continue;
+    if (!q.startsWith('topic:')) return { cat, list: await search(q) };
+    const t = await ask<UnsplashPhoto[]>(`topics/${q.slice(6)}/photos?per_page=${PER_REQUEST}&page=${page}&order_by=popular`);
+    if (t.data?.length || refused) return { cat, list: t.data ?? [] };
+    return { cat, list: await search(queries.find(x => !x.startsWith('topic:')) ?? cat) }; // the topic is gone: search instead
+  }));
+  const out: RawItem[] = [];
+  const taken = new Set<string>();
+  for (const { cat, list } of found) {
+    for (const p of curate(list, taken)) {
       out.push({ id: `un${p.id}`, title: (p.alt_description || '').trim().slice(0, 90) || `${cat} inspiration`, cat, source: `Photo by ${p.user.name.slice(0, 40)} / Unsplash`,
         // Unsplash rule: credit Unsplash + the photographer, linking to the photographer's Unsplash profile.
-        url: `${profile}?utm_source=yourspace&utm_medium=referral`, img: p.urls.regular, summary: '', date: '', kind: 'i', ratio: ratioOf(p.width, p.height),
+        url: `${p.user.links!.html}?utm_source=yourspace&utm_medium=referral`, img: p.urls.regular, summary: '', date: '', kind: 'i', ratio: ratioOf(p.width, p.height),
         dl: p.links.download_location?.startsWith('https://api.unsplash.com/') ? p.links.download_location : undefined });
     }
-  }));
+  }
   return { items: out, refused, calls, statuses: Object.entries(seenStatus).map(([k, v]) => `${k}x${v}`).join(' ') };
 }
 
@@ -281,7 +307,7 @@ async function loadPexels(key: string): Promise<RawItem[]> {
   const out: RawItem[] = [];
   await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, queries]) => {
     const q = queryFor(queries);
-    const { data: d } = await getJson<{ photos?: PexelsPhoto[] }>(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=8&page=${page}`, { authorization: key });
+    const { data: d } = await getJson<{ photos?: PexelsPhoto[] }>(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q.replace(/^topic:/, ''))}&per_page=8&page=${page}`, { authorization: key });
     for (const p of d?.photos ?? []) {
       if (!p.src?.large?.startsWith('https://') || !p.url?.startsWith('https://')) continue;
       out.push({ id: `px${p.id}`, title: (p.alt || '').trim().slice(0, 90) || `${cat} inspiration`, cat, source: `Photo by ${p.photographer.slice(0, 40)} / Pexels`,
