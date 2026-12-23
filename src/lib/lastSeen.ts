@@ -1,47 +1,58 @@
-// "Last seen": lastSeen/{uid} = { at }. Only friends of that person can read it (firestore.rules), and when the person
-// hides it nothing is stored at all.
+// "Last seen": lastSeen/{uid} = { at, on }. `on` is true while the app is on screen and false once you leave, so closing
+// the tab or logging out shows at once. Only friends can read it (firestore.rules); when hidden nothing is stored.
 import { useEffect, useState } from 'react';
 import { deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
 
 const EVERY = 60_000;
+/** If the "I left" signal never arrives (battery died, network lost), "online" expires on its own after this. */
+const STALE = EVERY * 1.7;
+
+const write = (uid: string, on: boolean) => setDoc(doc(db, 'lastSeen', uid), { at: serverTimestamp(), on }).catch(() => {});
+
+/** Call before signing out: afterwards the rules no longer allow the write. Never blocks for long. */
+export const markOffline = (uid: string) => Promise.race([write(uid, false), new Promise<void>(r => setTimeout(r, 1500))]);
 
 /** Records that you are here while the app is on screen. Returns the cleanup. */
 export function trackLastSeen(uid: string, hidden: boolean): () => void {
-  const ref = doc(db, 'lastSeen', uid);
-  if (hidden) { void deleteDoc(ref).catch(() => {}); return () => {}; }
-  let last = 0;
-  const write = (force = false) => {
-    if (!force && Date.now() - last < 20_000) return;
-    last = Date.now();
-    setDoc(ref, { at: serverTimestamp() }).catch(() => {});
-  };
-  const onShow = () => write(document.visibilityState === 'hidden'); // also note the moment you leave
-  if (document.visibilityState === 'visible') write();
-  const timer = window.setInterval(() => { if (document.visibilityState === 'visible') write(); }, EVERY);
-  document.addEventListener('visibilitychange', onShow);
-  window.addEventListener('focus', onShow);
+  if (hidden) { void deleteDoc(doc(db, 'lastSeen', uid)).catch(() => {}); return () => {}; }
+  const visible = () => document.visibilityState === 'visible';
+  let here = visible();
+  if (here) void write(uid, true);
+  const sync = (next: boolean) => { if (next !== here) { here = next; void write(uid, next); } };
+  const onVisibility = () => sync(visible());
+  const onLeave = () => sync(false);
+  const timer = window.setInterval(() => { if (visible()) { here = true; void write(uid, true); } }, EVERY);
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pagehide', onLeave);
+  window.addEventListener('pageshow', onVisibility);
   return () => {
     window.clearInterval(timer);
-    document.removeEventListener('visibilitychange', onShow);
-    window.removeEventListener('focus', onShow);
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pagehide', onLeave);
+    window.removeEventListener('pageshow', onVisibility);
   };
 }
 
+export interface Seen { at: number; on: boolean }
+
 /** When that person was last here, or null if unknown, hidden or not shared with you. */
-export function useLastSeen(uid: string | null): number | null {
-  const [seen, setSeen] = useState<{ uid: string; at: number } | null>(null);
+export function useLastSeen(uid: string | null): Seen | null {
+  const [seen, setSeen] = useState<(Seen & { uid: string }) | null>(null);
   useEffect(() => {
     if (!uid) return;
     return onSnapshot(doc(db, 'lastSeen', uid),
-      s => { const at = s.data({ serverTimestamps: 'estimate' })?.at as Timestamp | undefined; setSeen(at?.toMillis ? { uid, at: at.toMillis() } : null); },
+      s => {
+        const d = s.data({ serverTimestamps: 'estimate' }) as { at?: Timestamp; on?: boolean } | undefined;
+        setSeen(d?.at?.toMillis ? { uid, at: d.at.toMillis(), on: d.on === true } : null);
+      },
       () => setSeen(null));
   }, [uid]);
-  return seen && seen.uid === uid ? seen.at : null;
+  return seen && seen.uid === uid ? seen : null;
 }
 
-export function lastSeenText(at: number, now = Date.now()): string {
-  if (now - at < EVERY * 2.5) return 'online';
+export function lastSeenText({ at, on }: Seen, now = Date.now()): string {
+  if (on && now - at < STALE) return 'online';
   const d = new Date(at);
   const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const day = d.toDateString();

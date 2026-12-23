@@ -109,7 +109,8 @@ service cloud.firestore {
                 && request.auth.uid in owner().get('friends', [])
                 && !(request.auth.uid in owner().get('blocked', []))));
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time
+        && request.resource.data.keys().hasOnly(['at', 'on']) && request.resource.data.at == request.time
+        && request.resource.data.get('on', false) is bool
         && owner().get('hideLastSeen', false) != true;
       allow delete: if request.auth != null && request.auth.uid == uid;
     }

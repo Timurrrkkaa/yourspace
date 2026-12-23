@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { markOffline } from '../lib/lastSeen';
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { arrayRemove, arrayUnion, doc, FieldPath, increment, onSnapshot, updateDoc } from 'firebase/firestore';
 import { setPostLike } from '../lib/social';
@@ -90,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const on = has(profile?.interests ?? [], cat);
       await updateDoc(ref(), 'interests', on ? arrayRemove(cat) : arrayUnion(cat));
     },
-    logout: () => signOut(auth),
+    logout: async () => { if (auth.currentUser) await markOffline(auth.currentUser.uid); await signOut(auth); },
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
