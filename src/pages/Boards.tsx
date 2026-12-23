@@ -301,7 +301,7 @@ function BoardDetail({ board }: { board: Board }) {
   const { user } = useAuth();
   const { pins, loading } = usePins(board.id);
   const toast = useToast();
-  const [modal, setModal] = useState<'edit' | 'add' | 'delete' | 'invite' | 'leave' | null>(null);
+  const [modal, setModal] = useState<'menu' | 'edit' | 'add' | 'delete' | 'invite' | 'leave' | null>(null);
   const isOwner = board.ownerId === user?.uid;
   const owner = useFriends(isOwner ? [] : [board.ownerId])?.[0];
   const crew = board.collaborators?.length ?? 0;
@@ -309,24 +309,18 @@ function BoardDetail({ board }: { board: Board }) {
 
   return (
     <>
-      <button className="btn sm ghost" onClick={() => go('boards')} style={{ marginBottom: 14 }}><Icon name="back" size={16} /> All boards</button>
-      <header className="hd">
-        <div style={{ maxWidth: 640 }}>
-          <div className="row" style={{ gap: 8, marginBottom: 8 }}>
-            <span className="proto">{visIcon(board.visibility)} {board.visibility}</span>
-            {(crew > 0 || !isOwner) && <span className="proto"><Icon name="users" size={13} /> {isOwner ? `shared with ${crew} friend${crew === 1 ? '' : 's'}` : `shared by ${owner ? '@' + owner.username : 'a friend'}`}</span>}
-          </div>
-          <h1>{board.name}</h1>
-          {board.description && <p className="sub" style={{ marginTop: 8, fontSize: 15 }}>{board.description}</p>}
+      <div className="navrow">
+        <button className="backlnk" onClick={() => go('boards')}><Icon name="back" size={20} /> Boards</button>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="tool" aria-label="Share board" onClick={async () => { if (board.visibility !== 'public') { toast('Make the board public (Edit) to share a link.'); return; } const url = `${window.location.origin}/#boards/${board.id}`; try { if (navigator.share) await navigator.share({ title: board.name, url }); else { await navigator.clipboard.writeText(url); toast('Link copied'); } } catch { /* cancelled */ } }}><Icon name="share" /></button>
+          <button className="tool" aria-label="More board actions" onClick={() => setModal('menu')}><Icon name="more" /></button>
+          <button className="tool pri" aria-label="Add item" onClick={() => setModal('add')}><Icon name="plus" /></button>
         </div>
-        <div className="row wrap">
-          <button className="btn pri" onClick={() => setModal('add')}><Icon name="plus" size={18} /> Add item</button>
-          <button className="btn" onClick={async () => { if (board.visibility !== 'public') { toast('Make the board public (Edit) to share a link.'); return; } const url = `${window.location.origin}/#boards/${board.id}`; try { if (navigator.share) await navigator.share({ title: board.name, url }); else { await navigator.clipboard.writeText(url); toast('Link copied'); } } catch { /* cancelled */ } }}><Icon name="share" size={16} /> Share</button>
-          {isOwner && <button className="btn" onClick={() => setModal('invite')}><Icon name="users" size={16} /> Invite</button>}
-          {isOwner && <button className="btn" onClick={() => setModal('edit')}><Icon name="edit" size={16} /> Edit</button>}
-          {isOwner && <button className="ib" style={{ color: 'var(--danger)' }} aria-label="Delete board" onClick={() => setModal('delete')}><Icon name="trash" /></button>}
-          {!isOwner && <button className="btn ghost" onClick={() => setModal('leave')}>Leave board</button>}
-        </div>
+      </div>
+      <header className="title">
+        <h1>{board.name}</h1>
+        <p className="meta">{visIcon(board.visibility)} {board.visibility === 'public' ? 'Public' : 'Private'} · {board.pinCount} item{board.pinCount === 1 ? '' : 's'}{isOwner ? (crew > 0 ? ` · shared with ${crew} friend${crew === 1 ? '' : 's'}` : '') : ` · shared by ${owner ? '@' + owner.username : 'a friend'}`}</p>
+        {board.description && <p className="desc">{board.description}</p>}
       </header>
 
       {loading ? <p className="sub">Loading…</p> : pins.length ? (
@@ -340,6 +334,16 @@ function BoardDetail({ board }: { board: Board }) {
         </div>
       )}
 
+      {modal === 'menu' && (
+        <Modal title={board.name} onClose={() => setModal(null)}>
+          <div className="group">
+            {isOwner && <button onClick={() => setModal('invite')}><Icon name="users" /> Invite friends</button>}
+            {isOwner && <button onClick={() => setModal('edit')}><Icon name="edit" /> Edit board</button>}
+            {isOwner && <button className="bad" onClick={() => setModal('delete')}><Icon name="trash" /> Delete board</button>}
+            {!isOwner && <button className="bad" onClick={() => setModal('leave')}><Icon name="ban" /> Leave board</button>}
+          </div>
+        </Modal>
+      )}
       {modal === 'edit' && <BoardForm board={board} onClose={() => setModal(null)} />}
       {modal === 'invite' && <InviteModal board={board} onClose={() => setModal(null)} />}
       {modal === 'leave' && (
@@ -394,28 +398,26 @@ export function Boards({ id }: { id?: string }) {
 
   return (
     <>
-      <header className="hd">
-        <div><h1>Boards</h1></div>
-        <button className="btn pri" onClick={() => setCreating(true)}><Icon name="plus" size={18} /> New board</button>
+      <header className="largehd">
+        <h1>Boards</h1>
+        <button className="tool pri" aria-label="New board" onClick={() => setCreating(true)}><Icon name="plus" /></button>
       </header>
       {!ready && <SkeletonCards n={4} ratio={0.8} />}
       {ready && boards.length === 0 && (
         <div className="card" style={{ marginBottom: 16 }}>
           <h3>Start with a few boards</h3>
           <p className="sub" style={{ margin: '6px 0 12px' }}>We can create private boards from your interests, so you can start saving right away. You can rename or delete them anytime.</p>
-          <button className="btn pri" disabled={starting} onClick={async () => { if (!user) return; setStarting(true); try { await createStarterBoards(user.uid, profile?.interests ?? []); } catch (e) { toast(errMsg(e, 'Could not create the boards. Please try again.')); } finally { setStarting(false); } }}>Create starter boards</button>
+          <button className="btn pri" disabled={starting} onClick={async () => { if (!user) return; setStarting(true); try { await createStarterBoards(user.uid, profile?.interests ?? []); } catch (e) { toast(errMsg(e, 'Could not create the boards. Please try again.')); } finally { setStarting(false); } }}>Create starter boards</button>{' '}
+          <button className="btn" onClick={() => setCreating(true)}>Create my own</button>
         </div>
       )}
       <div className="bgrid">
         {boards.map(b => (
           <button key={b.id} className="bc" aria-label={`Open board ${b.name}`} onClick={() => go('boards', b.id)}>
             <div className="cv"><img src={coverSrc(b.cover)} alt="" /><span className="t">{b.name}</span></div>
-            <div className="m"><span>{b.pinCount} item{b.pinCount === 1 ? '' : 's'}{b.ownerId !== user?.uid ? ' · shared with you' : (b.collaborators?.length ? ' · shared' : '')}</span><span className="row" style={{ gap: 6 }}>{visIcon(b.visibility)} {b.visibility}</span></div>
+            <div className="m"><span>{visIcon(b.visibility)} {b.pinCount} item{b.pinCount === 1 ? '' : 's'}{b.ownerId !== user?.uid ? ' · shared with you' : (b.collaborators?.length ? ' · shared' : '')}</span></div>
           </button>
         ))}
-        <button className="newb" onClick={() => setCreating(true)}>
-          <span style={{ textAlign: 'center' }}><Icon name="plus" size={30} /><br /><b>Create a board</b><br /><span className="sub">No friends needed</span></span>
-        </button>
       </div>
       {creating && <BoardForm onClose={() => setCreating(false)} />}
     </>

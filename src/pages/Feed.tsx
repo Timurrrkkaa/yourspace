@@ -83,20 +83,20 @@ export function Feed() {
 
   return (
     <>
-      <header className="hd">
-        <div><h1>Feed</h1></div>
-        <div className="row">
-          <button className="btn pri" onClick={() => setPosting(true)}><Icon name="plus" size={16} /> Post</button>
-          <button className="btn" onClick={() => setCustom(true)}><Icon name="sliders" size={16} /> Customize</button>
+      <header className="largehd">
+        <h1>Feed</h1>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="tool" aria-label="Customize your Feed" onClick={() => setCustom(true)}><Icon name="sliders" /></button>
+          <button className="tool pri" aria-label="Post a photo" onClick={() => setPosting(true)}><Icon name="plus" /></button>
         </div>
       </header>
-      <div className="tabs" role="tablist" aria-label="Feed view">
+      <div className="seg views" role="tablist" aria-label="Feed view">
         {([['foryou', 'For you'], ['friends', 'Friends'], ['explore', 'Explore']] as const).map(([v, label]) => (
-          <button key={v} type="button" className="tab" role="tab" aria-selected={view === v} onClick={() => setView(v)}>{label}</button>
+          <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}>{label}</button>
         ))}
       </div>
       {view === 'explore' ? <Explore ui={ui} /> : <>
-      <div className="row wrap" style={{ marginBottom: 12 }}>
+      <div className="feedsearch">
         <div className="search">
           <span aria-hidden="true"><Icon name="search" size={18} /></span>
           <input className="input" type="search" placeholder="Search the feed" aria-label="Search the feed" value={q} onChange={e => setQ(e.target.value)} />

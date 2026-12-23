@@ -140,7 +140,7 @@ export function Profile() {
   const saved = profile.bookmarks.map(id => news.byId(id) ?? posts.byId(id)).filter((x): x is FeedItem => !!x);
   const mine = posts.items.filter(i => i.authorId === user.uid);
   const friends = profile.friends.map(id => people[id]).filter(Boolean);
-  const tabs = [['photos', 'My photos'], ['boards', 'Public boards'], ['saved', 'Saved'], ['friends', `Friends (${profile.friends.length})`]] as const;
+  const tabs = [['photos', 'Photos'], ['boards', 'Boards'], ['saved', 'Saved'], ['friends', 'Friends']] as const;
 
   // Everything about the account lives behind the three lines, away from the profile itself.
   if (settings) return (
@@ -201,22 +201,20 @@ export function Profile() {
 
   return (
     <>
-      <div className="row" style={{ justifyContent: 'flex-end', marginBottom: 4 }}>
-        <button className="ib menubtn" aria-label="Settings" onClick={() => go('profile', 'settings')}><Icon name="menu" size={24} /></button>
+      <div className="navrow" style={{ justifyContent: 'flex-end' }}>
+        <button className="tool" aria-label="Settings" onClick={() => go('profile', 'settings')}><Icon name="menu" /></button>
       </div>
-      <div className="ph">
-        <Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={96} />
-        <div className="grow" style={{ minWidth: 240 }}>
-          <h1>{profile.name}</h1>
-          <p className="sub">@{profile.username}{profile.private ? ' · private' : ''}</p>
-          {profile.bio && <p style={{ marginTop: 14, maxWidth: 520, fontSize: 17 }}>{profile.bio}</p>}
-          <p className="interests">{profile.interests.join('  ·  ')}</p>
-        </div>
+      <div className="me">
+        <Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={104} />
+        <h1>{profile.name}</h1>
+        <p className="sub">@{profile.username}{profile.private ? ' · private' : ''}</p>
+        {profile.bio && <p className="bio">{profile.bio}</p>}
+        <p className="interests">{profile.interests.join('  ·  ')}</p>
         <button className="btn" onClick={() => setModal('edit')}><Icon name="edit" size={16} /> Edit profile</button>
       </div>
 
-      <div className="tabs" role="tablist">
-        {tabs.map(([k, l]) => <button key={k} className="tab" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
+      <div className="seg views" role="tablist" aria-label="Profile content">
+        {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
       </div>
 
       {tab === 'boards' && (pub.length ? (

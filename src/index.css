@@ -106,7 +106,7 @@ svg{flex:none}
 
 /* ---------- surfaces ---------- */
 .card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:22px}
-.empty{text-align:center;color:var(--mu);padding:56px 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.empty{text-align:center;color:var(--mu);padding:56px 20px}
 .empty h3{color:var(--tx);font-size:18px}
 .glass,.bottom,.md,.mact,.toast{background:var(--glass);border:1px solid var(--glass-brd);box-shadow:inset 0 1px 0 var(--glass-hi),var(--shadow);backdrop-filter:blur(28px) saturate(170%);-webkit-backdrop-filter:blur(28px) saturate(170%)}
 
@@ -141,7 +141,7 @@ span.chip.on{background:transparent;color:var(--mu);border-color:var(--line2);cu
 .tab[aria-selected=true]{color:var(--tx);border-color:var(--ac);font-weight:600}
 .seg{display:flex;gap:4px;padding:4px;background:var(--s2);border-radius:var(--r)}
 .seg button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 10px;border-radius:var(--r-s);color:var(--mu);font-size:13px;font-weight:500}
-.seg button[aria-pressed=true]{background:var(--s1);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.seg button[aria-pressed=true],.seg button[aria-selected=true]{background:var(--s1);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .input,.select,.ta{width:100%;background:var(--s1);border:1px solid var(--line2);border-radius:10px;padding:10px 13px;outline:none;transition:border-color var(--fast),box-shadow var(--fast)}
 .input::placeholder,.ta::placeholder{color:var(--dim)}
 .input:focus,.select:focus,.ta:focus{border-color:var(--ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 20%,transparent)}
@@ -280,7 +280,6 @@ label.f{display:block;font-size:13px;font-weight:500;color:var(--mu);margin:16px
 @media(min-width:861px){.pick img{aspect-ratio:16/9}}
 
 /* ---------- Profile ---------- */
-.menubtn{min-width:44px;min-height:44px;display:grid;place-items:center}
 .settings{max-width:640px;margin:0 auto;display:grid;gap:16px}
 .settings h1{font-size:30px}
 .settings>.row{margin-bottom:8px!important}
@@ -427,3 +426,36 @@ label.f{display:block;font-size:13px;font-weight:500;color:var(--mu);margin:16px
 @keyframes sp-draw{to{stroke-dashoffset:0}}
 @keyframes sp-write{to{clip-path:inset(-20% 0 -20% 0)}}
 @media(prefers-reduced-motion:reduce){.splash .ln{stroke-dashoffset:0;animation:none}.splash .dot{animation:none}.splash-word span{clip-path:none;animation:none}}
+
+/* ---------- Boards, Feed, Profile: large title, round tools, segmented views (Apple HIG) ---------- */
+.largehd{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:var(--sp-4)}
+.largehd h1{font-size:clamp(34px,5vw,44px);letter-spacing:-.035em}
+.tool{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--s2);color:var(--tx);transition:background var(--fast),transform var(--fast)}
+.tool:hover{background:var(--s3)}
+.tool:active{transform:scale(.94)}
+.tool.pri{background:var(--ac);color:var(--on)}
+.navrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.backlnk{display:flex;align-items:center;gap:2px;min-height:44px;margin-left:-6px;color:var(--ac2);font-size:16px;font-weight:500}
+.title{margin-bottom:var(--sp-5)}
+.title h1{font-size:clamp(30px,5vw,40px);letter-spacing:-.03em;overflow-wrap:anywhere}
+.title .meta{margin-top:6px;color:var(--mu);font-size:14px}
+.title .meta svg,.bc .m svg{display:inline;vertical-align:-2px;margin-right:2px}
+.title .desc{margin-top:10px;max-width:600px}
+.views{max-width:520px;margin:0 auto var(--sp-4)}
+.views button{min-height:36px;padding-inline:6px}
+@media(pointer:coarse){.views button{min-height:44px}}
+.group{display:grid;margin-top:14px;border-radius:var(--r);background:var(--s2);overflow:hidden}
+.group button{display:flex;align-items:center;gap:14px;min-height:52px;padding:0 16px;text-align:left;font-size:16px}
+.group button+button{border-top:1px solid var(--line)}
+.group button:hover{background:var(--s3)}
+.group .bad{color:var(--danger)}
+.bc .cv img{aspect-ratio:1}
+.bc .t{margin-top:8px}
+.me{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:var(--sp-6)}
+.me h1{margin-top:12px;font-size:clamp(28px,5vw,36px);letter-spacing:-.03em;overflow-wrap:anywhere;max-width:100%}
+.me .bio{margin-top:12px;max-width:460px;overflow-wrap:anywhere}
+.me .interests{margin-top:8px;color:var(--mu);font-size:14px}
+.me .btn{margin-top:16px}
+@media(max-width:560px){.mc .acts [aria-label=Share]{display:none}}
+.feedsearch{max-width:520px;margin:0 auto 12px}.feedsearch .search{width:100%;max-width:none}
+:root[data-theme=dark] .seg button[aria-pressed=true],:root[data-theme=dark] .seg button[aria-selected=true]{background:var(--s3)}
