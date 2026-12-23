@@ -146,8 +146,8 @@ export function Profile() {
   // Everything about the account lives behind the three lines, away from the profile itself.
   if (settings) return (
     <div className="settings">
-      <div className="row" style={{ marginBottom: 24 }}>
-        <button className="ib" aria-label="Back to profile" onClick={() => go('profile')}><Icon name="back" /></button>
+      <div>
+        <button className="backlnk" onClick={() => go('profile')}><Icon name="back" size={20} /> Profile</button>
         <h1>Settings</h1>
       </div>
 
