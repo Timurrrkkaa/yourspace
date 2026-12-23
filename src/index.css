@@ -277,11 +277,20 @@ label.f{display:block;font-size:13px;font-weight:500;color:var(--mu);margin:16px
 .briefs summary b{display:block;font-size:16px;line-height:1.35;letter-spacing:-.012em}
 .briefs details[open] .chev{transform:rotate(90deg)}
 .briefs .more{padding:0 0 18px;animation:in .2s ease both}
-.pick{margin-top:14px}
-.pick .pic{display:block;width:100%;margin-bottom:14px}
-.pick img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--r-l);background:var(--s3)}
-.pick h3{font-size:20px;letter-spacing:-.02em;margin:2px 0 6px}
-@media(min-width:861px){.pick img{aspect-ratio:16/9}}
+.disc{margin-top:14px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--s1);overflow:hidden;animation:fade .25s ease}
+.disc-img{display:block;width:100%}
+.disc-img img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--s3)}
+.disc-body{padding:14px 18px 18px;overflow-wrap:anywhere}
+.disc-more{width:44px;height:44px;display:grid;place-items:center;margin:-8px -10px -4px 0}
+.disc h3{font-size:clamp(19px,2.6vw,23px);line-height:1.25;letter-spacing:-.022em}
+.disc-sum{margin-top:8px;color:var(--mu);font-size:15px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.disc-why{display:flex;align-items:flex-start;gap:6px;margin-top:14px;font-size:13px;color:var(--mu)}
+.disc-why svg{flex:none;margin-top:3px;color:var(--ac2)}
+.disc .srcline{margin-top:4px}
+.disc-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.disc-acts .btn{min-height:44px;flex:1 1 130px;justify-content:center}
+.empty-disc{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:18px}
+.disc-feed{display:block;min-height:44px;margin-top:4px;text-decoration:none}
 
 /* ---------- Profile ---------- */
 .settings{max-width:640px;margin:0 auto;display:grid;gap:16px}

@@ -4,7 +4,7 @@ import { db } from '../lib/firebase';
 import { MOTIF } from '../data/feed';
 import type { Category, FeedItem } from '../types';
 
-interface PostsCtx { error: string; items: FeedItem[]; byId: (id: string) => FeedItem | undefined; reload: () => void }
+interface PostsCtx { ready: boolean; error: string; items: FeedItem[]; byId: (id: string) => FeedItem | undefined; reload: () => void }
 const Ctx = createContext<PostsCtx>(null as unknown as PostsCtx);
 export const usePosts = () => useContext(Ctx);
 export const postIdOf = (itemId: string) => itemId.replace(/^post_/, '');
@@ -13,6 +13,7 @@ export function PostsProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<FeedItem[]>([]);
   const [tick, setTick] = useState(0);
   const [error, setError] = useState('');
+  const [ready, setReady] = useState(false); // the first load has finished, well or not
 
   useEffect(() => {
     let off = false;
@@ -32,11 +33,12 @@ export function PostsProvider({ children }: { children: ReactNode }) {
           return [it];
         }));
       })
-      .catch(e => { console.error('posts', e); if (!off) setError(e?.code === 'permission-denied' ? 'permission-denied' : 'failed'); });
+      .catch(e => { console.error('posts', e); if (!off) setError(e?.code === 'permission-denied' ? 'permission-denied' : 'failed'); })
+      .finally(() => { if (!off) setReady(true); });
     return () => { off = true; };
   }, [tick]);
 
   const reload = useCallback(() => setTick(t => t + 1), []);
-  const value = useMemo<PostsCtx>(() => ({ error, items, byId: id => items.find(i => i.id === id), reload }), [items, error, reload]);
+  const value = useMemo<PostsCtx>(() => ({ ready, error, items, byId: id => items.find(i => i.id === id), reload }), [ready, items, error, reload]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -38,6 +38,10 @@ export const personalisationOn = () => { try { return localStorage.getItem('ys.p
 export const setPersonalisation = (on: boolean) => { try { localStorage.setItem('ys.personal', on ? '1' : '0'); } catch { /* ignore */ } };
 export const forgetTaste = (uid: string) => { try { localStorage.removeItem(key(uid)); } catch { /* ignore */ } };
 
+/** For "Undo": what was learned, exactly as it was. */
+export const snapshotTaste = (uid: string) => { try { return localStorage.getItem(key(uid)) ?? '{}'; } catch { return '{}'; } };
+export const restoreTaste = (uid: string, raw: string) => { try { localStorage.setItem(key(uid), raw); } catch { /* ignore */ } };
+
 export function learn(uid: string | undefined, signal: Signal, item: FeedItem) {
   if (!uid || !personalisationOn()) return;
   const t = readTaste(uid);

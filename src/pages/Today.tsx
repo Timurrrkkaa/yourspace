@@ -1,15 +1,13 @@
-import { useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNews, type WorldItem } from '../context/NewsContext';
 import { Avatar } from '../components/Avatar';
+import { DailyDiscovery } from '../components/DailyDiscovery';
 import { GetStarted } from '../components/GetStarted';
 import { WeatherStrip } from '../components/WeatherStrip';
 import { YourDay } from '../components/YourDay';
-import { ago, itemArt, useItemUI } from '../components/feed';
-import { rankFeed, readTaste, whyShown } from '../lib/rank';
+import { ago } from '../components/feed';
 import { hash } from '../lib/hash';
 import { go } from '../lib/router';
-import type { FeedItem, UserDoc } from '../types';
 
 const LINES = [
   'Take it one thing at a time.',
@@ -20,21 +18,6 @@ const LINES = [
   'Make a little room for yourself.',
   'Small steps still count.',
 ];
-
-/** One recommendation a day: chosen once, then it stays put until tomorrow. */
-function pickDiscovery(items: FeedItem[], profile: UserDoc, skip: Set<string>): FeedItem | undefined {
-  const key = `ys.discovery.${profile.uid}`;
-  const day = new Date().toDateString();
-  const pool = items.filter(i => !skip.has(i.id) && !profile.hidden.includes(i.id) && (i.img || i.summary));
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as { day?: string; id?: string };
-    const same = saved.day === day ? pool.find(i => i.id === saved.id) : undefined;
-    if (same) return same;
-  } catch { /* pick again */ }
-  const best = rankFeed(pool, profile, readTaste(profile.uid), false)[0];
-  if (best) try { localStorage.setItem(key, JSON.stringify({ day, id: best.id })); } catch { /* ignore */ }
-  return best;
-}
 
 function Why({ n }: { n: WorldItem }) {
   if (!n.why) return null;
@@ -47,13 +30,7 @@ const Source = ({ n }: { n: WorldItem }) => (
 export function Today() {
   const { profile, patch } = useAuth();
   const news = useNews();
-  const ui = useItemUI();
 
-  const pick = useMemo(
-    () => (profile ? pickDiscovery(news.items, profile, new Set(news.world.map(w => w.id))) : undefined),
-    // Liking or saving must not swap today's pick.
-    [news.items, news.world, profile?.uid, profile?.hidden.length], // eslint-disable-line react-hooks/exhaustive-deps
-  );
   if (!profile) return null;
 
   const now = new Date();
@@ -108,25 +85,9 @@ export function Today() {
         </div>
       </section>
 
-      {pick && (
-        <section className="sec" aria-label="Daily discovery">
-          <h2>Daily discovery</h2>
-          <article className="pick">
-            <button className="pic" onClick={() => ui.open(pick)} aria-label={`Open ${pick.title}`}><img src={itemArt(pick, 700)} alt="" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} /></button>
-            <p className="eyebrow">{pick.cat}</p>
-            <h3>{pick.title}</h3>
-            <p className="sub">{whyShown(pick, profile, readTaste(profile.uid))}</p>
-            <div className="row" style={{ marginTop: 14 }}>
-              <button className="btn pri" onClick={() => ui.open(pick)}>Open</button>
-              <button className="btn" onClick={() => ui.save(pick)}>Save</button>
-              <button className="lnk" style={{ marginLeft: 'auto', textDecoration: 'none', padding: '10px 0' }} onClick={() => go('feed')}>More in Feed</button>
-            </div>
-          </article>
-        </section>
-      )}
+      <DailyDiscovery />
 
       <GetStarted />
-      {ui.modals}
     </div>
   );
 }

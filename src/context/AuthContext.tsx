@@ -17,6 +17,7 @@ interface AuthCtx {
   toggleBookmark: (id: string) => Promise<void>;
   hideItem: (id: string) => Promise<void>;
   notInterested: (item: FeedItem) => Promise<void>;
+  undoNotInterested: (item: FeedItem) => Promise<void>;
   toggleInterest: (cat: Category) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -87,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     hideItem: id => updateDoc(ref(), 'hidden', arrayUnion(id)),
     notInterested: item => updateDoc(ref(), 'hidden', arrayUnion(item.id), new FieldPath('catAdj', item.cat), increment(-1.5)),
+    undoNotInterested: item => updateDoc(ref(), 'hidden', arrayRemove(item.id), new FieldPath('catAdj', item.cat), increment(1.5)),
     toggleInterest: async cat => {
       const on = has(profile?.interests ?? [], cat);
       await updateDoc(ref(), 'interests', on ? arrayRemove(cat) : arrayUnion(cat));
