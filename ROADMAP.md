@@ -16,3 +16,10 @@
 ## Other
 - Voice messages are enabled with VITE_VOICE=1 and GROQ_API_KEY; enable Zero Data Retention in the Groq console.
 - Board item comments and message edits are not moderated by OpenAI (only friends/collaborators can write them); review if the app opens up.
+
+## Later features (noted on 2026-12-23)
+- Publish the latest firestore.rules in Firebase, then test them with two accounts: chats, private boards, last seen.
+- Group chats.
+- Reminders with a time, not only a date (first check that an on-time notification is possible on free services).
+- French and Russian versions of the app.
+- Decided against: 24-hour stories (we do not want to copy Instagram).
