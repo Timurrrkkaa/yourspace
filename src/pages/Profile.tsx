@@ -9,6 +9,7 @@ import { useBoards } from '../context/BoardsContext';
 import { usePrefs } from '../context/PrefsContext';
 import { useToast } from '../context/ToastContext';
 import { Avatar } from '../components/Avatar';
+import { BoardCover } from '../components/BoardCover';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { FeedCard, useItemUI } from '../components/feed';
@@ -20,7 +21,6 @@ import { isAdmin } from '../lib/admin';
 import { deletePost, deleteUserLeftovers, deleteUserPosts } from '../lib/posts';
 import { CITIES, cityName } from '../lib/weather';
 import { CityPicker } from '../components/CityPicker';
-import { coverSrc } from '../lib/cover';
 import { readImage } from '../lib/image';
 import { approveAvatar } from '../lib/photo';
 import { deleteUserBoards } from '../lib/boards';
@@ -205,7 +205,7 @@ export function Profile() {
       <div className="navrow" style={{ justifyContent: 'flex-end' }}>
         <button className="tool" aria-label="Settings" onClick={() => go('profile', 'settings')}><Icon name="menu" /></button>
       </div>
-      <div className="me">
+      <div className="phead">
         <Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={104} />
         <h1>{profile.name}</h1>
         <p className="sub">@{profile.username}{profile.private ? ' · private' : ''}</p>
@@ -219,7 +219,7 @@ export function Profile() {
       {tab === 'boards' && (pub.length ? (
         <div className="bgrid">{pub.map(b => (
           <button key={b.id} className="bc" onClick={() => go('boards', b.id)}>
-            <div className="cv"><img src={coverSrc(b.cover)} alt="" /><span className="t">{b.name}</span></div>
+            <div className="cv"><BoardCover board={b} /><span className="t">{b.name}</span></div>
             <div className="m"><span>{b.pinCount} items</span><span className="row" style={{ gap: 6 }}><Icon name="globe" size={14} /> public</span></div>
           </button>
         ))}</div>

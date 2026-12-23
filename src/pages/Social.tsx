@@ -161,19 +161,22 @@ export function Social() {
 
   return (
     <>
-      <header className="hd">
-        <div><h1>Social</h1></div>
-        {tab !== 'messages' && (
+      <header className="largehd">
+        <h1>Social</h1>
+        <button className="tool pri" aria-label="Invite a friend" onClick={() => void inviteFriend(profile.username, toast)}><Icon name="uplus" /></button>
+      </header>
+      <div className="views"><GlassTabs label="Social sections" value={tab} onChange={setTab} options={tabs} /></div>
+
+      {tab !== 'messages' && (
+        <div className="feedsearch">
           <div className="search">
             <span aria-hidden="true"><Icon name="search" size={18} /></span>
             <input className="input" type="search" placeholder="Search people" aria-label="Search people" value={q} onChange={e => setQ(e.target.value)} />
           </div>
-        )}
-      </header>
-      <div className="views"><GlassTabs label="Social sections" value={tab} onChange={setTab} options={tabs} /></div>
-
+        </div>
+      )}
       {tab !== 'messages' && (list.length
-        ? <div className="ug">{list.map(card)}</div>
+        ? <div className="plist">{list.map(card)}</div>
         : <div className="empty">{tab === 'friends' ? 'No friends yet — YourSpace works great solo. Try Discover, or invite someone you know.' : 'No other members yet. Share YourSpace with your friends so they can join.'}<br /><button className="btn pri" style={{ marginTop: 12 }} onClick={() => void inviteFriend(profile.username, toast)}><Icon name="uplus" size={16} /> Invite a friend</button></div>)}
 
       {tab === 'messages' && user && <Messages selfId={user.uid} chats={chats} people={real} current={chatWith} onSelect={setChatWith} />}

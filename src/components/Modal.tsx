@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
@@ -11,9 +11,49 @@ export function Modal({ title, subtitle, wide, top, onClose, children }: Props) 
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  // On a phone the window is a bottom sheet: pull it down to close it.
+  const sheet = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const el = sheet.current;
+    if (!el || top) return;
+    let s: { x: number; y: number; dy: number; on: boolean } | null = null;
+    const start = (e: TouchEvent) => {
+      const t = e.touches[0];
+      const typing = (e.target as HTMLElement).closest('input,textarea,select,audio');
+      s = e.touches.length === 1 && el.scrollTop <= 0 && !typing && window.matchMedia('(max-width:600px)').matches ? { x: t.clientX, y: t.clientY, dy: 0, on: false } : null;
+    };
+    const move = (e: TouchEvent) => {
+      if (!s) return;
+      const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
+      if (!s.on) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (dy <= 0 || Math.abs(dx) > dy) { s = null; return; }
+        s.on = true; el.style.transition = 'none';
+      }
+      e.preventDefault();
+      s.dy = Math.max(0, dy);
+      el.style.transform = `translateY(${s.dy}px)`;
+    };
+    const end = () => {
+      const d = s; s = null;
+      if (!d?.on) return;
+      el.style.transition = 'transform .25s cubic-bezier(.2,.8,.3,1)';
+      if (d.dy > 110) { el.style.transform = 'translateY(100%)'; window.setTimeout(() => close.current(), 180); }
+      else el.style.transform = '';
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end); };
+  }, [top]);
+
   return createPortal(
     <div className={`ov ${top ? 'top' : ''}`} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={`md ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" style={{ position: 'relative' }}>
+      <div ref={sheet} className={`md ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" style={{ position: 'relative' }}>
+        <i className="grab" aria-hidden="true" />
         <div className="mh">
           <h2>{title}</h2>
           <button className="ib" onClick={onClose} aria-label="Close"><Icon name="x" /></button>

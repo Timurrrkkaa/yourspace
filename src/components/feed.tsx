@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { PhotoViewer } from './PhotoViewer';
+import { useState, type ReactNode, useEffect, useRef } from 'react';
 import { errMsg } from '../lib/errors';
 import { art } from '../lib/art';
 import { hash } from '../lib/hash';
@@ -47,11 +48,27 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore }: CardProps) {
   const { user, profile, toggleLike, toggleBookmark } = useAuth();
   const liked = !!profile?.liked.includes(item.id);
   const saved = !!profile?.bookmarks.includes(item.id);
+  // On photos a double tap likes; a single tap still opens, after a short wait for the second one.
+  const isPhoto = item.kind === 'i' || !!item.community;
+  const waiting = useRef(0);
+  const [burst, setBurst] = useState(0);
+  useEffect(() => () => window.clearTimeout(waiting.current), []);
+  const tap = () => {
+    if (!isPhoto) return onOpen();
+    if (waiting.current) {
+      window.clearTimeout(waiting.current); waiting.current = 0;
+      setBurst(b => b + 1);
+      if (!liked) { learn(user?.uid, 'like', item); void toggleLike(item); }
+      return;
+    }
+    waiting.current = window.setTimeout(() => { waiting.current = 0; onOpen(); }, 260);
+  };
   return (
     <article className="mc" data-id={item.id}>
       <div className="im" role="button" tabIndex={0} aria-label={`Open ${item.title}`} style={{ aspectRatio: `1/${item.ratio}` }}
-        onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen(); }}>
+        onClick={tap} onKeyDown={e => { if (e.key === 'Enter') onOpen(); }}>
         <img src={itemArt(item)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={fallback(item)} />
+        {burst > 0 && <span key={burst} className="burst" aria-hidden="true"><Icon name="heart" size={64} /></span>}
         {item.kind === 'v' && <span className="play"><span><Icon name="play" size={20} /></span></span>}
         <span className="badge">{item.kind === 'v' ? `${item.dur} · ` : ''}{item.cat}</span>
       </div>
@@ -74,6 +91,7 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
   const { user, profile, toggleLike, toggleBookmark, hideItem } = useAuth();
   const toast = useToast();
   const [sending, setSending] = useState(false);
+  const [full, setFull] = useState('');
   const report = async () => {
     try { await reportPost(postIdOf(item.id)); await hideItem(item.id); toast('Thanks, the photo was reported and hidden for you.'); onClose(); }
     catch (e) { toast(e instanceof Error ? e.message : 'Could not report.'); }
@@ -82,7 +100,8 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
   const saved = !!profile?.bookmarks.includes(item.id);
   return (
     <Modal wide title={item.cat} onClose={onClose}>
-      <div className="hero" style={{ marginTop: 10 }}><img src={item.img || art(item.seed, item.motif, 600, 520)} alt="" referrerPolicy="no-referrer" onError={fallback(item)} /></div>
+      <button type="button" className="hero zoom" style={{ marginTop: 10 }} aria-label="View full screen" onClick={e => setFull((e.currentTarget.querySelector('img') as HTMLImageElement).src)}><img src={item.img || art(item.seed, item.motif, 600, 520)} alt="" referrerPolicy="no-referrer" onError={fallback(item)} /></button>
+      {full && <PhotoViewer src={full} alt={item.title} onClose={() => setFull('')} onLike={() => { if (!liked) { learn(user?.uid, 'like', item); void toggleLike(item); } }} />}
       <h2 style={{ fontSize: 22 }}>{item.title}</h2>
       <p className="sub" style={{ margin: '6px 0 10px' }}><Credit source={item.source} url={item.url} />{item.date ? ' · ' + ago(item.date) : ''}</p>
       <p>{item.summary || BLURB[item.cat]}</p>

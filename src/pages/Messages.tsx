@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { SwipeReply } from '../components/SwipeReply';
 import { errMsg } from '../lib/errors';
 import { Avatar } from '../components/Avatar';
@@ -18,6 +18,17 @@ import { notifyPush } from '../lib/push';
 import { useNews } from '../context/NewsContext';
 import { usePosts } from '../context/PostsContext';
 import type { Person } from '../types';
+
+const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+/** Messages from one person, minutes apart, read as one block. */
+const together = (a?: Message, b?: Message) => !!a && !!b && a.from === b.from && sameDay(a.createdAt, b.createdAt) && Math.abs(b.createdAt - a.createdAt) < 5 * 60_000;
+const clock = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+function dayLabel(t: number) {
+  if (sameDay(t, Date.now())) return 'Today';
+  if (sameDay(t, Date.now() - 86_400_000)) return 'Yesterday';
+  const old = new Date(t).getFullYear() !== new Date().getFullYear();
+  return new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(old ? { year: 'numeric' as const } : {}) });
+}
 
 interface Props { selfId: string; chats: Chat[]; people: Record<string, Person>; current: string | null; onSelect: (id: string | null) => void }
 
@@ -212,7 +223,9 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
         <div className="cm" aria-live="polite" ref={listRef}
           onScroll={e => { const el = e.currentTarget; if (el.clientHeight) atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}
           onLoadCapture={toEnd} onLoadedMetadataCapture={toEnd}>
-          {msgs.length ? msgs.filter(m => !find?.trim() || (m.text ?? '').toLowerCase().includes(find.trim().toLowerCase())).map(m => {
+          {msgs.length ? msgs.filter(m => !find?.trim() || (m.text ?? '').toLowerCase().includes(find.trim().toLowerCase())).map((m, i, shownMsgs) => {
+            const prev = shownMsgs[i - 1], next = shownMsgs[i + 1];
+            const joinUp = together(prev, m), joinDown = together(m, next);
             const mine = m.from === selfId;
             const counts: Record<string, number> = {};
             Object.values(m.reactions ?? {}).forEach(e => { counts[e] = (counts[e] ?? 0) + 1; });
@@ -220,14 +233,15 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
             const label = m.share ? `🔗 ${m.share.title}` : m.img ? '📷 Photo' : m.audio ? '🎤 Voice message' : m.text;
             const seen = mine && m.id === lastMineId ? ((curChat?.reads?.[cur ?? ''] ?? 0) >= m.createdAt ? 'Seen ✓✓' : 'Sent ✓') : '';
             return (
-              <SwipeReply key={m.id} onReply={() => startReply(m, label)}>
-              <div className={`mrow ${mine ? 'me' : ''}`}>
+              <Fragment key={m.id}>
+              {(!prev || !sameDay(prev.createdAt, m.createdAt)) && <p className="daysep">{dayLabel(m.createdAt)}</p>}
+              <SwipeReply onReply={() => startReply(m, label)}>
+              <div className={`mrow ${mine ? 'me' : ''} ${joinUp ? 'jup' : ''} ${joinDown ? 'jdown' : ''}`}>
                 {m.replyTo && <div className="quote">{m.replyTo.text}</div>}
                 <div className={`bub ${m.share || m.img ? 'media' : ''} ${mine ? 'me' : ''}`} onClick={() => setSel(sel === m.id ? null : m.id)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') setSel(sel === m.id ? null : m.id); }}>
                   {m.share ? <ShareCard m={m} /> : m.audio ? <audio controls preload="metadata" src={m.audio} onClick={e => e.stopPropagation()} style={{ maxWidth: '100%', height: 36 }} /> : m.img ? <img src={m.img} alt="Photo" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 12 }} /> : m.text}
                 </div>
-                {m.edited && <span className="seen">edited</span>}
-                {seen && <span className="seen">{seen}</span>}
+                {(!joinDown || seen || m.edited) && <span className="seen">{[clock(m.createdAt), m.edited ? 'edited' : '', seen].filter(Boolean).join(' · ')}</span>}
                 {Object.keys(counts).length > 0 && <div className="rchips">{Object.entries(counts).map(([e, n]) => <span key={e} className={e === mineR ? 'on' : ''}>{e}{n > 1 ? ` ${n}` : ''}</span>)}</div>}
                 {sel === m.id && cur && (
                   <div className="mact">
@@ -240,6 +254,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
                 )}
               </div>
               </SwipeReply>
+              </Fragment>
             );
           }) : <p className="sub" style={{ margin: 'auto' }}>No messages yet.</p>}
         </div>

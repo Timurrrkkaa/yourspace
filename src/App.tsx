@@ -20,12 +20,13 @@ import { OfflineBanner } from './components/Skeleton';
 import { SearchButton } from './components/Search';
 import { Avatar } from './components/Avatar';
 import { trackLastSeen } from './lib/lastSeen';
+import { useEdgeBack } from './lib/edgeBack';
 import { BottomBar } from './components/BottomBar';
 import { Logo } from './components/Logo';
 import { Splash } from './components/Splash';
 import { VerifyEmail } from './components/VerifyEmail';
 import { go, useRoute, type Page } from './lib/router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const NAV: [Page, string, IconName][] = [
   ['today', 'Today', 'sun'], ['boards', 'Boards', 'grid'], ['feed', 'Feed', 'compass'], ['social', 'Social', 'users'], ['profile', 'Profile', 'user'],
@@ -63,6 +64,8 @@ function useOnline() {
 function Shell() {
   const { page, id } = useRoute();
   const online = useOnline();
+  const goBack = useCallback(() => go(page), [page]);
+  useEdgeBack(!!id && (page === 'boards' || page === 'profile'), goBack);
   // Which way the screens slide: towards the tab you are going to.
   const order = NAV.map(n => n[0]);
   const move = useRef({ page, dir: '' });

@@ -6,6 +6,7 @@ import { BoardPeek } from '../components/Explore';
 import { useAuth } from '../context/AuthContext';
 import { useBoards, usePins } from '../context/BoardsContext';
 import { useToast } from '../context/ToastContext';
+import { BoardCover } from '../components/BoardCover';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { art, motifFor } from '../lib/art';
@@ -414,7 +415,7 @@ export function Boards({ id }: { id?: string }) {
       <div className="bgrid">
         {boards.map(b => (
           <button key={b.id} className="bc" aria-label={`Open board ${b.name}`} onClick={() => go('boards', b.id)}>
-            <div className="cv"><img src={coverSrc(b.cover)} alt="" /><span className="t">{b.name}</span></div>
+            <div className="cv"><BoardCover board={b} /><span className="t">{b.name}</span></div>
             <div className="m"><span>{visIcon(b.visibility)} {b.pinCount} item{b.pinCount === 1 ? '' : 's'}{b.ownerId !== user?.uid ? ' · shared with you' : (b.collaborators?.length ? ' · shared' : '')}</span></div>
           </button>
         ))}
