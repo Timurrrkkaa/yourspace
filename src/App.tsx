@@ -20,11 +20,12 @@ import { OfflineBanner } from './components/Skeleton';
 import { SearchButton } from './components/Search';
 import { Avatar } from './components/Avatar';
 import { trackLastSeen } from './lib/lastSeen';
+import { BottomBar } from './components/BottomBar';
 import { Logo } from './components/Logo';
 import { Splash } from './components/Splash';
 import { VerifyEmail } from './components/VerifyEmail';
 import { go, useRoute, type Page } from './lib/router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 const NAV: [Page, string, IconName][] = [
   ['today', 'Today', 'sun'], ['boards', 'Boards', 'grid'], ['feed', 'Feed', 'compass'], ['social', 'Social', 'users'], ['profile', 'Profile', 'user'],
@@ -62,6 +63,10 @@ function useOnline() {
 function Shell() {
   const { page, id } = useRoute();
   const online = useOnline();
+  // Which way the screens slide: towards the tab you are going to.
+  const order = NAV.map(n => n[0]);
+  const move = useRef({ page, dir: '' });
+  if (move.current.page !== page) move.current = { page, dir: order.indexOf(page) > order.indexOf(move.current.page) ? 'fwd' : 'back' };
   const me = useAuth().profile;
   useEffect(() => (me ? trackLastSeen(me.uid, me.hideLastSeen) : undefined), [me?.uid, me?.hideLastSeen]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -80,7 +85,7 @@ function Shell() {
         <div>
           <div className="topbar"><Logo /><div className="row" style={{ gap: 4 }}><SearchButton /><Bell /><ProfileButton /></div></div>
           <OfflineBanner online={online} />
-          <main className="main" id="main" tabIndex={-1} key={page}>
+          <main className="main" id="main" tabIndex={-1} key={page} data-dir={move.current.dir || undefined}>
             <div className="page">
               {page === 'today' && <Today />}
               {page === 'boards' && <Boards id={id} />}
@@ -91,7 +96,7 @@ function Shell() {
           </main>
         </div>
       </div>
-      <nav className="bottom" aria-label="Main navigation"><NavButtons page={page} /></nav>
+      <BottomBar pages={order} page={page}><NavButtons page={page} /></BottomBar>
       </PostsProvider>
       </ChatsProvider>
     </BoardsProvider>

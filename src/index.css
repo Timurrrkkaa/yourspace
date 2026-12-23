@@ -69,7 +69,6 @@ svg{flex:none}
 /* A faint cobalt light from the top of the screen (dark only). */
 :root[data-theme=dark]:not([data-mono]) body{background-image:radial-gradient(120% 460px at 50% -100px,color-mix(in srgb,var(--cobalt) 24%,transparent),transparent 100%);background-repeat:no-repeat}
 :root[data-theme=dark]:not([data-mono]) .wxs{background:linear-gradient(120deg,color-mix(in srgb,var(--cobalt) 34%,var(--s1)),var(--s1) 85%)}
-:root[data-theme=dark]:not([data-mono]) .bottom .navbtn[aria-current=page]{background:color-mix(in srgb,var(--cobalt) 30%,transparent)}
 
 /* ---------- brand ---------- */
 .logo{display:flex;align-items:center;gap:9px;font-family:var(--brandfont);font-weight:600;font-size:18px;letter-spacing:-.03em}
@@ -89,7 +88,12 @@ svg{flex:none}
 .nbadge{margin-left:auto;display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--ac);color:var(--on);font-size:11px;font-style:normal;font-weight:600}
 .main{width:100%;max-width:1120px;margin:0 auto;padding:48px clamp(18px,4.5vw,60px) 72px;min-width:0}
 .bottom,.topbar{display:none}
-.page{animation:in .3s cubic-bezier(.2,.7,.3,1) both}
+.page{animation:in .3s cubic-bezier(.2,.7,.3,1) backwards}
+.main[data-dir=fwd] .page{animation:from-right .42s cubic-bezier(.22,.9,.28,1) backwards}
+.main[data-dir=back] .page{animation:from-left .42s cubic-bezier(.22,.9,.28,1) backwards}
+.main{overflow-x:clip}
+@keyframes from-right{from{opacity:0;transform:translateX(36px) scale(.985)}}
+@keyframes from-left{from{opacity:0;transform:translateX(-36px) scale(.985)}}
 @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
 /* ---------- text helpers ---------- */
@@ -398,8 +402,18 @@ label.f{display:block;font-size:13px;font-weight:500;color:var(--mu);margin:16px
   .greet .avlink{display:none}
   .bottom .navbtn{flex-direction:column;justify-content:center;gap:2px;padding:7px 2px;border-radius:15px;font-size:11px;text-align:center}
   .bottom .navbtn:hover{background:transparent}
-  .bottom .navbtn[aria-current=page]{color:var(--ac2);background:color-mix(in srgb,var(--ac) 13%,transparent)}
+  .bottom .navbtn{z-index:1;background:transparent!important;-webkit-user-select:none;user-select:none}
+  .bottom .navbtn[aria-current=page]{color:var(--ac2)}
   .bottom .navbtn[aria-current=page] svg{color:var(--ac2)}
+  .bottom .navbtn svg{transition:transform .35s cubic-bezier(.34,1.6,.5,1),color var(--fast)}
+  .bottom{touch-action:none;-webkit-touch-callout:none;background:color-mix(in srgb,var(--s1) 80%,transparent);backdrop-filter:blur(30px) saturate(190%);-webkit-backdrop-filter:blur(30px) saturate(190%)}
+  /* The glass drop: travels with a spring, wobbles on arrival, swells and clears while you hold it. */
+  .lens{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px) / var(--n));transform:translateX(calc(var(--pos) * 100%));transition:transform .5s cubic-bezier(.3,1.35,.45,1);pointer-events:none}
+  .lens i{display:block;width:100%;height:100%;border-radius:15px;background:linear-gradient(160deg,color-mix(in srgb,var(--soft) 30%,transparent),color-mix(in srgb,var(--ac) 16%,transparent));box-shadow:inset 0 1px 1px var(--glass-hi),inset 0 0 0 1px color-mix(in srgb,var(--soft) 35%,transparent);transition:scale .25s cubic-bezier(.34,1.6,.5,1),background .2s,box-shadow .2s;animation:jelly .5s ease}
+  .bottom.dragging .lens{transition:none}
+  .bottom.dragging .lens i{scale:1.14 1.24;border-radius:22px;background:linear-gradient(160deg,rgba(255,255,255,.20),color-mix(in srgb,var(--soft) 12%,transparent) 45%,color-mix(in srgb,var(--ac) 22%,transparent));box-shadow:inset 0 1.5px 1px rgba(255,255,255,.75),inset 0 -1.5px 2px color-mix(in srgb,var(--soft) 80%,transparent),inset 0 0 14px color-mix(in srgb,var(--soft) 40%,transparent),0 8px 24px color-mix(in srgb,var(--ac) 35%,transparent)}
+  .bottom[data-hot="0"] .navbtn:nth-of-type(1) svg,.bottom[data-hot="1"] .navbtn:nth-of-type(2) svg,.bottom[data-hot="2"] .navbtn:nth-of-type(3) svg,.bottom[data-hot="3"] .navbtn:nth-of-type(4) svg,.bottom[data-hot="4"] .navbtn:nth-of-type(5) svg{transform:scale(1.28) translateY(-1px)}
+  @keyframes jelly{0%{transform:scale(1,1)}30%{transform:scale(1.22,.86)}60%{transform:scale(.94,1.07)}100%{transform:scale(1,1)}}
   .bottom .nbadge{position:absolute;top:2px;right:calc(50% - 22px);margin:0}
 }
 
@@ -407,7 +421,7 @@ label.f{display:block;font-size:13px;font-weight:500;color:var(--mu);margin:16px
 @media(pointer:coarse){.ib,.navbtn,.mact button{min-height:44px;min-width:44px}.chip,.btn.sm{min-height:44px}.mc .acts .ib{width:44px;height:44px}.cb{width:26px;height:26px}}
 /* iPhone Safari zooms on fields smaller than 16px. */
 @media(hover:none) and (pointer:coarse){input,select,textarea,.input,.select,.ta{font-size:16px}}
-@media(prefers-reduced-transparency:reduce){.glass,.bottom,.md,.mact,.toast{background:var(--s1);backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media(prefers-reduced-transparency:reduce){.glass,.bottom,.md,.mact,.toast{background:var(--s1)!important;backdrop-filter:none;-webkit-backdrop-filter:none}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass,.bottom,.md,.mact,.toast{background:var(--s1)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 }
