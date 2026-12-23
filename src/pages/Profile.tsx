@@ -24,7 +24,7 @@ import { readImage } from '../lib/image';
 import { approveAvatar } from '../lib/photo';
 import { deleteUserBoards } from '../lib/boards';
 import { authMessage } from '../lib/authErrors';
-import { go } from '../lib/router';
+import { go, useRoute } from '../lib/router';
 import { usePeople } from './Social';
 import type { Category, FeedItem } from '../types';
 
@@ -127,9 +127,10 @@ export function Profile() {
   const { boards } = useBoards();
   const prefs = usePrefs();
   const ui = useItemUI();
+  const settings = useRoute().id === 'settings';
   const news = useNews();
   const posts = usePosts();
-  const [tab, setTab] = useState<'boards' | 'saved' | 'photos' | 'friends' | 'settings'>('boards');
+  const [tab, setTab] = useState<'photos' | 'boards' | 'saved' | 'friends'>('photos');
   const [modal, setModal] = useState<'edit' | 'delete' | null>(null);
   const people = usePeople([...(profile?.friends ?? []), ...(profile?.blocked ?? [])], user?.uid ?? '');
   const [csp] = useState<string[]>(() => { try { return JSON.parse(sessionStorage.getItem('ys_csp') ?? '[]'); } catch { return []; } });
@@ -139,10 +140,66 @@ export function Profile() {
   const saved = profile.bookmarks.map(id => news.byId(id) ?? posts.byId(id)).filter((x): x is FeedItem => !!x);
   const mine = posts.items.filter(i => i.authorId === user.uid);
   const friends = profile.friends.map(id => people[id]).filter(Boolean);
-  const tabs = [['boards', 'Public boards'], ['saved', 'Saved'], ['photos', 'My photos'], ['friends', `Friends (${profile.friends.length})`], ['settings', 'Settings']] as const;
+  const tabs = [['photos', 'My photos'], ['boards', 'Public boards'], ['saved', 'Saved'], ['friends', `Friends (${profile.friends.length})`]] as const;
+
+  // Everything about the account lives behind the three lines, away from the profile itself.
+  if (settings) return (
+    <div className="settings">
+      <div className="row" style={{ marginBottom: 24 }}>
+        <button className="ib" aria-label="Back to profile" onClick={() => go('profile')}><Icon name="back" /></button>
+        <h1>Settings</h1>
+      </div>
+
+      <div className="card">
+        <h3>Appearance</h3>
+        <p className="eyebrow" style={{ margin: '12px 0 8px' }}>Theme</p>
+        <div className="seg" role="group" aria-label="Theme">
+          {([['light', 'Light'], ['dark', 'Dark'], ['mono', 'Mono'], ['auto', 'Auto']] as const).map(([t, l]) => <button key={t} type="button" aria-pressed={prefs.theme === t} onClick={() => prefs.setTheme(t)}>{l}</button>)}
+        </div>
+        <p className="sub" style={{ marginTop: 10, fontSize: 13 }}>Mono is black, white and grey. Mono and Auto follow your device's light or dark setting.</p>
+      </div>
+      <div className="card">
+        <h3>Account privacy</h3>
+        <div className="row between" style={{ marginTop: 12 }}>
+          <span>Private profile<br /><span className="sub">Hidden from Discover; only people you added can open your profile</span></span>
+          <button className="sw2" aria-pressed={profile.private} aria-label="Private profile" onClick={() => patch({ private: !profile.private })} />
+        </div>
+      </div>
+      <div className="card">
+        <h3>Blocked people</h3>
+        {profile.blocked.length === 0 && <p className="sub" style={{ marginTop: 8 }}>You have not blocked anyone.</p>}
+        {profile.blocked.map(id => (
+          <div className="row between" key={id} style={{ marginTop: 10 }}>
+            <span>{people[id]?.name ?? 'Member'}<span className="sub" style={{ display: 'block', fontSize: 12 }}>{people[id] ? '@' + people[id].username : ''}</span></span>
+            <button className="btn sm" onClick={() => patch({ blocked: arrayRemove(id) })}>Unblock</button>
+          </div>
+        ))}
+      </div>
+      {isAdmin(user.uid) && <ModerationPanel />}
+      <div className="card">
+        <h3>Legal & security</h3>
+        <p style={{ margin: '8px 0' }}><a href="#rules" target="_blank" rel="noopener">Community rules</a> · <a href="#terms" target="_blank" rel="noopener">Terms of Use</a> · <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
+        <p className="sub" style={{ fontSize: 13 }}>Security check: {csp.length ? `${csp.length} blocked resource(s) (browse around, then send them to support):` : 'no problem detected in this session.'}</p>
+        {csp.length > 0 && <ul style={{ fontSize: 12, margin: '6px 0 0 16px' }}>{csp.slice(0, 8).map((c, i) => <li key={i} style={{ wordBreak: 'break-all' }}>{c}</li>)}</ul>}
+      </div>
+      <div className="card">
+        <h3>Account</h3>
+        <p className="sub" style={{ margin: '6px 0 4px' }}>{user.email}</p>
+        <p className="sub" style={{ margin: '0 0 12px', fontSize: 12, wordBreak: 'break-all' }}>Account ID: {user.uid}</p>
+        <div className="row wrap">
+          <button className="btn" onClick={logout}>Log out</button>
+          <button className="btn danger" onClick={() => setModal('delete')}>Delete account</button>
+        </div>
+      </div>
+      {modal === 'delete' && <DeleteAccount onClose={() => setModal(null)} />}
+    </div>
+  );
 
   return (
     <>
+      <div className="row" style={{ justifyContent: 'flex-end', marginBottom: 4 }}>
+        <button className="ib menubtn" aria-label="Settings" onClick={() => go('profile', 'settings')}><Icon name="menu" size={24} /></button>
+      </div>
       <div className="ph">
         <Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={96} />
         <div className="grow" style={{ minWidth: 240 }}>
@@ -186,54 +243,7 @@ export function Profile() {
         ))}</div>
       ) : <div className="empty">No friends yet — that is fine, YourSpace works great solo.</div>)}
 
-      {tab === 'settings' && (
-        <div className="ug" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(300px,100%),1fr))', alignItems: 'start', gap: 20 }}>
-          <div className="card">
-            <h3>Privacy</h3>
-            <div className="row between" style={{ marginTop: 12 }}>
-              <span>Private profile<br /><span className="sub">Hidden from Discover; only people you added can open your profile</span></span>
-              <button className="sw2" aria-pressed={profile.private} aria-label="Private profile" onClick={() => patch({ private: !profile.private })} />
-            </div>
-          </div>
-          <div className="card">
-            <h3>Appearance</h3>
-            <p className="eyebrow" style={{ margin: '12px 0 8px' }}>Theme</p>
-            <div className="seg" role="group" aria-label="Theme">
-              {([['light', 'Light'], ['dark', 'Dark'], ['mono', 'Mono'], ['auto', 'Auto']] as const).map(([t, l]) => <button key={t} type="button" aria-pressed={prefs.theme === t} onClick={() => prefs.setTheme(t)}>{l}</button>)}
-            </div>
-            <p className="sub" style={{ marginTop: 10, fontSize: 13 }}>Mono is black, white and grey. Mono and Auto follow your device's light or dark setting.</p>
-          </div>
-          <div className="card">
-            <h3>Blocked people</h3>
-            {profile.blocked.length === 0 && <p className="sub" style={{ marginTop: 8 }}>You have not blocked anyone.</p>}
-            {profile.blocked.map(id => (
-              <div className="row between" key={id} style={{ marginTop: 10 }}>
-                <span>{people[id]?.name ?? 'Member'}<span className="sub" style={{ display: 'block', fontSize: 12 }}>{people[id] ? '@' + people[id].username : ''}</span></span>
-                <button className="btn sm" onClick={() => patch({ blocked: arrayRemove(id) })}>Unblock</button>
-              </div>
-            ))}
-          </div>
-          {isAdmin(user.uid) && <ModerationPanel />}
-          <div className="card">
-            <h3>Legal & security</h3>
-            <p style={{ margin: '8px 0' }}><a href="#rules" target="_blank" rel="noopener">Community rules</a> · <a href="#terms" target="_blank" rel="noopener">Terms of Use</a> · <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
-            <p className="sub" style={{ fontSize: 13 }}>Security check: {csp.length ? `${csp.length} blocked resource(s) (browse around, then send them to support):` : 'no problem detected in this session.'}</p>
-            {csp.length > 0 && <ul style={{ fontSize: 12, margin: '6px 0 0 16px' }}>{csp.slice(0, 8).map((c, i) => <li key={i} style={{ wordBreak: 'break-all' }}>{c}</li>)}</ul>}
-          </div>
-          <div className="card">
-            <h3>Account</h3>
-            <p className="sub" style={{ margin: '6px 0 4px' }}>{user.email}</p>
-            <p className="sub" style={{ margin: '0 0 12px', fontSize: 12, wordBreak: 'break-all' }}>Account ID: {user.uid}</p>
-            <div className="row wrap">
-              <button className="btn" onClick={logout}>Log out</button>
-              <button className="btn danger" onClick={() => setModal('delete')}>Delete account</button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {modal === 'edit' && <EditProfile onClose={() => setModal(null)} />}
-      {modal === 'delete' && <DeleteAccount onClose={() => setModal(null)} />}
       {ui.modals}
     </>
   );
