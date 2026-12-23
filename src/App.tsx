@@ -18,6 +18,7 @@ import { NotifsProvider } from './context/NotifsContext';
 import { Bell } from './components/Bell';
 import { OfflineBanner } from './components/Skeleton';
 import { SearchButton } from './components/Search';
+import { Avatar } from './components/Avatar';
 import { Logo } from './components/Logo';
 import { Splash } from './components/Splash';
 import { VerifyEmail } from './components/VerifyEmail';
@@ -39,6 +40,12 @@ function NavButtons({ page }: { page: Page }) {
       ))}
     </>
   );
+}
+
+function ProfileButton() {
+  const { profile } = useAuth();
+  if (!profile) return null;
+  return <button className="ib" aria-label="Open your profile" onClick={() => go('profile')}><Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={30} /></button>;
 }
 
 function useOnline() {
@@ -68,7 +75,7 @@ function Shell() {
           <p className="tag">Discover. Save. Share.</p>
         </aside>
         <div>
-          <div className="topbar"><Logo /><div className="row" style={{ gap: 4 }}><SearchButton /><Bell /></div></div>
+          <div className="topbar"><Logo /><div className="row" style={{ gap: 4 }}><SearchButton /><Bell /><ProfileButton /></div></div>
           <OfflineBanner online={online} />
           <main className="main" id="main" tabIndex={-1} key={page}>
             <div className="page">

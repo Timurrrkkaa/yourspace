@@ -20,14 +20,14 @@ export function GetStarted() {
     { done: boards.length > 0, label: 'Create your first board', hint: 'A board is a collection of things you love.', act: () => go('boards'), cta: 'Open Boards' },
     { done: profile.bookmarks.length > 0, label: 'Save something from the Feed', hint: 'Tap the bookmark on any photo or article.', act: () => go('feed'), cta: 'Open Feed' },
     { done: profile.friends.length > 0, label: 'Add a friend', hint: 'Everything is better with friends.', act: () => go('social'), cta: 'Find people' },
-    { done: profile.reminders.length > 0, label: 'Add a reminder for today', hint: 'Your Today page keeps it for you.', act: () => document.getElementById('reminder-input')?.focus(), cta: 'Add one' },
+    { done: profile.reminders.length > 0, label: 'Add a reminder for today', hint: 'Your Today page keeps it for you.', act: () => document.getElementById('add-reminder')?.click(), cta: 'Add one' },
   ];
   const left = steps.filter(s => !s.done).length;
   if (left === 0) return null;
   const dismiss = () => { try { localStorage.setItem(KEY, '1'); } catch { /* ignore */ } setGone(true); };
 
   return (
-    <section className="card" aria-label="Get started" style={{ marginBottom: 16 }}>
+    <section className="card" aria-label="Get started" style={{ marginTop: 40 }}>
       <div className="row between">
         <h3>Get started <span className="sub" style={{ fontSize: 13, fontWeight: 400 }}>· {steps.length - left}/{steps.length} done</span></h3>
         <button className="ib" aria-label="Hide this checklist" onClick={dismiss}><Icon name="x" size={16} /></button>

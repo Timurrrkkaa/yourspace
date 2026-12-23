@@ -113,7 +113,7 @@ svg{flex:none}
 .ib.on svg{fill:currentColor;animation:pop .35s}
 @keyframes pop{40%{transform:scale(1.28)}}
 .bellbtn{position:relative}
-.bellbtn .nbadge{position:absolute;top:0;right:0;margin:0;min-width:16px;height:16px;padding:0 4px;font-size:10px}
+.bellbtn .nbadge{position:absolute;top:0;right:0;margin:0;min-width:16px;height:16px;padding:0 4px;font-size:11px}
 .chips{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;padding:2px 0 6px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;padding:6px 13px;border-radius:var(--r-s);border:1px solid var(--line);color:var(--mu);font-size:13px;font-weight:500;white-space:nowrap;transition:color var(--fast),border-color var(--fast),background var(--fast)}
@@ -221,30 +221,50 @@ label.f{display:block;font-size:13px;font-weight:500;color:var(--mu);margin:16px
 .sw button img{display:block;width:100%;height:100%;object-fit:cover}
 .sw button[aria-pressed=true]{border-color:var(--ac)}
 
-/* ---------- Today ---------- */
-.overview{font-size:clamp(17px,2vw,20px);color:var(--mu);letter-spacing:-.012em;margin-top:10px;max-width:640px}
-.overview b{color:var(--tx);font-weight:500}
-.gt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:22px;margin-top:var(--sp-5);align-items:start}
-@media(max-width:980px){.gt{grid-template-columns:minmax(0,1fr)}}
-/* Weather is the one glass widget: a soft cobalt light seen through it. */
-.wx{position:relative;border-radius:var(--r-l);border-color:var(--glass-brd);box-shadow:inset 0 1px 0 var(--glass-hi);background:radial-gradient(120% 90% at 100% 0,color-mix(in srgb,var(--soft) 30%,transparent),transparent 62%),radial-gradient(90% 80% at 0 100%,color-mix(in srgb,var(--ac) 20%,transparent),transparent 70%),var(--s1)}
-.wx .big{font-size:64px;font-weight:300;letter-spacing:-.06em;line-height:1}
-.wx .hrs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
-.wx .hrs div{text-align:center;font-size:12px;color:var(--mu)}
-.wx .hrs b{display:block;margin-top:4px;color:var(--tx);font-size:14px}
-.wx .hrs svg{display:block;margin:6px auto 0}
-/* World in 5: an editorial list, not a stack of widgets. */
-.w5{border-top:1px solid var(--line)}
-.w5 .it{border-bottom:1px solid var(--line)}
-.w5 summary{display:flex;align-items:flex-start;gap:18px;padding:20px 0;cursor:pointer;list-style:none}
-.w5 summary::-webkit-details-marker{display:none}
-.w5 summary b{display:block;font-size:18px;letter-spacing:-.018em;line-height:1.35;margin:2px 0 4px;transition:color var(--fast)}
-.w5 summary:hover b{color:var(--ac2)}
-.w5 .n{min-width:28px;font-size:28px;font-weight:300;line-height:1.1;letter-spacing:-.05em;color:var(--ac2)}
-.w5 .dt{padding:0 0 22px 46px;font-size:14px;color:var(--mu)}
-.w5 .dt b{display:block;margin-top:10px;color:var(--tx);font-size:13px}
-.src{display:inline-block;margin:8px 8px 0 0;padding:5px 11px;border:1px solid var(--line2);border-radius:var(--r-s);color:var(--tx);font-size:13px;text-decoration:none}
-.src:hover{border-color:var(--ac)}
+/* ---------- Today: one column, most important first (header, weather, day, news, discovery) ---------- */
+.today{max-width:680px;margin:0 auto}
+.today .sec{margin-top:40px}
+.today .sec>.row{align-items:center}
+.greet{display:flex;align-items:flex-start;gap:16px;margin-bottom:var(--sp-5)}
+.greet h1{margin-top:2px}
+.greet .line{margin-top:8px;color:var(--mu);font-size:17px}
+.wxs{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 16px;text-align:left;border-radius:var(--r-l);border:1px solid var(--glass-brd);box-shadow:inset 0 1px 0 var(--glass-hi);background:radial-gradient(120% 160% at 100% 0,color-mix(in srgb,var(--soft) 26%,transparent),transparent 60%),var(--s1)}
+.wxs svg{color:var(--ac2)}
+.wxs .temp{font-size:28px;font-weight:300;letter-spacing:-.04em}
+.wxs b{display:block;font-size:14px;line-height:1.3}
+.wxs .sub{display:block;font-size:13px}
+.chev{color:var(--dim);font-size:22px;line-height:1;transition:transform var(--fast)}
+.wxfull .big{font-size:44px;font-weight:300;letter-spacing:-.05em;margin-top:6px}
+.wxfull .big span{font-size:16px;letter-spacing:0;color:var(--mu);margin-left:8px}
+.wxfull .hrs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.wxfull .hrs div{text-align:center;font-size:12px;color:var(--mu)}
+.wxfull .hrs b{display:block;color:var(--tx);font-size:15px;margin-top:4px}
+.wxfull .hrs svg{display:block;margin:6px auto 0}
+.calm{color:var(--mu);padding:14px 0;font-size:16px}
+.daygroup{margin:18px 0 0;color:var(--mu);font-size:13px;font-weight:500}
+.dayform{display:grid;gap:10px;margin:4px 0 12px;animation:in .2s ease both}
+.check{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-10px -10px -10px -12px}
+.li.done .check .cb{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.lead{margin-top:12px}
+.lead img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:var(--r-l);margin-bottom:14px;background:var(--s3)}
+.lead h3{font-size:clamp(21px,3vw,26px);letter-spacing:-.025em;line-height:1.22;margin:2px 0 8px}
+.desc{font-size:15px;color:var(--mu)}
+.why{margin-top:10px;padding-left:12px;border-left:2px solid var(--ac);font-size:14px}
+.why b{display:block;font-size:13px}
+.ai{font-size:11px;color:var(--dim);white-space:nowrap}
+.srcline{margin-top:10px;font-size:13px;color:var(--dim)}
+.briefs{margin-top:20px;border-top:1px solid var(--line)}
+.briefs details{border-bottom:1px solid var(--line)}
+.briefs summary{display:flex;align-items:center;gap:14px;min-height:64px;padding:12px 0;cursor:pointer;list-style:none}
+.briefs summary::-webkit-details-marker{display:none}
+.briefs summary b{display:block;font-size:16px;line-height:1.35;letter-spacing:-.012em}
+.briefs details[open] .chev{transform:rotate(90deg)}
+.briefs .more{padding:0 0 18px;animation:in .2s ease both}
+.pick{margin-top:14px}
+.pick .pic{display:block;width:100%;margin-bottom:14px}
+.pick img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:var(--r-l);background:var(--s3)}
+.pick h3{font-size:20px;letter-spacing:-.02em;margin:2px 0 6px}
+@media(min-width:861px){.pick img{aspect-ratio:16/9}}
 
 /* ---------- Profile ---------- */
 .ph{display:flex;align-items:flex-start;gap:28px;flex-wrap:wrap;margin-bottom:var(--sp-6)}
@@ -359,8 +379,8 @@ label.f{display:block;font-size:13px;font-weight:500;color:var(--mu);margin:16px
   .topbar{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 16px 0}
   .main{padding:22px 18px 116px}
   .bottom{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:40;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;padding:5px;border-radius:20px;background:color-mix(in srgb,var(--s1) 92%,transparent)}
-  .hd .avlink{display:none}
-  .bottom .navbtn{flex-direction:column;justify-content:center;gap:2px;padding:7px 2px;border-radius:15px;font-size:10.5px;text-align:center}
+  .greet .avlink{display:none}
+  .bottom .navbtn{flex-direction:column;justify-content:center;gap:2px;padding:7px 2px;border-radius:15px;font-size:11px;text-align:center}
   .bottom .navbtn:hover{background:transparent}
   .bottom .navbtn[aria-current=page]{color:var(--ac2);background:color-mix(in srgb,var(--ac) 13%,transparent)}
   .bottom .navbtn[aria-current=page] svg{color:var(--ac2)}

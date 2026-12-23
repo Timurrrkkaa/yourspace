@@ -3,8 +3,8 @@ import { MOTIF } from '../data/feed';
 import { hash } from '../lib/hash';
 import type { Category, FeedItem } from '../types';
 
-export interface WorldItem { id: string; tag: string; title: string; summary: string; date: string; source: string; url: string; img: string | null }
-interface Raw { id: string; title: string; cat: string; source: string; url: string; img: string | null; summary: string; date: string; kind?: 'i'; ratio?: number; dl?: string }
+export interface WorldItem { id: string; tag: string; title: string; summary: string; date: string; source: string; url: string; img: string | null; why?: string }
+interface Raw { id: string; title: string; cat: string; source: string; url: string; img: string | null; summary: string; date: string; kind?: 'i'; ratio?: number; dl?: string; why?: string }
 interface NewsCtx {
   items: FeedItem[];
   world: WorldItem[];
@@ -47,7 +47,7 @@ export function NewsProvider({ children }: { children: ReactNode }) {
         if (off) return;
         const list = d.items.map(toItem);
         setItems(list);
-        setWorld(d.world.map(w => ({ id: w.id, tag: w.cat, title: w.title, summary: w.summary, date: w.date, source: w.source, url: w.url, img: w.img })));
+        setWorld(d.world.map(w => ({ id: w.id, tag: w.cat, title: w.title, summary: w.summary, date: w.date, source: w.source, url: w.url, img: w.img, why: w.why })));
         setUpdated(d.updated);
         setStatus('ok');
         // Remember what was shown so saved items keep resolving after the news moves on.

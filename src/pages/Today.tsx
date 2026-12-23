@@ -1,205 +1,132 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useNews, type WorldItem } from '../context/NewsContext';
 import { Avatar } from '../components/Avatar';
-import { Icon, type IconName } from '../components/Icon';
-import { FeedCard, useItemUI, ago } from '../components/feed';
-import { CITIES, cityName, fetchWeather, type Weather } from '../lib/weather';
 import { GetStarted } from '../components/GetStarted';
-import { CityPicker } from '../components/CityPicker';
-import { useNews } from '../context/NewsContext';
-import { hash, uid } from '../lib/hash';
+import { WeatherStrip } from '../components/WeatherStrip';
+import { YourDay } from '../components/YourDay';
+import { ago, itemArt, useItemUI } from '../components/feed';
+import { rankFeed, readTaste, whyShown } from '../lib/rank';
+import { hash } from '../lib/hash';
 import { go } from '../lib/router';
+import type { FeedItem, UserDoc } from '../types';
 
-function useWeather(city: string) {
-  const [state, setState] = useState<{ loading: boolean; error: boolean; data?: Weather }>({ loading: true, error: false });
-  useEffect(() => {
-    let off = false;
-    setState({ loading: true, error: false });
-    fetchWeather(city).then(
-      data => { if (!off) setState({ loading: false, error: false, data }); },
-      () => { if (!off) setState({ loading: false, error: true }); },
-    );
-    return () => { off = true; };
-  }, [city]);
-  return state;
+const LINES = [
+  'Take it one thing at a time.',
+  'Something worth discovering is waiting below.',
+  'A calm start makes a good day.',
+  'Keep what inspires you.',
+  'Stay curious today.',
+  'Make a little room for yourself.',
+  'Small steps still count.',
+];
+
+/** One recommendation a day: chosen once, then it stays put until tomorrow. */
+function pickDiscovery(items: FeedItem[], profile: UserDoc, skip: Set<string>): FeedItem | undefined {
+  const key = `ys.discovery.${profile.uid}`;
+  const day = new Date().toDateString();
+  const pool = items.filter(i => !skip.has(i.id) && !profile.hidden.includes(i.id) && (i.img || i.summary));
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as { day?: string; id?: string };
+    const same = saved.day === day ? pool.find(i => i.id === saved.id) : undefined;
+    if (same) return same;
+  } catch { /* pick again */ }
+  const best = rankFeed(pool, profile, readTaste(profile.uid), false)[0];
+  if (best) try { localStorage.setItem(key, JSON.stringify({ day, id: best.id })); } catch { /* ignore */ }
+  return best;
 }
 
-const wicon = (k: Weather['kind']): IconName => k;
-const dayName = (iso: string, i: number) => (i === 0 ? 'Today' : new Date(iso + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short' }));
+function Why({ n }: { n: WorldItem }) {
+  if (!n.why) return null;
+  return <p className="why"><b>Why it matters</b> {n.why} <span className="ai">AI-written</span></p>;
+}
+const Source = ({ n }: { n: WorldItem }) => (
+  <p className="srcline">{n.source} · {ago(n.date)} · <a href={n.url} target="_blank" rel="noopener noreferrer">Read the original ↗</a></p>
+);
 
 export function Today() {
   const { profile, patch } = useAuth();
-  const ui = useItemUI();
   const news = useNews();
-  const [text, setText] = useState('');
-  const [due, setDue] = useState('');
-  const [note, setNote] = useState('');
-  const wx = useWeather(profile?.city ?? 'Paris');
-  const [pickCity, setPickCity] = useState(false);
+  const ui = useItemUI();
+
+  const pick = useMemo(
+    () => (profile ? pickDiscovery(news.items, profile, new Set(news.world.map(w => w.id))) : undefined),
+    // Liking or saving must not swap today's pick.
+    [news.items, news.world, profile?.uid, profile?.hidden.length], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  if (!profile) return null;
 
   const now = new Date();
   const hr = now.getHours();
   const greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
-  const first = (profile?.name ?? '').split(' ')[0];
-
-  const discovery = useMemo(() => {
-    if (!profile) return [];
-    const day = new Date().toDateString();
-    return news.items.filter(i => !profile.hidden.includes(i.id))
-      .map(i => ({ i, s: (profile.interests.includes(i.cat) ? 3 : 0) + (profile.catAdj[i.cat] ?? 0) + (hash(i.id + day) % 100) / 60 }))
-      .sort((a, b) => b.s - a.s).slice(0, 6).map(x => x.i);
-  }, [profile, news.items]);
-
-  if (!profile) return null;
-
-  const addReminder = (e: FormEvent) => {
-    e.preventDefault();
-    const t = text.trim();
-    if (!t) return;
-    patch({ reminders: [{ id: uid(), text: t, when: due ? due : 'Today', done: false, ...(due ? { due } : {}) }, ...profile.reminders] });
-    setText(''); setDue('');
-  };
-  const toggle = (id: string) => patch({ reminders: profile.reminders.map(r => (r.id === id ? { ...r, done: !r.done } : r)) });
-  const remove = (id: string) => patch({ reminders: profile.reminders.filter(r => r.id !== id) });
-  const todayStr = new Date().toLocaleDateString('en-CA');
-  const dueLabel = (d?: string) => !d ? '' : d < todayStr ? 'Overdue' : d === todayStr ? 'Today' : new Date(d + 'T12:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  const sorted = [...profile.reminders].sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? '9999').localeCompare(b.due ?? '9999'));
-  // Open to-dos that are for today, overdue or undated.
-  const openCount = profile.reminders.filter(r => !r.done && (!r.due || r.due <= todayStr)).length;
-  const addNote = (e: FormEvent) => {
-    e.preventDefault();
-    const t = note.trim();
-    if (!t || profile.notes.length >= 50) return;
-    patch({ notes: [{ id: uid(), text: t.slice(0, 500), at: Date.now() }, ...profile.notes] });
-    setNote('');
-  };
+  const first = profile.name.split(' ')[0];
+  const line = LINES[hash(`${now.toDateString()}${hr < 12 ? 'a' : hr < 18 ? 'b' : 'c'}`) % LINES.length];
+  const [lead, ...rest] = news.world;
 
   return (
-    <>
-      <header className="hd">
-        <div>
+    <div className="today">
+      <header className="greet">
+        <div className="grow">
           <p className="eyebrow">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h1>{greet}, {first}</h1>
-          <p className="overview">
-            {wx.data && <><b>{wx.data.now}° and {wx.data.label.toLowerCase()}</b> in {cityName(profile.city)}. </>}
-            {openCount === 0 ? 'Nothing on your list today.' : <><b>{openCount} thing{openCount === 1 ? '' : 's'}</b> to do.</>}
-          </p>
+          <p className="line">{line}</p>
         </div>
-        <button className="avlink" onClick={() => go('profile')} aria-label="Open your profile"><Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={52} /></button>
+        <button className="avlink" onClick={() => go('profile')} aria-label="Open your profile"><Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={48} /></button>
       </header>
 
-      <GetStarted />
-      <div className="gt">
-        <section className="card wx" aria-label="Weather">
-          {pickCity && <CityPicker onClose={() => setPickCity(false)} onPick={c => { patch({ city: c }); setPickCity(false); }} />}
-          <div className="row between">
-            <span className="eyebrow">Weather</span>
-            <select className="select" aria-label="Weather location" value={profile.city} onChange={e => (e.target.value === '__other' ? setPickCity(true) : patch({ city: e.target.value }))}>
-              {!(profile.city in CITIES) && <option value={profile.city}>{cityName(profile.city)}</option>}
-              {Object.keys(CITIES).map(c => <option key={c}>{c}</option>)}
-              <option value="__other">Other city…</option>
-            </select>
-          </div>
-          {wx.loading && <p className="sub" style={{ marginTop: 18 }}>Loading forecast…</p>}
-          {wx.error && <p className="sub" style={{ marginTop: 18 }}>Weather is unavailable right now. Check your connection.</p>}
-          {wx.data && (
-            <>
-              <div className="row" style={{ marginTop: 14, gap: 18 }}>
-                <div className="big">{wx.data.now}°</div>
-                <div>
-                  <Icon name={wicon(wx.data.kind)} size={34} />
-                  <p style={{ fontWeight: 600, marginTop: 4 }}>{wx.data.label}</p>
-                  <p className="sub">H {wx.data.days[0].hi}° · L {wx.data.days[0].lo}°</p>
-                </div>
-              </div>
-              <div className="hrs" aria-label="Hourly forecast">
-                {wx.data.hours.map(h => <div key={h.time}>{h.time}<Icon name={wicon(h.kind)} size={18} /><b>{h.temp}°</b></div>)}
-              </div>
-              <div className="hrs" aria-label="Five-day forecast">
-                {wx.data.days.map((d, i) => <div key={d.date}>{dayName(d.date, i)}<Icon name={wicon(d.kind)} size={18} /><b>{d.hi}° <span style={{ color: 'var(--dim)', fontWeight: 500 }}>{d.lo}°</span></b></div>)}
-              </div>
-              <p className="sub" style={{ marginTop: 12, fontSize: 11 }}>Forecast by Open-Meteo.</p>
-            </>
-          )}
-        </section>
-
-        <section className="card" aria-label="Daily overview">
-          <h2 style={{ marginBottom: 6 }}>Your day</h2>
-          <p className="eyebrow" style={{ margin: '10px 0 2px' }}>Reminders</p>
-          <div>
-            {profile.reminders.length === 0 && <p className="sub" style={{ padding: '10px 0' }}>Nothing to remember. Enjoy the free headspace.</p>}
-            {sorted.map(r => (
-              <div key={r.id} className={`li ${r.done ? 'done' : ''}`}>
-                <button className="cb" onClick={() => toggle(r.id)} aria-label={`Mark “${r.text}” as ${r.done ? 'not done' : 'done'}`}><Icon name="check" size={14} /></button>
-                <span className="tx grow">{r.text}</span>
-                {r.due && !r.done && <span className="sub" style={{ fontSize: 12, color: r.due < todayStr ? 'var(--danger)' : undefined }}>{dueLabel(r.due)}</span>}
-                <button className="ib" style={{ width: 28, height: 28 }} onClick={() => remove(r.id)} aria-label="Delete reminder"><Icon name="x" size={14} /></button>
-              </div>
-            ))}
-          </div>
-          <form className="row" style={{ marginTop: 12 }} onSubmit={addReminder}>
-            <input id="reminder-input" className="input" placeholder="Add a to-do…" aria-label="New reminder" maxLength={80} value={text} onChange={e => setText(e.target.value)} />
-            <input className="input" type="date" aria-label="Due date (optional)" min={todayStr} value={due} onChange={e => setDue(e.target.value)} style={{ width: 'auto', flex: 'none' }} />
-            <button className="btn pri sm" aria-label="Add reminder"><Icon name="plus" size={16} /></button>
-          </form>
-          <p className="sub" style={{ marginTop: 6, fontSize: 12 }}>With a due date and notifications on, you get a morning notification on that day.</p>
-
-          <p className="eyebrow" style={{ margin: '18px 0 2px' }}>Notes</p>
-          <div>
-            {profile.notes.length === 0 && <p className="sub" style={{ padding: '8px 0' }}>Jot down an idea, a link, a thought.</p>}
-            {profile.notes.slice(0, 5).map(n => (
-              <div key={n.id} className="li" style={{ alignItems: 'flex-start' }}>
-                <span className="grow" style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{n.text}<span className="sub" style={{ display: 'block', fontSize: 11 }}>{ago(new Date(n.at).toISOString())}</span></span>
-                <button className="ib" style={{ width: 28, height: 28 }} onClick={() => patch({ notes: profile.notes.filter(x => x.id !== n.id) })} aria-label="Delete note"><Icon name="x" size={14} /></button>
-              </div>
-            ))}
-          </div>
-          <form className="row" style={{ marginTop: 10 }} onSubmit={addNote}>
-            <input className="input" placeholder="Write a note…" aria-label="New note" maxLength={500} value={note} onChange={e => setNote(e.target.value)} />
-            <button className="btn pri sm" aria-label="Add note"><Icon name="plus" size={16} /></button>
-          </form>
-        </section>
-      </div>
+      <WeatherStrip city={profile.city} onCity={c => void patch({ city: c })} />
+      <YourDay />
 
       <section className="sec" aria-label="World in 5">
-        <div className="row between wrap">
-          <div><h2>World in 5</h2><p className="sub">Five things that matter, in neutral language, with sources you can check.</p></div>
-          <span className="sub" style={{ fontSize: 12 }}>{news.updated ? 'updated ' + ago(news.updated) : news.status === 'error' ? 'offline' : 'loading…'}</span>
+        <div className="row between">
+          <h2>World in 5</h2>
+          {news.updated && <span className="sub" style={{ fontSize: 13 }}>Updated {ago(news.updated)}</span>}
         </div>
-        {news.status === 'error' && <div className="empty">Could not load the news. <button className="btn sm" onClick={news.reload}>Try again</button></div>}
-        {news.status === 'loading' && <div className="empty">Loading today's headlines…</div>}
-        <div className="w5">
-          {news.world.map((n, i) => (
-            <details className="it" key={n.id}>
-              <summary>
-                <span className="n">{i + 1}</span>
-                <span><span className="eyebrow">{n.tag}</span><b>{n.title}</b><span className="sub">{n.summary}</span></span>
-              </summary>
-              <div className="dt">
-                <b>Source</b>{n.source} · {ago(n.date)}
-                <b>Read more</b>
-                <a className="src" href={n.url} target="_blank" rel="noopener noreferrer">Open the full article ↗</a>
+        {news.status === 'error' && !lead && <p className="calm">Could not load the news. <button className="btn sm" onClick={news.reload}>Try again</button></p>}
+        {news.status === 'loading' && !lead && <p className="calm">Loading today's headlines…</p>}
+        {lead && (
+          <article className="lead">
+            {lead.img && <img src={lead.img} alt="" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = 'none'; }} />}
+            <p className="eyebrow">{lead.tag}</p>
+            <h3>{lead.title}</h3>
+            <p className="desc">{lead.summary}</p>
+            <Why n={lead} />
+            <Source n={lead} />
+          </article>
+        )}
+        <div className="briefs">
+          {rest.map(n => (
+            <details key={n.id}>
+              <summary><span className="grow"><span className="eyebrow">{n.tag}</span><b>{n.title}</b></span><span className="chev" aria-hidden="true">›</span></summary>
+              <div className="more">
+                <p className="desc">{n.summary}</p>
+                <Why n={n} />
+                <Source n={n} />
               </div>
             </details>
           ))}
         </div>
-        <p className="sub" style={{ fontSize: 12, marginTop: 10 }}>Headlines come straight from BBC News and The Guardian RSS feeds and refresh automatically; open the link for the full story.</p>
       </section>
 
-      <section className="sec" aria-label="Daily discovery">
-        <div className="row between">
-          <div><h2>Daily discovery</h2><p className="sub">Picked from your interests: {profile.interests.join(', ')}</p></div>
-          <button className="btn sm" onClick={() => go('feed')}>Open Feed</button>
-        </div>
-        <div className="hscroll">
-          {discovery.map(it => (
-            <div key={it.id} style={{ minWidth: 0 }}>
-              <FeedCard item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} />
+      {pick && (
+        <section className="sec" aria-label="Daily discovery">
+          <h2>Daily discovery</h2>
+          <article className="pick">
+            <button className="pic" onClick={() => ui.open(pick)} aria-label={`Open ${pick.title}`}><img src={itemArt(pick, 700)} alt="" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} /></button>
+            <p className="eyebrow">{pick.cat}</p>
+            <h3>{pick.title}</h3>
+            <p className="sub">{whyShown(pick, profile, readTaste(profile.uid))}</p>
+            <div className="row" style={{ marginTop: 14 }}>
+              <button className="btn pri" onClick={() => ui.open(pick)}>Open</button>
+              <button className="btn" onClick={() => ui.save(pick)}>Save</button>
+              <button className="lnk" style={{ marginLeft: 'auto', textDecoration: 'none', padding: '10px 0' }} onClick={() => go('feed')}>More in Feed</button>
             </div>
-          ))}
-        </div>
-      </section>
+          </article>
+        </section>
+      )}
+
+      <GetStarted />
       {ui.modals}
-    </>
+    </div>
   );
 }
