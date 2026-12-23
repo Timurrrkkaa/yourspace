@@ -33,6 +33,14 @@
   --glass:rgba(255,255,255,.7);--glass-brd:rgba(12,13,16,.09);--glass-hi:rgba(255,255,255,.95);
   color-scheme:light;
 }
+/* Dark is night blue, not black: cobalt stays present the way it does against white. Monochrome stays neutral. */
+:root[data-theme=dark]:not([data-mono]){
+  --bg:#070c1f;--s1:#0e1634;--s2:#152047;--s3:#1f2d5e;
+  --line:rgba(128,181,255,.15);--line2:rgba(128,181,255,.30);
+  --tx:#f4f6fb;--mu:#b3bdda;--dim:#919cbd;
+  --glass:rgba(16,26,62,.68);--glass-brd:rgba(128,181,255,.24);--glass-hi:rgba(128,181,255,.22);
+  --shadow:0 18px 50px rgba(2,5,20,.6);
+}
 /* Monochrome: the same hierarchy, with ink in place of the brand colours. */
 :root[data-mono][data-theme=dark]{--ac:#f2f2f0;--ac2:#f2f2f0;--soft:#9b9b9b;--on:#0a0a0b;--danger:#f2f2f0}
 :root[data-mono][data-theme=light]{--ac:#111;--ac2:#111;--soft:#8c8c8c;--on:#fff;--danger:#111}
@@ -57,6 +65,16 @@ b,strong{font-weight:600}
 svg{flex:none}
 ::selection{background:color-mix(in srgb,var(--soft) 45%,transparent)}
 :focus-visible{outline:2px solid var(--ac2);outline-offset:2px;border-radius:var(--r-s)}
+
+/* Cobalt light from the top of the screen, and cobalt surfaces where you act (dark only). */
+:root[data-theme=dark]:not([data-mono]) body{background-image:radial-gradient(120% 520px at 50% -80px,color-mix(in srgb,var(--cobalt) 55%,transparent),transparent 100%);background-repeat:no-repeat}
+:root[data-theme=dark]:not([data-mono]) .btn.pri{box-shadow:0 6px 22px color-mix(in srgb,var(--cobalt) 60%,transparent)}
+:root[data-theme=dark]:not([data-mono]) .wxs{background:linear-gradient(120deg,var(--cobalt),color-mix(in srgb,var(--cobalt) 55%,var(--s1)))}
+:root[data-theme=dark]:not([data-mono]) .wxs :is(svg,.sub,.chev){color:#fff}
+:root[data-theme=dark]:not([data-mono]) .navbtn[aria-current=page],
+:root[data-theme=dark]:not([data-mono]) .bottom .navbtn[aria-current=page]{background:var(--cobalt);color:#fff}
+:root[data-theme=dark]:not([data-mono]) .navbtn[aria-current=page] svg,
+:root[data-theme=dark]:not([data-mono]) .bottom .navbtn[aria-current=page] svg{color:#fff}
 
 /* ---------- brand ---------- */
 .logo{display:flex;align-items:center;gap:9px;font-family:var(--brandfont);font-weight:600;font-size:18px;letter-spacing:-.03em}

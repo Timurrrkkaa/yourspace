@@ -15,5 +15,5 @@ export function applyTheme(theme: Theme) {
   root.dataset.theme = mode;
   if (theme === 'mono') root.dataset.mono = '';
   else delete root.dataset.mono;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'light' ? '#f6f6f4' : '#0a0a0b');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', mode === 'light' ? '#f6f6f4' : theme === 'mono' ? '#0a0a0b' : '#070c1f');
 }
