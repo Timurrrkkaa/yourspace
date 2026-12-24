@@ -3,7 +3,7 @@ import { useState, type ReactNode, useEffect, useRef } from 'react';
 import { errMsg } from '../lib/errors';
 import { art } from '../lib/art';
 import { hash } from '../lib/hash';
-import { learn, readTaste, whyShown } from '../lib/rank';
+import { learn, readTaste, whyShown, restoreTaste, snapshotTaste } from '../lib/rank';
 import { BLURB } from '../data/feed';
 import { useAuth } from '../context/AuthContext';
 import { useBoards } from '../context/BoardsContext';
@@ -23,10 +23,18 @@ import type { FeedItem } from '../types';
 // Unsplash serves 1080 px by default: ask for a lighter file so pictures appear quickly on a phone.
 const light = (url: string) => (url.startsWith('https://images.unsplash.com/') ? url.replace(/([?&]w=)1080\b/, '$1700') : url);
 export const itemArt = (it: FeedItem, w = 400) => (it.img ? light(it.img) : '') || art(it.seed, it.motif, w, Math.round(w * it.ratio));
+/** Smaller files for small cards: the browser picks what the screen needs. */
+function sources(it: FeedItem, big?: boolean) {
+  const src = itemArt(it);
+  if (!it.img?.startsWith('https://images.unsplash.com/')) return { src };
+  const at = (w: number) => it.img!.replace(/([?&]w=)1080\b/, `$1${w}`);
+  return { src, srcSet: `${at(400)} 400w, ${at(700)} 700w, ${at(1080)} 1080w`, sizes: big ? '(min-width: 861px) 900px, 100vw' : '(min-width: 1180px) 250px, (min-width: 700px) 30vw, 46vw' };
+}
 const fallback = (it: FeedItem) => (e: React.SyntheticEvent<HTMLImageElement>) => {
   const el = e.currentTarget;
   if (el.dataset.fb) return;
   el.dataset.fb = '1';
+  el.removeAttribute('srcset');
   el.src = art(it.seed, it.motif, 400, Math.round(400 * it.ratio));
 };
 export function ago(iso: string) {
@@ -42,9 +50,10 @@ interface CardProps {
   onSave: () => void;
   onShare: () => void;
   onMore?: () => void;
+  big?: boolean; // a full-width card
 }
 
-export function FeedCard({ item, onOpen, onSave, onShare, onMore }: CardProps) {
+export function FeedCard({ item, onOpen, onSave, onShare, onMore, big }: CardProps) {
   const { user, profile, toggleLike } = useAuth();
   const { boards } = useBoards();
   const liked = !!profile?.liked.includes(item.id);
@@ -64,17 +73,27 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore }: CardProps) {
     }
     waiting.current = window.setTimeout(() => { waiting.current = 0; onOpen(); }, 260);
   };
+  const stock = item.kind === 'i' && !item.community; // its caption is an automatic description, not a title
+  const words = item.kind === 'a' && !item.img;       // a story without a picture is shown as text, not with a drawn one
   return (
-    <article className="mc" data-id={item.id}>
-      <div className="im" role="button" tabIndex={0} aria-label={`Open ${item.title}`} style={{ aspectRatio: `1/${item.ratio}` }}
-        onClick={tap} onKeyDown={e => { if (e.key === 'Enter') onOpen(); }}>
-        <img src={itemArt(item)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={fallback(item)} />
-        {burst > 0 && <span key={burst} className="burst" aria-hidden="true"><Icon name="heart" size={64} /></span>}
-        {item.kind === 'v' && <span className="play"><span><Icon name="play" size={20} /></span></span>}
-        <span className="badge">{item.kind === 'v' ? `${item.dur} · ` : ''}{item.cat}</span>
-      </div>
+    <article className={`mc ${big ? 'big' : ''} ${words ? 'words' : ''}`} data-id={item.id}>
+      {words ? (
+        <button className="story" onClick={onOpen}>
+          <span className="eyebrow">{item.cat}</span>
+          <span className="ttl">{item.title}</span>
+          {item.summary && item.summary !== item.title && <span className="sum">{item.summary}</span>}
+        </button>
+      ) : (
+        <div className="im" role="button" tabIndex={0} aria-label={`Open ${item.title}`} style={{ aspectRatio: `1/${item.ratio}`, background: item.color }}
+          onClick={tap} onKeyDown={e => { if (e.key === 'Enter') onOpen(); }}>
+          <img {...sources(item, big)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={fallback(item)} />
+          {burst > 0 && <span key={burst} className="burst" aria-hidden="true"><Icon name="heart" size={64} /></span>}
+          {item.kind === 'v' && <span className="play"><span><Icon name="play" size={20} /></span></span>}
+          {!isPhoto && <span className="badge">{item.kind === 'v' ? `${item.dur} · ` : ''}{item.cat}</span>}
+        </div>
+      )}
       <div className="body">
-        <button className="ttl" onClick={onOpen}>{item.title}</button>
+        {!words && !stock && <button className="ttl" onClick={onOpen}>{item.title}</button>}
         <p className="meta"><Credit source={item.source} url={item.url} />{item.date ? ' · ' + ago(item.date) : ''}</p>
       </div>
       <div className="acts">
@@ -172,18 +191,25 @@ function SaveSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
 }
 
 function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
-  const { user, profile, hideItem, notInterested, toggleInterest } = useAuth();
+  const { user, profile, hideItem, unhideItem, notInterested, undoNotInterested, toggleInterest } = useAuth();
   const toast = useToast();
   const [sending, setSending] = useState(false);
   const follows = !!profile?.interests.includes(item.cat);
-  const act = (fn: () => Promise<void>, msg: string) => async () => { onClose(); try { await fn(); toast(msg); } catch (e) { toast(errMsg(e, 'Something went wrong.'), 'error'); } };
+  const act = (fn: () => Promise<void>, msg: string, undo?: () => Promise<void>) => async () => {
+    onClose();
+    const before = user ? snapshotTaste(user.uid) : '';
+    try {
+      await fn();
+      toast(msg, undefined, undo && { label: 'Undo', run: () => void undo().then(() => { if (user) restoreTaste(user.uid, before); toast('Restored', 'ok'); }).catch(e => toast(errMsg(e, 'Could not undo.'), 'error')) });
+    } catch (e) { toast(errMsg(e, 'Something went wrong.'), 'error'); }
+  };
   return (
     <Modal title="Options" onClose={onClose}>
       {profile && user && <p className="sub" style={{ margin: '8px 10px 4px' }}><b>Why you see this:</b> {whyShown(item, profile, readTaste(user.uid))}</p>}
       <div style={{ marginTop: 8 }}>
         <button className="sr" onClick={() => setSending(true)}><Icon name="send" /><span className="grow"><b>Send to a friend</b></span></button>
-        <button className="sr" onClick={act(() => { learn(user?.uid, 'hide', item); return hideItem(item.id); }, 'Post hidden')}><Icon name="eyeoff" /><span className="grow"><b>Hide this post</b></span></button>
-        <button className="sr" onClick={act(() => { learn(user?.uid, 'less', item); return notInterested(item); }, `We will show less ${item.cat}`)}><Icon name="ban" /><span className="grow"><b>Not interested in {item.cat}</b><br /><span className="sub">Show less like this</span></span></button>
+        <button className="sr" onClick={act(() => { learn(user?.uid, 'hide', item); return hideItem(item.id); }, 'Post hidden', () => unhideItem(item.id))}><Icon name="eyeoff" /><span className="grow"><b>Hide this post</b></span></button>
+        <button className="sr" onClick={act(() => { learn(user?.uid, 'less', item); return notInterested(item); }, `We will show less ${item.cat}`, () => undoNotInterested(item))}><Icon name="ban" /><span className="grow"><b>Not interested in {item.cat}</b><br /><span className="sub">Show less like this</span></span></button>
         <button className="sr" onClick={act(() => toggleInterest(item.cat), follows ? `Unfollowed ${item.cat}` : `Following ${item.cat}`)}><Icon name="plus" /><span className="grow"><b>{follows ? 'Unfollow' : 'Follow'} topic: {item.cat}</b></span></button>
         {item.url && <button className="sr" onClick={() => { onClose(); window.open(item.url, '_blank', 'noopener,noreferrer'); }}><Icon name="ext" /><span className="grow"><b>View original source</b></span></button>}
         {item.community && isAdmin(user?.uid) && <button className="sr" onClick={act(async () => { await adminRemovePost(postIdOf(item.id)); await hideItem(item.id); }, 'Post removed')}><Icon name="ban" /><span className="grow"><b>Remove this photo (moderator)</b></span></button>}

@@ -220,6 +220,15 @@ label.f{display:block;font-size:var(--t-meta);font-weight:500;color:var(--mu);ma
 .mc:hover .im img{transform:scale(1.025)}
 .mc button.im{padding:0}
 .mc .body{padding:10px 2px 0}
+.story{display:flex;flex-direction:column;gap:8px;width:100%;padding:18px 16px;text-align:left;border:1px solid var(--line);border-radius:var(--r);background:var(--s1);overflow-wrap:anywhere}
+.story .ttl{font-size:var(--t-head);font-weight:600;line-height:1.3;letter-spacing:-.018em}
+.story .sum{color:var(--mu);font-size:var(--t-small);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.wide{margin-bottom:var(--sp-2)}
+.wide .mc .im{aspect-ratio:4/3!important;border-radius:var(--r-l)}
+@media(min-width:700px){.wide .mc .im{aspect-ratio:2/1!important}}
+.wide .story{padding:26px 22px}
+.wide .story .ttl{font-size:var(--t-title)}
+.toast-act{flex:none;min-height:32px;margin-left:6px;text-decoration:none;font-weight:600}
 .mc .ttl{display:block;text-align:left;font-size:var(--t-small);font-weight:600;line-height:1.4;letter-spacing:-.008em;cursor:pointer}
 .mc .meta{font-size:var(--t-caption);color:var(--mu);margin-top:4px}
 .mc .acts{display:flex;align-items:center;margin:2px 0 0 -8px}

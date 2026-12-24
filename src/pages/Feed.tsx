@@ -19,6 +19,18 @@ import { forgetTaste, markSeen, personalisationOn, rankFeed, readTaste, setPerso
 import { useToast } from '../context/ToastContext';
 import type { Category, FeedItem } from '../types';
 
+/** Columns, then now and then one picture across the whole width. Earlier blocks never change when more load. */
+function blocks(items: FeedItem[]) {
+  const out: { wide: boolean; items: FeedItem[] }[] = [];
+  let group: FeedItem[] = [];
+  items.forEach(it => {
+    if (group.length >= 8 && it.img && it.ratio <= 1.05) { out.push({ wide: false, items: group }, { wide: true, items: [it] }); group = []; }
+    else group.push(it);
+  });
+  if (group.length) out.push({ wide: false, items: group });
+  return out;
+}
+
 export function Feed() {
   const { user, profile, toggleInterest, patch } = useAuth();
   const toast = useToast();
@@ -38,11 +50,10 @@ export function Feed() {
 
   // Rank once per filter change so liking a post does not reshuffle the feed.
   const interestsKey = profile?.interests.join(',') ?? '';
-  const list = useMemo<FeedItem[]>(() => {
+  const ranked = useMemo<FeedItem[]>(() => {
     if (!profile) return [];
     const friendIds = profile.friends;
-    const base = (view === 'friends' ? posts.items.filter(p => !!p.authorId && friendIds.includes(p.authorId)) : [...posts.items, ...news.items]).filter(i => !profile.hidden.includes(i.id) && !(i.authorId && profile.blocked.includes(i.authorId)))
-;
+    const base = (view === 'friends' ? posts.items.filter(p => !!p.authorId && friendIds.includes(p.authorId)) : [...posts.items, ...news.items]).filter(i => !(i.authorId && profile.blocked.includes(i.authorId)));
     // Friends is a simple timeline; "For you" is ranked by the rules in lib/rank.ts.
     let l = view === 'friends' ? [...base].sort((x, y) => (y.date ?? '').localeCompare(x.date ?? '')) : rankFeed(base, profile, readTaste(user?.uid ?? ''), cat === 'All');
     l = uniqueStories(l);
@@ -55,7 +66,10 @@ export function Feed() {
     }
     return l;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, news.items, posts.items, cat, q, interestsKey, profile?.friends.length, profile?.hidden.length, prefs.premium, prefs.mute, version]);
+  }, [view, news.items, posts.items, cat, q, interestsKey, profile?.friends.length, prefs.premium, prefs.mute, version]);
+
+  // Hiding something removes that card only: the rest of the Feed stays where it was (and Undo puts it back).
+  const list = useMemo(() => ranked.filter(i => !profile?.hidden.includes(i.id)), [ranked, profile?.hidden]);
 
   useEffect(() => { setCount(12); }, [cat, q, view]);
 
@@ -84,7 +98,7 @@ export function Feed() {
   if (!profile) return null;
   const lead = list.length > 3 && view === 'foryou' ? 1 : 0;
   const shown = list.slice(lead, lead + count);
-  const card = (it: FeedItem) => <FeedCard key={it.id} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />;
+  const card = (it: FeedItem, big?: boolean) => <FeedCard key={it.id} big={big} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />;
 
   return (
     <>
@@ -107,8 +121,8 @@ export function Feed() {
       {posts.error && <p className="sub" role="alert" style={{ color: 'var(--danger)', marginTop: 10 }}>{posts.error === 'permission-denied' ? 'Community photos are blocked: publish the latest firestore.rules in Firebase (Firestore → Rules).' : 'Could not load the community photos.'}</p>}
       <div style={{ height: 14 }} />
       {list.length === 0 && news.status === 'loading' && view !== 'friends' && <SkeletonCards />}
-      {lead === 1 && <div className="masonry lead">{card(list[0])}</div>}
-      <Masonry items={shown} render={card} />
+      {lead === 1 && <div className="masonry lead">{card(list[0], true)}</div>}
+      {blocks(shown).map(b => (b.wide ? <div className="wide" key={b.items[0].id}>{card(b.items[0], true)}</div> : <Masonry key={b.items[0].id} items={b.items} render={it => card(it)} />))}
       {list.length === 0 ? (
         news.status === 'loading' && view !== 'friends' ? null
           : view === 'friends' ? <State icon="users" title="Nothing from your friends yet" text="Add friends in Social, and invite them to post."><button className="btn pri" onClick={() => go('social')}>Find friends</button></State>

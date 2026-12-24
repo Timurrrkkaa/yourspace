@@ -11,6 +11,8 @@ export interface FeedItem {
   kind: 'i' | 'a' | 'v';
   source: string;
   ratio: number;
+  color?: string;  // main colour of a photo: shown while it loads
+  look?: string;   // the art direction it came from: two of the same are not shown side by side
   seed: string;
   motif: Motif;
   dur: string;

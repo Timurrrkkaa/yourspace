@@ -85,7 +85,7 @@ const SOURCES: Source[] = [
   { cat: 'World', source: 'Le Monde in English', url: 'https://www.lemonde.fr/en/rss/une.xml' },
 ];
 
-export interface RawItem { id: string; title: string; cat: string; source: string; url: string; img: string | null; summary: string; date: string; kind?: 'i'; ratio?: number; dl?: string }
+export interface RawItem { id: string; title: string; cat: string; source: string; url: string; img: string | null; summary: string; date: string; kind?: 'i'; ratio?: number; dl?: string; color?: string; look?: string }
 
 const decode = (s: string) => s
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -155,30 +155,41 @@ async function load(src: Source): Promise<RawItem[]> {
 // and links back to the provider. Photos are cached in memory for ~1 h per server instance to stay far below the free limits.
 // Each topic rotates through a few art-directed looks: light, mood and composition rather than stock-style actions.
 // "topic:x" reads an Unsplash editorial topic instead of searching. Bump QUERY_VERSION after editing to refresh the cache.
-const QUERY_VERSION = 3;
+const QUERY_VERSION = 4;
 const PHOTO_QUERIES: Record<string, string[]> = {
-  Lifestyle: ['aesthetic interior sunlight', 'slow morning linen coffee', 'cozy bedroom warm light', 'flowers on table shadow', 'summer picnic film'],
+  Lifestyle: ['minimal interior sunlight', 'cafe table morning', 'editorial street style fashion', 'creative studio space', 'flowers on table shadow', 'fashion details fabric'],
   Motivation: ['mountain summit silhouette', 'runner golden hour silhouette', 'lone figure minimal architecture', 'surfer at sunrise'],
   Business: ['minimal workspace natural light', 'modern office architecture', 'desk notebook shadow', 'topic:business-work'],
-  Technology: ['minimal tech setup dark', 'neon city night', 'futuristic architecture blue', 'vintage electronics still life'],
-  Travel: ['topic:travel', 'mediterranean street light', 'japan street evening', 'train window landscape film'],
+  Technology: ['industrial product design object', 'minimal desk setup computer', 'camera lens macro dark', 'vintage electronics still life'],
+  Travel: ['european old town street', 'dramatic coastline landscape', 'japan street evening', 'topic:travel', 'train window landscape film'],
   Sports: ['tennis court aerial minimal', 'swimming pool lane aerial', 'basketball court sunset', 'skateboarding golden hour'],
-  Culture: ['museum gallery minimal', 'theatre red curtain', 'vinyl record moody', 'topic:architecture-interior'],
+  Culture: ['contemporary architecture facade', 'museum gallery minimal', 'architectural details geometry', 'theatre red curtain', 'vinyl record moody', 'topic:architecture-interior'],
   Education: ['old library architecture', 'open book window light', 'bookshop aesthetic', 'university hallway light'],
   Photography: ['topic:street-photography', 'topic:film', '35mm film portrait', 'long shadows street minimal'],
   'Personal development': ['journal morning light', 'calm sea minimal', 'reading by window soft light', 'forest path mist'],
   Science: ['night sky stars landscape', 'macro water droplet leaf', 'observatory night', 'abstract light prism'],
 };
 const PER_REQUEST = 30;
-const KEEP_PER_TOPIC = 10;
+const KEEP_PER_REFRESH = 10;
+/** Photos of earlier searches stay for a while, so a topic never shows a single look. */
+const KEEP_PER_TOPIC = 24;
 /** Stock-photo moments that do not fit the look of the Feed. */
-const UNWANTED = /\b(drink(ing|s)?\b.*\bwater|water bottle|mock-?up|logo|advertis\w*|screenshot|text that|sign that|banner|3d render|ai generated|covid|face mask)\b/i;
+const UNWANTED = /\b(drink(ing|s)?\b.*\bwater|water bottle|mock-?up|logo|advertis\w*|screenshot|text that|sign that|banner|3d render|ai generated|covid|face mask|meme|quote)\b/i;
+/** Words that show a search result drifted away from its topic. */
+const OFF_TOPIC: Record<string, RegExp> = {
+  Technology: /\b(flowers?|food|fruit|mountains?|beach|forest|dogs?|cats?|wedding|church)\b/i,
+  Business: /\b(beach|dogs?|cats?|wedding|food|forest|waterfall)\b/i,
+  Sports: /\b(food|flowers?|office|laptop|bedroom)\b/i,
+  Education: /\b(beach|dogs?|cats?|wedding|food|cars?)\b/i,
+  Travel: /\b(laptop|keyboard|office|bedroom|studio backdrop)\b/i,
+  Science: /\b(wedding|food|office|shopping)\b/i,
+};
 const queryFor = (queries: string[], now = Date.now()) => queries[Math.floor(now / REFRESH_MS) % queries.length];
 /** Which result page to ask for: moves on once every query has had its turn. */
-const pageFor = (now = Date.now()) => 1 + (Math.floor(now / REFRESH_MS / 5) % 3);
+const pageFor = (now = Date.now()) => 1 + (Math.floor(now / REFRESH_MS / 6) % 3);
 
 interface PexelsPhoto { id: number; width: number; height: number; url: string; photographer: string; alt?: string; src: { large: string } }
-interface UnsplashPhoto { id: string; width: number; height: number; alt_description?: string | null; likes?: number; premium?: boolean; plus?: boolean; urls: { regular: string }; links: { html: string; download_location?: string }; user: { name: string; links?: { html?: string } } }
+interface UnsplashPhoto { id: string; width: number; height: number; alt_description?: string | null; likes?: number; premium?: boolean; plus?: boolean; urls: { regular: string }; color?: string; links: { html: string; download_location?: string }; user: { name: string; links?: { html?: string } } }
 
 // Unsplash allows only 50 requests per hour in demo mode, and every refresh costs one request per category. Each
 // serverless instance has its own memory, so the photos are ALSO cached in Firestore (photoCache/unsplash) and
@@ -224,16 +235,42 @@ async function writeShared(s: Omit<Shared, 'updateTime'>, cond = ''): Promise<bo
   } catch { return false; }
 }
 
-/** Free photos only, best-liked first, one per photographer (no near-identical series), never the same photo twice. */
-function curate(list: UnsplashPhoto[], taken: Set<string>): UnsplashPhoto[] {
+const descWords = (s: string) => new Set(s.toLowerCase().split(/[^a-z]+/).filter(w => w.length > 3));
+/** Two descriptions that share most of their words are very likely the same composition. */
+function alike(a: Set<string>, b: Set<string>) {
+  const small = Math.min(a.size, b.size);
+  if (small < 3) return false;
+  let common = 0;
+  a.forEach(w => { if (b.has(w)) common++; });
+  return common / small >= 0.75;
+}
+
+/** Free, sharp, on-topic photos only, best-liked first, one per photographer, no look-alikes, never twice. */
+export function curate(list: UnsplashPhoto[], taken: Set<string>, cat: string): UnsplashPhoto[] {
   const authors = new Set<string>();
+  const shapes: Set<string>[] = [];
   return [...list].sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0)).filter(p => {
     const author = p.user?.links?.html ?? '';
+    const desc = p.alt_description ?? '';
     if (!author.startsWith('https://') || !p.urls?.regular?.startsWith('https://images.unsplash.com/') || p.premium || p.plus) return false;
-    if (taken.has(p.id) || authors.has(author) || UNWANTED.test(p.alt_description ?? '')) return false;
-    taken.add(p.id); authors.add(author);
+    if (p.width < 1080 || taken.has(p.id) || authors.has(author) || UNWANTED.test(desc) || OFF_TOPIC[cat]?.test(desc)) return false;
+    const w = descWords(desc);
+    if (shapes.some(s => alike(s, w))) return false;
+    taken.add(p.id); authors.add(author); shapes.push(w);
     return true;
-  }).slice(0, KEEP_PER_TOPIC);
+  }).slice(0, KEEP_PER_REFRESH);
+}
+
+/** New photos first, then earlier ones, up to the limit for each topic. */
+export function mergePool(fresh: RawItem[], old: RawItem[]): RawItem[] {
+  const ids = new Set<string>();
+  const perCat: Record<string, number> = {};
+  return [...fresh, ...old].filter(p => {
+    if (ids.has(p.id) || (perCat[p.cat] ?? 0) >= KEEP_PER_TOPIC) return false;
+    ids.add(p.id);
+    perCat[p.cat] = (perCat[p.cat] ?? 0) + 1;
+    return true;
+  });
 }
 
 async function fetchUnsplash(key: string, page: number): Promise<{ items: RawItem[]; refused: boolean; calls: number; statuses: string }> {
@@ -249,18 +286,20 @@ async function fetchUnsplash(key: string, page: number): Promise<{ items: RawIte
   const search = async (q: string) => (await ask<{ results?: UnsplashPhoto[] }>(`search/photos?query=${encodeURIComponent(q)}&per_page=${PER_REQUEST}&page=${page}&content_filter=high`)).data?.results ?? [];
   const found = await Promise.all(Object.entries(PHOTO_QUERIES).map(async ([cat, queries]) => {
     const q = queryFor(queries);
-    if (!q.startsWith('topic:')) return { cat, list: await search(q) };
+    if (!q.startsWith('topic:')) return { cat, look: q, list: await search(q) };
     const t = await ask<UnsplashPhoto[]>(`topics/${q.slice(6)}/photos?per_page=${PER_REQUEST}&page=${page}&order_by=popular`);
-    if (t.data?.length || refused) return { cat, list: t.data ?? [] };
-    return { cat, list: await search(queries.find(x => !x.startsWith('topic:')) ?? cat) }; // the topic is gone: search instead
+    if (t.data?.length || refused) return { cat, look: q, list: t.data ?? [] };
+    const other = queries.find(x => !x.startsWith('topic:')) ?? cat;
+    return { cat, look: other, list: await search(other) }; // the topic is gone: search instead
   }));
   const out: RawItem[] = [];
   const taken = new Set<string>();
-  for (const { cat, list } of found) {
-    for (const p of curate(list, taken)) {
+  for (const { cat, look, list } of found) {
+    for (const p of curate(list, taken, cat)) {
       out.push({ id: `un${p.id}`, title: (p.alt_description || '').trim().slice(0, 90) || `${cat} inspiration`, cat, source: `Photo by ${p.user.name.slice(0, 40)} / Unsplash`,
         // Unsplash rule: credit Unsplash + the photographer, linking to the photographer's Unsplash profile.
         url: `${p.user.links!.html}?utm_source=yourspace&utm_medium=referral`, img: p.urls.regular, summary: '', date: '', kind: 'i', ratio: ratioOf(p.width, p.height),
+        color: /^#[0-9a-f]{6}$/i.test(p.color ?? '') ? p.color : undefined, look,
         dl: p.links.download_location?.startsWith('https://api.unsplash.com/') ? p.links.download_location : undefined });
     }
   }
@@ -276,7 +315,7 @@ async function loadUnsplash(key: string): Promise<RawItem[]> {
   const stale = photoCache?.items ?? [];
   if (!haveDb) { // no shared store: refresh rarely and back off hard on any failure
     const r = await fetchUnsplash(key, page);
-    photoCache = { at: now, items: r.items.length ? r.items : stale, blockedUntil: r.refused || !r.items.length ? now + COOLDOWN_MS : 0 };
+    photoCache = { at: now, items: r.items.length ? mergePool(r.items, stale) : stale, blockedUntil: r.refused || !r.items.length ? now + COOLDOWN_MS : 0 };
     return photoCache.items;
   }
   // 2) the store shared by all instances
@@ -294,7 +333,7 @@ async function loadUnsplash(key: string): Promise<RawItem[]> {
   if (!locked) return keep; // somebody else is refreshing
   const r = await fetchUnsplash(key, page);
   const ok = r.items.length > 0 && !r.refused;
-  const next = { at: ok ? now : (sh?.at ?? 0), items: ok ? r.items : keep, blockedUntil: ok ? 0 : now + COOLDOWN_MS, lockUntil: 0, hour, n: used + r.calls, v: ok ? QUERY_VERSION : (sh?.v ?? 0), lastStatus: `${new Date(now).toISOString()} Unsplash answers: ${r.statuses || 'none'}; ${r.items.length} photos; ${r.calls} requests` };
+  const next = { at: ok ? now : (sh?.at ?? 0), items: ok ? mergePool(r.items, sh?.v === QUERY_VERSION ? keep : []) : keep, blockedUntil: ok ? 0 : now + COOLDOWN_MS, lockUntil: 0, hour, n: used + r.calls, v: ok ? QUERY_VERSION : (sh?.v ?? 0), lastStatus: `${new Date(now).toISOString()} Unsplash answers: ${r.statuses || 'none'}; ${r.items.length} photos; ${r.calls} requests` };
   await writeShared(next);
   photoCache = { at: next.at, items: next.items, blockedUntil: next.blockedUntil };
   return next.items;

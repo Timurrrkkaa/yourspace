@@ -19,7 +19,9 @@ export function Masonry({ items, render }: { items: FeedItem[]; render: (item: F
   for (const it of items) {
     const at = heights.indexOf(Math.min(...heights));
     cols[at].push(it);
-    heights[at] += it.ratio + 0.55 + Math.min(3, Math.ceil(it.title.length / 24)) * 0.11; // picture + caption, in column widths
+    const lines = Math.min(3, Math.ceil(it.title.length / 24));
+    heights[at] += it.kind === 'a' && !it.img ? 0.9 + lines * 0.14                 // text story
+      : it.ratio + 0.4 + (it.kind === 'i' && !it.community ? 0 : 0.15 + lines * 0.11); // picture + caption, in column widths
   }
   return <div className="cols">{cols.map((c, i) => <div key={i} className="col">{c.map(render)}</div>)}</div>;
 }
