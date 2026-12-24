@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, type Timestamp } from 'firebase/firestore';
 import { db } from './firebase';
+import { t, locale } from './i18n';
 
 const EVERY = 60_000;
 /** If the "I left" signal never arrives (battery died, network lost), "online" expires on its own after this. */
@@ -52,11 +53,11 @@ export function useLastSeen(uid: string | null): Seen | null {
 }
 
 export function lastSeenText({ at, on }: Seen, now = Date.now()): string {
-  if (on && now - at < STALE) return 'online';
+  if (on && now - at < STALE) return t('online');
   const d = new Date(at);
-  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   const day = d.toDateString();
-  if (day === new Date(now).toDateString()) return `last seen today at ${time}`;
-  if (day === new Date(now - 86_400_000).toDateString()) return `last seen yesterday at ${time}`;
-  return `last seen ${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' as const } : {}) })}`;
+  if (day === new Date(now).toDateString()) return t('last seen today at {time}', { time });
+  if (day === new Date(now - 86_400_000).toDateString()) return t('last seen yesterday at {time}', { time });
+  return t('last seen {date}', { date: d.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' as const } : {}) }) });
 }

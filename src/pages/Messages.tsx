@@ -19,16 +19,17 @@ import { notifyPush } from '../lib/push';
 import { useNews } from '../context/NewsContext';
 import { usePosts } from '../context/PostsContext';
 import type { Person } from '../types';
+import { t, locale, tx, preview } from '../lib/i18n';
 
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
 /** Messages from one person, minutes apart, read as one block. */
 const together = (a?: Message, b?: Message) => !!a && !!b && a.from === b.from && sameDay(a.createdAt, b.createdAt) && Math.abs(b.createdAt - a.createdAt) < 5 * 60_000;
-const clock = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-function dayLabel(t: number) {
-  if (sameDay(t, Date.now())) return 'Today';
-  if (sameDay(t, Date.now() - 86_400_000)) return 'Yesterday';
-  const old = new Date(t).getFullYear() !== new Date().getFullYear();
-  return new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(old ? { year: 'numeric' as const } : {}) });
+const clock = (t: number) => new Date(t).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+function dayLabel(at: number) {
+  if (sameDay(at, Date.now())) return t('Today');
+  if (sameDay(at, Date.now() - 86_400_000)) return t('Yesterday');
+  const old = new Date(at).getFullYear() !== new Date().getFullYear();
+  return new Date(at).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', ...(old ? { year: 'numeric' as const } : {}) });
 }
 
 interface Props { selfId: string; chats: Chat[]; people: Record<string, Person>; current: string | null; onSelect: (id: string | null) => void }
@@ -45,8 +46,8 @@ function ShareCard({ m }: { m: Message }) {
       {img && <img src={img} alt="" referrerPolicy="no-referrer" style={{ display: 'block', width: '100%', maxHeight: 180, objectFit: 'cover' }} />}
       <div style={{ padding: 10 }}>
         <b style={{ fontSize: 'var(--t-small)', display: 'block' }}>{s.title}</b>
-        <span className="sub" style={{ fontSize: 'var(--t-caption)' }}><Credit source={s.source} url={s.url} />{s.kind === 'post' ? ' · community photo' : ''}</span>
-        {open && !/Unsplash$|Pexels$/.test(s.source) && <div><a href={open} target="_blank" rel="noopener noreferrer" style={{ fontSize: 'var(--t-meta)' }}>Open article ↗</a></div>}
+        <span className="sub" style={{ fontSize: 'var(--t-caption)' }}><Credit source={s.source} url={s.url} />{s.kind === 'post' ? t(" · community photo") : ''}</span>
+        {open && !/Unsplash$|Pexels$/.test(s.source) && <div><a href={open} target="_blank" rel="noopener noreferrer" style={{ fontSize: 'var(--t-meta)' }}>{t("Open article ↗")}</a></div>}
       </div>
     </div>
   );
@@ -59,7 +60,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   useEffect(() => { pushStatus().then(setPs).catch(() => setPs('unsupported')); }, []);
   async function turnOn() {
     try { await enablePush(selfId); setPs(await pushStatus()); }
-    catch (e) { toast('Could not turn on notifications: ' + (e instanceof Error ? e.message : 'unknown error')); setPs(await pushStatus().catch(() => 'unsupported' as const)); }
+    catch (e) { toast(t('Could not turn on notifications: ') + (e instanceof Error ? tx(e.message) : t('unknown error'))); setPs(await pushStatus().catch(() => 'unsupported' as const)); }
   }
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(!!current);
@@ -67,10 +68,10 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   async function pickPhoto(f?: File) {
     if (!f || !cur || busy) return;
-    if (!f.type.startsWith('image/')) { toast('Please choose an image.'); return; }
+    if (!f.type.startsWith('image/')) { toast(t("Please choose an image.")); return; }
     setBusy(true);
     try { const id = await sendPhotoMessage(cur, f); void notifyPush(id); }
-    catch (e) { toast(e instanceof Error && e.message ? e.message : 'Photo not sent.', 'error'); }
+    catch (e) { toast(e instanceof Error && e.message ? e.message : t("Photo not sent."), 'error'); }
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   }
   // The conversation stays on its latest message unless the reader has scrolled up to older ones.
@@ -101,7 +102,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
       const r = await Promise.race([startRecording(), new Promise<never>((_, rej) => window.setTimeout(() => rej(new Error('timeout')), 10000))]);
       if (!wantRec.current) { r.cancel(); return; }
       setRec(x => (x ? { ...x, r } : x));
-    } catch (e) { wantRec.current = false; setRec(null); toast(e instanceof Error && e.message === 'timeout' ? 'The microphone did not start. Close the app, reopen it and try again.' : 'Microphone not available. Allow it in your browser settings.', 'error'); }
+    } catch (e) { wantRec.current = false; setRec(null); toast(e instanceof Error && e.message === 'timeout' ? t("The microphone did not start. Close the app, reopen it and try again.") : t("Microphone not available. Allow it in your browser settings."), 'error'); }
   }
   async function finishVoice(sendIt: boolean) {
     const cur0 = rec; if (!cur0) return;
@@ -111,7 +112,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     if (!sendIt) { cur0.r.cancel(); return; }
     setBusy(true);
     try { const { blob, seconds, info } = await cur0.r.stop(); if (!cur) return; const id = await sendVoiceMessage(cur, blob, seconds, info); void notifyPush(id); }
-    catch (e) { toast(e instanceof Error && e.message ? e.message : 'Voice message not sent.', 'error'); }
+    catch (e) { toast(e instanceof Error && e.message ? e.message : t("Voice message not sent."), 'error'); }
     finally { setBusy(false); }
   }
   const [reply, setReply] = useState<Message['replyTo'] | null>(null);
@@ -191,12 +192,12 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
 
   async function send(e: FormEvent) {
     e.preventDefault();
-    const t = draft.trim();
-    if (!t || !cur || busy) return;
+    const body = draft.trim();
+    if (!body || !cur || busy) return;
     setBusy(true);
     try {
-      if (editing) { await editMessage(chatIdFor(selfId, cur), editing, t); setEditing(null); }
-      else { await sendMessage(selfId, cur, t, undefined, reply ?? undefined); setReply(null); }
+      if (editing) { await editMessage(chatIdFor(selfId, cur), editing, body); setEditing(null); }
+      else { await sendMessage(selfId, cur, body, undefined, reply ?? undefined); setReply(null); }
       setDraft('');
     } catch (e) { toast(errMsg(e, 'Message not sent. Please try again.'), 'error'); } finally { setBusy(false); }
   }
@@ -211,11 +212,11 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const banner = ps && (
     <div className="card row between wrap chat-banner" style={{ padding: 14, marginBottom: 12 }}>
       <span style={{ opacity: ps === 'on' ? 0.7 : 1 }}>{msgFor[ps]}</span>
-      {ps === 'on' && <button className="btn sm" onClick={() => testPush().then(m => toast(m)).catch(() => toast('Test failed: could not reach the server.', 'error'))}>Send test</button>}
-      {ps === 'off' && <button className="btn sm pri" onClick={turnOn}>Turn on notifications</button>}
+      {ps === 'on' && <button className="btn sm" onClick={() => testPush().then(m => toast(m)).catch(() => toast(t("Test failed: could not reach the server."), 'error'))}>{t("Send test")}</button>}
+      {ps === 'off' && <button className="btn sm pri" onClick={turnOn}>{t("Turn on notifications")}</button>}
     </div>
   );
-  if (!rows.length) return <>{banner}<State icon="msg" title="No conversations yet" text="Open a friend’s profile and tap Message." /></>;
+  if (!rows.length) return <>{banner}<State icon="msg" title={t("No conversations yet")} text={t("Open a friend’s profile and tap Message.")} /></>;
 
   return (
     <div className={open ? 'chatwrap open' : 'chatwrap'}>
@@ -227,18 +228,18 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
           return (
             <button key={r.id} className={`cr ${r.id === cur ? 'on' : ''}`} onClick={() => { onSelect(r.id); setOpen(true); }}>
               <Avatar name={p?.name ?? '?'} hue={p?.hue ?? 265} photo={p?.photo ?? null} size={42} />
-              <span className="grow"><b>{p?.name ?? 'Member'}</b>{r.last && isUnread(r.last) && <i className="udot" aria-label="Unread" />}<br /><span className="sub" style={{ fontSize: 'var(--t-meta)', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.last ? (r.last.lastFrom === selfId ? 'You: ' : '') + r.last.lastMessage : 'Say hi'}</span></span>
+              <span className="grow"><b>{p?.name ?? t("Member")}</b>{r.last && isUnread(r.last) && <i className="udot" aria-label={t("Unread")} />}<br /><span className="sub" style={{ fontSize: 'var(--t-meta)', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.last ? (r.last.lastFrom === selfId ? t('You: ') : '') + preview(r.last.lastMessage) : t("Say hi")}</span></span>
             </button>
           );
         })}
       </div>
       <div className="cp">
         <div className="row" style={{ padding: '12px 14px', borderBottom: '1px solid var(--line)' }}>
-          <button className="ib back" aria-label="Back to conversations" onClick={() => setOpen(false)}><Icon name="back" /></button>
+          <button className="ib back" aria-label={t("Back to conversations")} onClick={() => setOpen(false)}><Icon name="back" /></button>
           {curPerson && <><Avatar name={curPerson.name} hue={curPerson.hue} photo={curPerson.photo} size={36} /><span style={{ lineHeight: 1.25, minWidth: 0 }}><b>{curPerson.name}</b>{presence && <span className="sub" style={{ display: 'block', fontSize: 'var(--t-caption)' }}>{lastSeenText(presence, now)}</span>}</span></>}
-          <button className="ib" style={{ marginLeft: 'auto' }} aria-label="Search in this conversation" onClick={() => setFind(find === null ? '' : null)}><Icon name="search" size={18} /></button>
+          <button className="ib" style={{ marginLeft: 'auto' }} aria-label={t("Search in this conversation")} onClick={() => setFind(find === null ? '' : null)}><Icon name="search" size={18} /></button>
         </div>
-        {find !== null && <div style={{ padding: '8px 14px' }}><input className="input" autoFocus type="search" placeholder="Search in this conversation…" aria-label="Search in this conversation" value={find} onChange={e => setFind(e.target.value)} /></div>}
+        {find !== null && <div style={{ padding: '8px 14px' }}><input className="input" autoFocus type="search" placeholder={t("Search in this conversation…")} aria-label={t("Search in this conversation")} value={find} onChange={e => setFind(e.target.value)} /></div>}
         <div className="cm" aria-live="polite" ref={listRef}
           onScroll={e => { const el = e.currentTarget; if (el.clientHeight) atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}
           onLoadCapture={toEnd} onLoadedMetadataCapture={toEnd}>
@@ -249,8 +250,8 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
             const counts: Record<string, number> = {};
             Object.values(m.reactions ?? {}).forEach(e => { counts[e] = (counts[e] ?? 0) + 1; });
             const mineR = m.reactions?.[selfId];
-            const label = m.share ? `🔗 ${m.share.title}` : m.img ? '📷 Photo' : m.audio ? '🎤 Voice message' : m.text;
-            const seen = mine && m.id === lastMineId ? ((curChat?.reads?.[cur ?? ''] ?? 0) >= m.createdAt ? 'Seen ✓✓' : 'Sent ✓') : '';
+            const label = m.share ? `🔗 ${m.share.title}` : m.img ? t('📷 Photo') : m.audio ? t('🎤 Voice message') : m.text;
+            const seen = mine && m.id === lastMineId ? ((curChat?.reads?.[cur ?? ''] ?? 0) >= m.createdAt ? t('Seen ✓✓') : t('Sent ✓')) : '';
             return (
               <Fragment key={m.id}>
               {(!prev || !sameDay(prev.createdAt, m.createdAt)) && <p className="daysep">{dayLabel(m.createdAt)}</p>}
@@ -258,53 +259,53 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
               <div className={`mrow ${mine ? 'me' : ''} ${joinUp ? 'jup' : ''} ${joinDown ? 'jdown' : ''}`}>
                 {m.replyTo && <div className="quote">{m.replyTo.text}</div>}
                 <div className={`bub ${m.share || m.img ? 'media' : ''} ${mine ? 'me' : ''}`} onClick={() => setSel(sel === m.id ? null : m.id)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') setSel(sel === m.id ? null : m.id); }}>
-                  {m.share ? <ShareCard m={m} /> : m.audio ? <audio controls preload="metadata" src={m.audio} onClick={e => e.stopPropagation()} style={{ maxWidth: '100%', height: 36 }} /> : m.img ? <img src={m.img} alt="Photo" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 'var(--r)' }} /> : m.text}
+                  {m.share ? <ShareCard m={m} /> : m.audio ? <audio controls preload="metadata" src={m.audio} onClick={e => e.stopPropagation()} style={{ maxWidth: '100%', height: 36 }} /> : m.img ? <img src={m.img} alt={t("Photo")} style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 'var(--r)' }} /> : m.text}
                 </div>
                 {(!joinDown || seen || m.edited) && <span className="seen">{[clock(m.createdAt), m.edited ? 'edited' : '', seen].filter(Boolean).join(' · ')}</span>}
                 {Object.keys(counts).length > 0 && <div className="rchips">{Object.entries(counts).map(([e, n]) => <span key={e} className={e === mineR ? 'on' : ''}>{e}{n > 1 ? ` ${n}` : ''}</span>)}</div>}
                 {sel === m.id && cur && (
                   <div className="mact">
-                    {REACTIONS.map(e => <button key={e} type="button" aria-label={`React ${e}`} className={e === mineR ? 'on' : ''} onClick={() => { void reactToMessage(chatIdFor(selfId, cur), m.id, selfId, e === mineR ? null : e).catch(() => toast('Reaction not saved.', 'error')); setSel(null); }}>{e}</button>)}
-                    <button type="button" className="rp" onClick={() => startReply(m, label)}>Reply</button>
-                    {m.text && !m.share && !m.img && !m.audio && <button type="button" className="rp" onClick={() => { setFwd(m.text); setSel(null); }}>Forward</button>}
-                    {mine && m.text && !m.share && !m.img && !m.audio && <button type="button" className="rp" onClick={() => { setEditing(m.id); setDraft(m.text); setSel(null); }}>Edit</button>}
-                    {mine && <button type="button" className="rp" onClick={() => { if (window.confirm('Delete this message for everyone?')) void deleteMessage(chatIdFor(selfId, cur), m.id, m.id === msgs[msgs.length - 1]?.id).catch(() => toast('Could not delete the message.', 'error')); setSel(null); }}>Delete</button>}
+                    {REACTIONS.map(e => <button key={e} type="button" aria-label={t('React {e}', { e })} className={e === mineR ? 'on' : ''} onClick={() => { void reactToMessage(chatIdFor(selfId, cur), m.id, selfId, e === mineR ? null : e).catch(() => toast(t("Reaction not saved."), 'error')); setSel(null); }}>{e}</button>)}
+                    <button type="button" className="rp" onClick={() => startReply(m, label)}>{t("Reply")}</button>
+                    {m.text && !m.share && !m.img && !m.audio && <button type="button" className="rp" onClick={() => { setFwd(m.text); setSel(null); }}>{t("Forward")}</button>}
+                    {mine && m.text && !m.share && !m.img && !m.audio && <button type="button" className="rp" onClick={() => { setEditing(m.id); setDraft(m.text); setSel(null); }}>{t("Edit")}</button>}
+                    {mine && <button type="button" className="rp" onClick={() => { if (window.confirm(t("Delete this message for everyone?"))) void deleteMessage(chatIdFor(selfId, cur), m.id, m.id === msgs[msgs.length - 1]?.id).catch(() => toast(t("Could not delete the message."), 'error')); setSel(null); }}>{t("Delete")}</button>}
                   </div>
                 )}
               </div>
               </SwipeReply>
               </Fragment>
             );
-          }) : <p className="sub" style={{ margin: 'auto' }}>No messages yet.</p>}
+          }) : <p className="sub" style={{ margin: 'auto' }}>{t("No messages yet.")}</p>}
         </div>
-        {otherTyping && <div className="typing" aria-live="polite">{curPerson?.name ?? 'They'} is typing…</div>}
-        {editing && <div className="rpv"><span>Editing message</span><button type="button" className="ib" aria-label="Cancel editing" onClick={() => { setEditing(null); setDraft(''); }}><Icon name="x" size={16} /></button></div>}
-        {reply && <div className="rpv"><span>Replying to: {reply.text}</span><button type="button" className="ib" aria-label="Cancel reply" onClick={() => setReply(null)}><Icon name="x" size={16} /></button></div>}
+        {otherTyping && <div className="typing" aria-live="polite">{curPerson?.name ?? t("They")}{" "}{t("is typing…")}</div>}
+        {editing && <div className="rpv"><span>{t("Editing message")}</span><button type="button" className="ib" aria-label={t("Cancel editing")} onClick={() => { setEditing(null); setDraft(''); }}><Icon name="x" size={16} /></button></div>}
+        {reply && <div className="rpv"><span>{t("Replying to:")}{" "}{reply.text}</span><button type="button" className="ib" aria-label={t("Cancel reply")} onClick={() => setReply(null)}><Icon name="x" size={16} /></button></div>}
         {rec ? (
           <div className="cf recbar">
-            <button type="button" className="ib" aria-label="Cancel recording" onClick={() => void finishVoice(false)}><Icon name="trash" size={20} /></button>
+            <button type="button" className="ib" aria-label={t("Cancel recording")} onClick={() => void finishVoice(false)}><Icon name="trash" size={20} /></button>
             <span className="recdot">{rec.r ? '●' : '…'} {Math.floor(rec.secs / 60)}:{String(rec.secs % 60).padStart(2, '0')}</span>
-            <button type="button" className="btn pri" aria-label="Send voice message" disabled={!rec.r} onClick={() => void finishVoice(true)}><Icon name="send" size={18} /></button>
+            <button type="button" className="btn pri" aria-label={t("Send voice message")} disabled={!rec.r} onClick={() => void finishVoice(true)}><Icon name="send" size={18} /></button>
           </div>
         ) : (
         <form className="cf" onSubmit={send}>
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => pickPhoto(e.target.files?.[0])} />
-            <button type="button" className="ib" aria-label="Send a photo" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="image" size={20} /></button>
-            {voiceSupported() && !draft && <button type="button" className="ib" aria-label="Record a voice message" disabled={busy} onClick={() => void beginVoice()}><Icon name="mic" size={20} /></button>}
-            <input ref={inputRef} className="input" placeholder="Message…" autoComplete="off" maxLength={1000} aria-label="Message" value={draft} onChange={e => { setDraft(e.target.value); if (cur && e.target.value) pingTyping(chatIdFor(selfId, cur), selfId); }} />
-            <button className="btn pri" aria-label="Send" disabled={busy || !draft.trim()}><Icon name="send" size={18} /></button>
+            <button type="button" className="ib" aria-label={t("Send a photo")} disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="image" size={20} /></button>
+            {voiceSupported() && !draft && <button type="button" className="ib" aria-label={t("Record a voice message")} disabled={busy} onClick={() => void beginVoice()}><Icon name="mic" size={20} /></button>}
+            <input ref={inputRef} className="input" placeholder={t("Message…")} autoComplete="off" maxLength={1000} aria-label={t("Message")} value={draft} onChange={e => { setDraft(e.target.value); if (cur && e.target.value) pingTyping(chatIdFor(selfId, cur), selfId); }} />
+            <button className="btn pri" aria-label={t("Send")} disabled={busy || !draft.trim()}><Icon name="send" size={18} /></button>
           </form>
         )}
       </div>
     {fwd !== null && (
-      <Modal top title="Forward to…" onClose={() => setFwd(null)}>
+      <Modal top title={t("Forward to…")} onClose={() => setFwd(null)}>
         <div style={{ display: 'grid', gap: 6, marginTop: 8, maxHeight: '55dvh', overflowY: 'auto' }}>
           {(profile?.friends ?? []).map(id => people[id]).filter(Boolean).map(p => (
-            <button key={p.id} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={async () => { try { await sendMessage(selfId, p.id, `↪ ${fwd}`.slice(0, 1000)); toast(`Sent to ${p.name}`, 'ok'); setFwd(null); } catch (e) { toast(errMsg(e, 'Could not forward the message.'), 'error'); } }}>
+            <button key={p.id} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={async () => { try { await sendMessage(selfId, p.id, `↪ ${fwd}`.slice(0, 1000)); toast(t('Sent to {name}', { name: p.name }), 'ok'); setFwd(null); } catch (e) { toast(errMsg(e, 'Could not forward the message.'), 'error'); } }}>
               <Avatar name={p.name} hue={p.hue} photo={p.photo} size={36} /><div className="grow"><b>{p.name}</b></div>
             </button>
           ))}
-          {!(profile?.friends ?? []).length && <p className="sub">Add friends first to forward messages.</p>}
+          {!(profile?.friends ?? []).length && <p className="sub">{t("Add friends first to forward messages.")}</p>}
         </div>
       </Modal>
     )}

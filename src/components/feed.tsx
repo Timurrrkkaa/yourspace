@@ -19,6 +19,7 @@ import { Credit } from './Credit';
 import { PostSocial } from './PostSocial';
 import { SendToFriend } from './SendToFriend';
 import type { FeedItem } from '../types';
+import { t, tn, tx } from '../lib/i18n';
 
 // Unsplash serves 1080 px by default: ask for a lighter file so pictures appear quickly on a phone.
 const light = (url: string) => (url.startsWith('https://images.unsplash.com/') ? url.replace(/([?&]w=)1080\b/, '$1700') : url);
@@ -39,9 +40,9 @@ const fallback = (it: FeedItem) => (e: React.SyntheticEvent<HTMLImageElement>) =
 };
 export function ago(iso: string) {
   const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  if (m < 60) return `${Math.max(1, m)} min ago`;
-  if (m < 1440) return `${Math.round(m / 60)} h ago`;
-  return `${Math.round(m / 1440)} d ago`;
+  if (m < 60) return t('{n} min ago', { n: Math.max(1, m) });
+  if (m < 1440) return t('{n} h ago', { n: Math.round(m / 60) });
+  return t('{n} d ago', { n: Math.round(m / 1440) });
 }
 
 interface CardProps {
@@ -79,17 +80,17 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore, big }: CardPro
     <article className={`mc ${big ? 'big' : ''} ${words ? 'words' : ''}`} data-id={item.id}>
       {words ? (
         <button className="story" onClick={onOpen}>
-          <span className="eyebrow">{item.cat}</span>
+          <span className="eyebrow">{t(item.cat)}</span>
           <span className="ttl">{item.title}</span>
           {item.summary && item.summary !== item.title && <span className="sum">{item.summary}</span>}
         </button>
       ) : (
-        <div className="im" role="button" tabIndex={0} aria-label={`Open ${item.title}`} style={{ aspectRatio: `1/${item.ratio}`, background: item.color }}
+        <div className="im" role="button" tabIndex={0} aria-label={t('Open {title}', { title: item.title })} style={{ aspectRatio: `1/${item.ratio}`, background: item.color }}
           onClick={tap} onKeyDown={e => { if (e.key === 'Enter') onOpen(); }}>
           <img {...sources(item, big)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={fallback(item)} />
           {burst > 0 && <span key={burst} className="burst" aria-hidden="true"><Icon name="heart" size={64} /></span>}
           {item.kind === 'v' && <span className="play"><span><Icon name="play" size={20} /></span></span>}
-          {!isPhoto && <span className="badge">{item.kind === 'v' ? `${item.dur} · ` : ''}{item.cat}</span>}
+          {!isPhoto && <span className="badge">{item.kind === 'v' ? `${item.dur} · ` : ''}{t(item.cat)}</span>}
         </div>
       )}
       <div className="body">
@@ -97,10 +98,10 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore, big }: CardPro
         <p className="meta"><Credit source={item.source} url={item.url} />{item.date ? ' · ' + ago(item.date) : ''}</p>
       </div>
       <div className="acts">
-        <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => { if (!liked) learn(user?.uid, 'like', item); void toggleLike(item); }}><Icon name="heart" /></button>
-        <button className={`ib ${saved ? 'on' : ''}`} aria-label={saved ? 'Saved. Change boards' : 'Save'} title="Save" onClick={onSave}><Icon name="bookmark" /></button>
-        <button className="ib" aria-label="Share" onClick={onShare}><Icon name="share" /></button>
-        {onMore && <button className="ib" style={{ marginLeft: 'auto' }} aria-label="More options" onClick={onMore}><Icon name="more" /></button>}
+        <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label={t("Like")} onClick={() => { if (!liked) learn(user?.uid, 'like', item); void toggleLike(item); }}><Icon name="heart" /></button>
+        <button className={`ib ${saved ? 'on' : ''}`} aria-label={saved ? t("Saved. Change boards") : t("Save")} title={t("Save")} onClick={onSave}><Icon name="bookmark" /></button>
+        <button className="ib" aria-label={t("Share")} onClick={onShare}><Icon name="share" /></button>
+        {onMore && <button className="ib" style={{ marginLeft: 'auto' }} aria-label={t("More options")} onClick={onMore}><Icon name="more" /></button>}
       </div>
     </article>
   );
@@ -113,25 +114,25 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
   const [sending, setSending] = useState(false);
   const [full, setFull] = useState('');
   const report = async () => {
-    try { await reportPost(postIdOf(item.id)); await hideItem(item.id); toast('Thanks, the photo was reported and hidden for you.'); onClose(); }
-    catch (e) { toast(e instanceof Error ? e.message : 'Could not report.', 'error'); }
+    try { await reportPost(postIdOf(item.id)); await hideItem(item.id); toast(t("Thanks, the photo was reported and hidden for you.")); onClose(); }
+    catch (e) { toast(e instanceof Error ? e.message : t("Could not report."), 'error'); }
   };
   const liked = !!profile?.liked.includes(item.id);
   const saved = boards.some(b => b.savedSrc.includes(item.id));
   return (
-    <Modal wide title={item.cat} onClose={onClose}>
-      <button type="button" className="hero zoom" style={{ marginTop: 10 }} aria-label="View full screen" onClick={e => setFull((e.currentTarget.querySelector('img') as HTMLImageElement).src)}><img src={item.img || art(item.seed, item.motif, 600, 520)} alt="" referrerPolicy="no-referrer" onError={fallback(item)} /></button>
+    <Modal wide title={t(item.cat)} onClose={onClose}>
+      <button type="button" className="hero zoom" style={{ marginTop: 10 }} aria-label={t("View full screen")} onClick={e => setFull((e.currentTarget.querySelector('img') as HTMLImageElement).src)}><img src={item.img || art(item.seed, item.motif, 600, 520)} alt="" referrerPolicy="no-referrer" onError={fallback(item)} /></button>
       {full && <PhotoViewer src={full} alt={item.title} onClose={() => setFull('')} onLike={() => { if (!liked) { learn(user?.uid, 'like', item); void toggleLike(item); } }} />}
       <h2 style={{ fontSize: 'var(--t-title)' }}>{item.title}</h2>
       <p className="sub" style={{ margin: '6px 0 10px' }}><Credit source={item.source} url={item.url} />{item.date ? ' · ' + ago(item.date) : ''}</p>
-      <p>{item.summary || BLURB[item.cat]}</p>
+      <p>{item.summary || t(BLURB[item.cat])}</p>
       <div className="row wrap" style={{ marginTop: 18 }}>
-        <button className="btn pri" onClick={onSave}><Icon name={saved ? 'check' : 'bookmark'} size={16} /> {saved ? 'Saved' : 'Save'}</button>
-        <button className="btn" onClick={() => setSending(true)}><Icon name="send" size={16} /> Send to a friend</button>
-        {item.url && <button className="btn" onClick={() => window.open(item.url, '_blank', 'noopener,noreferrer')}><Icon name="ext" size={16} /> {item.kind === 'i' ? (item.source.endsWith('Unsplash') ? 'Photographer on Unsplash' : 'View on Pexels') : 'Read the article'}</button>}
-        {item.community && item.authorId !== user?.uid && <button className="btn" onClick={report}><Icon name="ban" size={16} /> Report</button>}
-        <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => { if (!liked) learn(user?.uid, 'like', item); void toggleLike(item); }}><Icon name="heart" /></button>
-        <button className="ib" aria-label="Share" onClick={onShare}><Icon name="share" /></button>
+        <button className="btn pri" onClick={onSave}><Icon name={saved ? 'check' : 'bookmark'} size={16} /> {saved ? t("Saved") : t("Save")}</button>
+        <button className="btn" onClick={() => setSending(true)}><Icon name="send" size={16} />{" "}{t("Send to a friend")}</button>
+        {item.url && <button className="btn" onClick={() => window.open(item.url, '_blank', 'noopener,noreferrer')}><Icon name="ext" size={16} /> {item.kind === 'i' ? (item.source.endsWith('Unsplash') ? t("Photographer on Unsplash") : t("View on Pexels")) : t("Read the article")}</button>}
+        {item.community && item.authorId !== user?.uid && <button className="btn" onClick={report}><Icon name="ban" size={16} />{" "}{t("Report")}</button>}
+        <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label={t("Like")} onClick={() => { if (!liked) learn(user?.uid, 'like', item); void toggleLike(item); }}><Icon name="heart" /></button>
+        <button className="ib" aria-label={t("Share")} onClick={onShare}><Icon name="share" /></button>
       </div>
       {item.community && <PostSocial item={item} />}
     </Modal>
@@ -148,8 +149,8 @@ function SaveSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
   async function toggle(id: string, bName: string, on: boolean) {
     setBusy(id);
     try {
-      if (on) { await unsaveItemFromBoard(id, item.id); toast(`Removed from ${bName}`); }
-      else { await saveItemToBoard(id, item); learn(user?.uid, 'save', item); toast(`Saved to ${bName}`); }
+      if (on) { await unsaveItemFromBoard(id, item.id); toast(t('Removed from {name}', { name: bName })); }
+      else { await saveItemToBoard(id, item); learn(user?.uid, 'save', item); toast(t('Saved to {name}', { name: bName })); }
     } catch (e) { toast(errMsg(e, 'Could not update the board. Please try again.'), 'error'); } finally { setBusy(null); }
   }
 
@@ -161,13 +162,13 @@ function SaveSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
       const id = await createBoardDoc(user.uid, { name: n, description: '', visibility: 'private', collaborative: false, cover: COVERS[hash(n) % COVERS.length] });
       await saveItemToBoard(id, item);
       learn(user?.uid, 'save', item);
-      toast(`Saved to new board “${n}”`);
+      toast(t('Saved to new board “{name}”', { name: n }));
       onClose();
     } catch (e) { toast(errMsg(e, 'Could not create the board. Please try again.'), 'error'); setBusy(null); }
   }
 
   return (
-    <Modal title="Save to board" onClose={onClose}>
+    <Modal title={t("Save to board")} onClose={onClose}>
       <div className="row" style={{ margin: '12px 0' }}>
         <img src={itemArt(item, 120)} alt="" style={{ width: 52, height: 52, borderRadius: 'var(--r)', objectFit: 'cover' }} />
         <b>{item.title}</b>
@@ -177,14 +178,14 @@ function SaveSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
         return (
           <button key={b.id} className="sr" disabled={busy === b.id} onClick={() => toggle(b.id, b.name, on)}>
             <img src={coverSrc(b.cover, 120, 120)} alt="" />
-            <span className="grow"><b>{b.name}</b><br /><span className="sub">{b.pinCount} items · {b.visibility}</span></span>
-            <span className={`btn sm ${on ? 'pri' : ''}`}>{on ? <><Icon name="check" size={14} /> Saved</> : 'Save'}</span>
+            <span className="grow"><b>{b.name}</b><br /><span className="sub">{tn('item', b.pinCount)} · {t(b.visibility)}</span></span>
+            <span className={`btn sm ${on ? 'pri' : ''}`}>{on ? <><Icon name="check" size={14} />{" "}{t("Saved")}</> : t("Save")}</span>
           </button>
         );
       })}
       <form className="row" style={{ marginTop: 14 }} onSubmit={e => { e.preventDefault(); create(); }}>
-        <input className="input" placeholder="New board name" maxLength={40} aria-label="New board name" value={name} onChange={e => setName(e.target.value)} />
-        <button className="btn pri sm" disabled={busy === 'new'}>Create</button>
+        <input className="input" placeholder={t("New board name")} maxLength={40} aria-label={t("New board name")} value={name} onChange={e => setName(e.target.value)} />
+        <button className="btn pri sm" disabled={busy === 'new'}>{t("Create")}</button>
       </form>
     </Modal>
   );
@@ -200,20 +201,20 @@ function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
     const before = user ? snapshotTaste(user.uid) : '';
     try {
       await fn();
-      toast(msg, undefined, undo && { label: 'Undo', run: () => void undo().then(() => { if (user) restoreTaste(user.uid, before); toast('Restored', 'ok'); }).catch(e => toast(errMsg(e, 'Could not undo.'), 'error')) });
+      toast(msg, undefined, undo && { label: 'Undo', run: () => void undo().then(() => { if (user) restoreTaste(user.uid, before); toast(t("Restored"), 'ok'); }).catch(e => toast(errMsg(e, 'Could not undo.'), 'error')) });
     } catch (e) { toast(errMsg(e, 'Something went wrong.'), 'error'); }
   };
   return (
-    <Modal title="Options" onClose={onClose}>
-      {profile && user && <p className="sub" style={{ margin: '8px 10px 4px' }}><b>Why you see this:</b> {whyShown(item, profile, readTaste(user.uid))}</p>}
+    <Modal title={t("Options")} onClose={onClose}>
+      {profile && user && <p className="sub" style={{ margin: '8px 10px 4px' }}><b>{t("Why you see this:")}</b> {tx(whyShown(item, profile, readTaste(user.uid)))}</p>}
       <div style={{ marginTop: 8 }}>
-        <button className="sr" onClick={() => setSending(true)}><Icon name="send" /><span className="grow"><b>Send to a friend</b></span></button>
-        <button className="sr" onClick={act(() => { learn(user?.uid, 'hide', item); return hideItem(item.id); }, 'Post hidden', () => unhideItem(item.id))}><Icon name="eyeoff" /><span className="grow"><b>Hide this post</b></span></button>
-        <button className="sr" onClick={act(() => { learn(user?.uid, 'less', item); return notInterested(item); }, `We will show less ${item.cat}`, () => undoNotInterested(item))}><Icon name="ban" /><span className="grow"><b>Not interested in {item.cat}</b><br /><span className="sub">Show less like this</span></span></button>
-        <button className="sr" onClick={act(() => toggleInterest(item.cat), follows ? `Unfollowed ${item.cat}` : `Following ${item.cat}`)}><Icon name="plus" /><span className="grow"><b>{follows ? 'Unfollow' : 'Follow'} topic: {item.cat}</b></span></button>
-        {item.url && <button className="sr" onClick={() => { onClose(); window.open(item.url, '_blank', 'noopener,noreferrer'); }}><Icon name="ext" /><span className="grow"><b>View original source</b></span></button>}
-        {item.community && isAdmin(user?.uid) && <button className="sr" onClick={act(async () => { await adminRemovePost(postIdOf(item.id)); await hideItem(item.id); }, 'Post removed')}><Icon name="ban" /><span className="grow"><b>Remove this photo (moderator)</b></span></button>}
-        {item.community && item.authorId !== user?.uid && <button className="sr" onClick={act(async () => { await reportPost(postIdOf(item.id)); await hideItem(item.id); }, 'Reported. Thank you.')}><Icon name="ban" /><span className="grow"><b>Report this photo</b></span></button>}
+        <button className="sr" onClick={() => setSending(true)}><Icon name="send" /><span className="grow"><b>{t("Send to a friend")}</b></span></button>
+        <button className="sr" onClick={act(() => { learn(user?.uid, 'hide', item); return hideItem(item.id); }, 'Post hidden', () => unhideItem(item.id))}><Icon name="eyeoff" /><span className="grow"><b>{t("Hide this post")}</b></span></button>
+        <button className="sr" onClick={act(() => { learn(user?.uid, 'less', item); return notInterested(item); }, t('We will show less {cat}', { cat: t(item.cat) }), () => undoNotInterested(item))}><Icon name="ban" /><span className="grow"><b>{t("Not interested in")}{" "}{t(item.cat)}</b><br /><span className="sub">{t("Show less like this")}</span></span></button>
+        <button className="sr" onClick={act(() => toggleInterest(item.cat), follows ? t('Unfollowed {cat}', { cat: t(item.cat) }) : t('Following {cat}', { cat: t(item.cat) }))}><Icon name="plus" /><span className="grow"><b>{t(follows ? 'Unfollow topic: {cat}' : 'Follow topic: {cat}', { cat: t(item.cat) })}</b></span></button>
+        {item.url && <button className="sr" onClick={() => { onClose(); window.open(item.url, '_blank', 'noopener,noreferrer'); }}><Icon name="ext" /><span className="grow"><b>{t("View original source")}</b></span></button>}
+        {item.community && isAdmin(user?.uid) && <button className="sr" onClick={act(async () => { await adminRemovePost(postIdOf(item.id)); await hideItem(item.id); }, 'Post removed')}><Icon name="ban" /><span className="grow"><b>{t("Remove this photo (moderator)")}</b></span></button>}
+        {item.community && item.authorId !== user?.uid && <button className="sr" onClick={act(async () => { await reportPost(postIdOf(item.id)); await hideItem(item.id); }, 'Reported. Thank you.')}><Icon name="ban" /><span className="grow"><b>{t("Report this photo")}</b></span></button>}
       </div>
       {sending && <SendToFriend item={item} onClose={() => { setSending(false); onClose(); }} />}
     </Modal>
@@ -232,7 +233,7 @@ export function useItemUI() {
     const url = item.url ?? `${window.location.origin}${window.location.pathname}#feed`;
     try {
       if (navigator.share) await navigator.share({ title: item.title, url });
-      else { await navigator.clipboard.writeText(`${item.title} — ${url}`); toast('Link copied', 'ok'); }
+      else { await navigator.clipboard.writeText(`${item.title} — ${url}`); toast(t("Link copied"), 'ok'); }
     } catch { /* user cancelled */ }
   }
 

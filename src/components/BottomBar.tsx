@@ -1,5 +1,6 @@
 import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { go, type Page } from '../lib/router';
+import { t } from '../lib/i18n';
 
 /**
  * The phone tab bar. A glass "drop" marks the current tab: it springs to a tapped tab, and it can be picked up and
@@ -21,7 +22,7 @@ export function BottomBar({ pages, page, children }: { pages: Page[]; page: Page
 
   return (
     <nav
-      className={`bottom ${drag === null ? '' : 'dragging'}`} aria-label="Main navigation" data-hot={hot ?? undefined}
+      className={`bottom ${drag === null ? '' : 'dragging'}`} aria-label={t("Main navigation")} data-hot={hot ?? undefined}
       style={{ '--pos': pos, '--n': pages.length } as CSSProperties}
       onPointerDown={e => { if (e.isPrimary && e.button === 0) { start.current = { x: e.clientX, id: e.pointerId }; dragged.current = false; } }}
       onPointerMove={e => {

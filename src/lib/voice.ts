@@ -1,5 +1,6 @@
 import { call } from './posts';
 import { auth } from './firebase';
+import { t } from './i18n';
 
 export const MAX_VOICE_SECONDS = 30;
 const RATE = 8000; // 8 kHz mono 16-bit WAV: fine for speech, ~16 KB per second
@@ -67,15 +68,15 @@ export async function startRecording(): Promise<Recorder> {
   };
 }
 
-const toDataUrl = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error('Could not read the recording.')); r.readAsDataURL(b); });
+const toDataUrl = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error(t("Could not read the recording."))); r.readAsDataURL(b); });
 
 /** The server transcribes and checks the voice message before storing it. */
 export async function sendVoiceMessage(to: string, blob: Blob, seconds: number, info = '') {
-  if (!auth.currentUser) throw new Error('Please sign in again.');
-  if (seconds < 1) throw new Error('Recording too short.');
+  if (!auth.currentUser) throw new Error(t("Please sign in again."));
+  if (seconds < 1) throw new Error(t("Recording too short."));
   if (blob.size < 2000) throw new Error(`The recording is empty (${blob.size} bytes${info ? `; ${info}` : ''}). Check microphone access and try again.`);
   const audio = await toDataUrl(blob);
-  if (audio.length > 700_000) throw new Error('Voice message too long.');
+  if (audio.length > 700_000) throw new Error(t("Voice message too long."));
   const d = (await call('/api/voice', { to, audio, dur: Math.min(seconds, MAX_VOICE_SECONDS) })) as { chatId?: string };
   return d.chatId as string;
 }

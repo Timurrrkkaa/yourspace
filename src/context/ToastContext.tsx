@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
+import { tx } from '../lib/i18n';
 
 type Kind = 'ok' | 'error';
 type Action = { label: string; run: () => void };
@@ -21,8 +22,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {t && (
         <div className="toast" role={t.kind === 'error' ? 'alert' : 'status'}>
-          {t.kind && <Icon name={t.kind === 'ok' ? 'check' : 'ban'} size={16} />}<span>{t.msg}</span>
-          {t.action && <button className="lnk toast-act" onClick={() => { const a = t.action!; setT(null); a.run(); }}>{t.action.label}</button>}
+          {t.kind && <Icon name={t.kind === 'ok' ? 'check' : 'ban'} size={16} />}<span>{tx(t.msg)}</span>
+          {t.action && <button className="lnk toast-act" onClick={() => { const a = t.action!; setT(null); a.run(); }}>{tx(t.action.label)}</button>}
         </div>
       )}
     </Ctx.Provider>

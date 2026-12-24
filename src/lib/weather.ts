@@ -1,3 +1,4 @@
+import { t, lang } from './i18n';
 // Live weather from Open-Meteo (free, no API key).
 export const CITIES: Record<string, { lat: number; lon: number }> = {
   Paris: { lat: 48.8566, lon: 2.3522 },
@@ -27,7 +28,7 @@ function cityCoords(c: string): { lat: number; lon: number } {
 export interface Place { name: string; label: string; lat: number; lon: number }
 /** City search through the Open-Meteo geocoding service (free, no key). */
 export async function searchCities(q: string): Promise<Place[]> {
-  const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q.trim())}&count=8&language=en&format=json`);
+  const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q.trim())}&count=8&language=${lang}&format=json`);
   if (!res.ok) throw new Error('geocoding ' + res.status);
   const j = (await res.json()) as { results?: { name: string; admin1?: string; country?: string; latitude: number; longitude: number }[] };
   return (j.results ?? []).map(r => ({
@@ -48,15 +49,15 @@ export interface Weather {
 }
 
 function decode(code: number): { kind: WxKind; label: string } {
-  if (code <= 1) return { kind: 'sun', label: code === 0 ? 'Clear sky' : 'Mostly clear' };
-  if (code === 2) return { kind: 'cloud', label: 'Partly cloudy' };
-  if (code === 3) return { kind: 'cloud', label: 'Overcast' };
-  if (code === 45 || code === 48) return { kind: 'cloud', label: 'Fog' };
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { kind: 'snow', label: 'Snow' };
-  if (code >= 51 && code <= 67) return { kind: 'rain', label: 'Rain' };
-  if (code >= 80 && code <= 82) return { kind: 'rain', label: 'Showers' };
-  if (code >= 95) return { kind: 'rain', label: 'Thunderstorm' };
-  return { kind: 'cloud', label: 'Cloudy' };
+  if (code <= 1) return { kind: 'sun', label: code === 0 ? t('Clear sky') : t('Mostly clear') };
+  if (code === 2) return { kind: 'cloud', label: t('Partly cloudy') };
+  if (code === 3) return { kind: 'cloud', label: t('Overcast') };
+  if (code === 45 || code === 48) return { kind: 'cloud', label: t('Fog') };
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { kind: 'snow', label: t('Snow') };
+  if (code >= 51 && code <= 67) return { kind: 'rain', label: t('Rain') };
+  if (code >= 80 && code <= 82) return { kind: 'rain', label: t('Showers') };
+  if (code >= 95) return { kind: 'rain', label: t('Thunderstorm') };
+  return { kind: 'cloud', label: t('Cloudy') };
 }
 
 export async function fetchWeather(city: string): Promise<Weather> {

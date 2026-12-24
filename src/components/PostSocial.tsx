@@ -6,6 +6,7 @@ import { deleteComment, iLike, likeCount, listComments, postComment, type Commen
 import { postIdOf } from '../context/PostsContext';
 import { ago } from './feed';
 import type { FeedItem } from '../types';
+import { t, tn } from '../lib/i18n';
 
 /** Like count and comments of a community photo (shown inside the photo's window). */
 export function PostSocial({ item }: { item: FeedItem }) {
@@ -37,11 +38,11 @@ export function PostSocial({ item }: { item: FeedItem }) {
 
   async function send(e: FormEvent) {
     e.preventDefault();
-    const t = text.trim();
-    if (!t || busy) return;
+    const body = text.trim();
+    if (!body || busy) return;
     setBusy(true);
-    try { await postComment(postId, t); setText(''); await load(); }
-    catch (err) { toast(err instanceof Error ? err.message : 'Could not post the comment.'); }
+    try { await postComment(postId, body); setText(''); await load(); }
+    catch (err) { toast(err instanceof Error ? err.message : t("Could not post the comment.")); }
     finally { setBusy(false); }
   }
 
@@ -49,9 +50,9 @@ export function PostSocial({ item }: { item: FeedItem }) {
   const visible = (list ?? []).filter(c => !blocked.includes(c.authorId));
   return (
     <div style={{ marginTop: 18 }}>
-      <p className="sub" style={{ fontSize: 'var(--t-meta)' }}>{likes === null ? ' ' : `${likes} like${likes === 1 ? '' : 's'}`} · {visible.length} comment{visible.length === 1 ? '' : 's'}</p>
+      <p className="sub" style={{ fontSize: 'var(--t-meta)' }}>{likes === null ? ' ' : tn('like', likes)} · {tn('comment', visible.length)}</p>
       <div style={{ marginTop: 8 }}>
-        {list === null && <p className="sub">Loading comments…</p>}
+        {list === null && <p className="sub">{t("Loading comments…")}</p>}
         {visible.map(c => (
           <div key={c.id} className="li" style={{ alignItems: 'flex-start' }}>
             <div className="grow">
@@ -59,14 +60,14 @@ export function PostSocial({ item }: { item: FeedItem }) {
               <p style={{ overflowWrap: 'anywhere' }}>{c.text}</p>
             </div>
             {(c.authorId === user?.uid || item.authorId === user?.uid) && (
-              <button className="ib" style={{ width: 28, height: 28 }} aria-label="Delete comment" onClick={async () => { try { await deleteComment(postId, c.id); setList(l => (l ?? []).filter(x => x.id !== c.id)); } catch (e) { toast(errMsg(e, 'Could not delete.'), 'error'); } }}>×</button>
+              <button className="ib" style={{ width: 28, height: 28 }} aria-label={t("Delete comment")} onClick={async () => { try { await deleteComment(postId, c.id); setList(l => (l ?? []).filter(x => x.id !== c.id)); } catch (e) { toast(errMsg(e, 'Could not delete.'), 'error'); } }}>×</button>
             )}
           </div>
         ))}
       </div>
       <form className="row" style={{ marginTop: 10 }} onSubmit={send}>
-        <input className="input" placeholder="Add a comment…" aria-label="Add a comment" maxLength={300} value={text} onChange={e => setText(e.target.value)} />
-        <button className="btn pri sm" disabled={busy || !text.trim()}>Post</button>
+        <input className="input" placeholder={t("Add a comment…")} aria-label={t("Add a comment")} maxLength={300} value={text} onChange={e => setText(e.target.value)} />
+        <button className="btn pri sm" disabled={busy || !text.trim()}>{t("Post")}</button>
       </form>
     </div>
   );

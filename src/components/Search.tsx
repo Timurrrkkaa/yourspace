@@ -10,6 +10,7 @@ import { useItemUI } from './feed';
 import { usePeople } from '../pages/Social';
 import { coverSrc } from '../lib/cover';
 import { go } from '../lib/router';
+import { t, tn } from '../lib/i18n';
 
 function Panel({ onClose }: { onClose: () => void }) {
   const { user, profile } = useAuth();
@@ -33,23 +34,23 @@ function Panel({ onClose }: { onClose: () => void }) {
 
   const none = res && !res.people.length && !res.boards.length && !res.items.length;
   return (
-    <Modal top title="Search" onClose={onClose}>
+    <Modal top title={t("Search")} onClose={onClose}>
       <div style={{ marginTop: 10 }}>
-        <input className="input" autoFocus type="search" placeholder="People, boards, photos, articles…" aria-label="Search everything" value={q} onChange={e => setQ(e.target.value)} />
-        {!res && <p className="sub" style={{ marginTop: 10 }}>Type at least 2 letters.</p>}
-        {none && <p className="sub" style={{ marginTop: 10 }}>Nothing found. Try another word.</p>}
+        <input className="input" autoFocus type="search" placeholder={t("People, boards, photos, articles…")} aria-label={t("Search everything")} value={q} onChange={e => setQ(e.target.value)} />
+        {!res && <p className="sub" style={{ marginTop: 10 }}>{t("Type at least 2 letters.")}</p>}
+        {none && <p className="sub" style={{ marginTop: 10 }}>{t("Nothing found. Try another word.")}</p>}
         <div style={{ maxHeight: '55dvh', overflowY: 'auto', marginTop: 8 }}>
-          {res && res.people.length > 0 && <><p className="eyebrow" style={{ margin: '10px 0 4px' }}>People</p>
+          {res && res.people.length > 0 && <><p className="eyebrow" style={{ margin: '10px 0 4px' }}>{t("People")}</p>
             {res.people.map(p => (
               <button key={p.id} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={() => { try { sessionStorage.setItem('ys.openPerson', p.id); } catch { /* ignore */ } onClose(); go('social'); window.dispatchEvent(new Event('ys:openperson')); }}>
                 <Avatar name={p.name} hue={p.hue} photo={p.photo} size={40} /><div className="grow"><b>{p.name}</b><span className="sub" style={{ fontSize: 'var(--t-caption)', display: 'block' }}>@{p.username}</span></div>
               </button>))}</>}
-          {res && res.boards.length > 0 && <><p className="eyebrow" style={{ margin: '10px 0 4px' }}>Boards</p>
+          {res && res.boards.length > 0 && <><p className="eyebrow" style={{ margin: '10px 0 4px' }}>{t("Boards")}</p>
             {res.boards.map(b => (
               <button key={b.id} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={() => { onClose(); go('boards', b.id); }}>
-                <img src={coverSrc(b.cover, 80, 80)} alt="" style={{ width: 40, height: 40, borderRadius: 'var(--r)', objectFit: 'cover' }} /><div className="grow"><b>{b.name}</b><span className="sub" style={{ fontSize: 'var(--t-caption)', display: 'block' }}>{b.pinCount} item{b.pinCount === 1 ? '' : 's'}</span></div>
+                <img src={coverSrc(b.cover, 80, 80)} alt="" style={{ width: 40, height: 40, borderRadius: 'var(--r)', objectFit: 'cover' }} /><div className="grow"><b>{b.name}</b><span className="sub" style={{ fontSize: 'var(--t-caption)', display: 'block' }}>{tn('item', b.pinCount)}</span></div>
               </button>))}</>}
-          {res && res.items.length > 0 && <><p className="eyebrow" style={{ margin: '10px 0 4px' }}>Feed</p>
+          {res && res.items.length > 0 && <><p className="eyebrow" style={{ margin: '10px 0 4px' }}>{t("Feed")}</p>
             {res.items.map(i => (
               <button key={i.id} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={() => ui.open(i)}>
                 <div className="grow"><b>{i.title}</b><span className="sub" style={{ fontSize: 'var(--t-caption)', display: 'block' }}>{i.source}</span></div>
@@ -73,7 +74,7 @@ export function SearchButton() {
   }, []);
   return (
     <>
-      <button className="ib" aria-label="Search" onClick={() => setOpen(true)}><Icon name="search" size={21} /></button>
+      <button className="ib" aria-label={t("Search")} onClick={() => setOpen(true)}><Icon name="search" size={21} /></button>
       {open && <Panel onClose={() => setOpen(false)} />}
     </>
   );

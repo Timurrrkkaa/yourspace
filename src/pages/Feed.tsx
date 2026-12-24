@@ -18,6 +18,7 @@ import { Explore } from '../components/Explore';
 import { forgetTaste, markSeen, personalisationOn, rankFeed, readTaste, setPersonalisation } from '../lib/rank';
 import { useToast } from '../context/ToastContext';
 import type { Category, FeedItem } from '../types';
+import { t } from '../lib/i18n';
 
 /** Columns, then now and then one picture across the whole width. Earlier blocks never change when more load. */
 function blocks(items: FeedItem[]) {
@@ -103,56 +104,56 @@ export function Feed() {
   return (
     <>
       <header className="largehd">
-        <h1>Feed</h1>
+        <h1>{t("Feed")}</h1>
         <div className="row" style={{ gap: 8 }}>
-          <button className="tool" aria-label="Customize your Feed" onClick={() => setCustom(true)}><Icon name="sliders" /></button>
-          <button className="tool pri" aria-label="Post a photo" onClick={() => setPosting(true)}><Icon name="plus" /></button>
+          <button className="tool" aria-label={t("Customize your Feed")} onClick={() => setCustom(true)}><Icon name="sliders" /></button>
+          <button className="tool pri" aria-label={t("Post a photo")} onClick={() => setPosting(true)}><Icon name="plus" /></button>
         </div>
       </header>
-      <div className="views"><GlassTabs label="Feed view" value={view} onChange={setView} options={[['foryou', 'For you'], ['friends', 'Friends'], ['explore', 'Explore']]} /></div>
+      <div className="views"><GlassTabs label={t("Feed view")} value={view} onChange={setView} options={[['foryou', 'For you'], ['friends', 'Friends'], ['explore', 'Explore']]} /></div>
       {view === 'explore' ? <Explore ui={ui} /> : <>
       <div className="feedsearch">
         <div className="search">
           <span aria-hidden="true"><Icon name="search" size={18} /></span>
-          <input className="input" type="search" placeholder="Search the feed" aria-label="Search the feed" value={q} onChange={e => setQ(e.target.value)} />
+          <input className="input" type="search" placeholder={t("Search the feed")} aria-label={t("Search the feed")} value={q} onChange={e => setQ(e.target.value)} />
         </div>
       </div>
-      <GlassTabs scroll label="Filter by category" value={cat} onChange={setCat} options={(['All', ...CATS.filter(c => profile.interests.includes(c)), ...CATS.filter(c => !profile.interests.includes(c))] as const).map(c => [c, c] as const)} />
-      {posts.error && <p className="sub" role="alert" style={{ color: 'var(--danger)', marginTop: 10 }}>{posts.error === 'permission-denied' ? 'Community photos are blocked: publish the latest firestore.rules in Firebase (Firestore → Rules).' : 'Could not load the community photos.'}</p>}
+      <GlassTabs scroll label={t("Filter by category")} value={cat} onChange={setCat} options={(['All', ...CATS.filter(c => profile.interests.includes(c)), ...CATS.filter(c => !profile.interests.includes(c))] as const).map(c => [c, c] as const)} />
+      {posts.error && <p className="sub" role="alert" style={{ color: 'var(--danger)', marginTop: 10 }}>{posts.error === 'permission-denied' ? t("Community photos are blocked: publish the latest firestore.rules in Firebase (Firestore → Rules).") : t("Could not load the community photos.")}</p>}
       <div style={{ height: 14 }} />
       {list.length === 0 && news.status === 'loading' && view !== 'friends' && <SkeletonCards />}
       {lead === 1 && <div className="masonry lead">{card(list[0], true)}</div>}
       {blocks(shown).map(b => (b.wide ? <div className="wide" key={b.items[0].id}>{card(b.items[0], true)}</div> : <Masonry key={b.items[0].id} items={b.items} render={it => card(it)} />))}
       {list.length === 0 ? (
         news.status === 'loading' && view !== 'friends' ? null
-          : view === 'friends' ? <State icon="users" title="Nothing from your friends yet" text="Add friends in Social, and invite them to post."><button className="btn pri" onClick={() => go('social')}>Find friends</button></State>
-            : news.status === 'error' && !q ? <State error icon="ban" title="Could not load the news" text="Check your connection and try again."><button className="btn pri" onClick={news.reload}>Try again</button></State>
-              : <State icon="search" title="Nothing here" text="Try another topic or another search.">{(q || cat !== 'All') && <button className="btn" onClick={() => { setQ(''); setCat('All'); }}>Show everything</button>}</State>
-      ) : count + lead < list.length ? <div className="sentinel" ref={sentinel}>Loading more…</div> : (
-        <State icon="check" title="You are all caught up" text="New stories arrive throughout the day."><button className="btn" onClick={() => { setView('explore'); window.scrollTo({ top: 0 }); }}>Explore the community</button></State>
+          : view === 'friends' ? <State icon="users" title={t("Nothing from your friends yet")} text={t("Add friends in Social, and invite them to post.")}><button className="btn pri" onClick={() => go('social')}>{t("Find friends")}</button></State>
+            : news.status === 'error' && !q ? <State error icon="ban" title={t("Could not load the news")} text={t("Check your connection and try again.")}><button className="btn pri" onClick={news.reload}>{t("Try again")}</button></State>
+              : <State icon="search" title={t("Nothing here")} text={t("Try another topic or another search.")}>{(q || cat !== 'All') && <button className="btn" onClick={() => { setQ(''); setCat('All'); }}>{t("Show everything")}</button>}</State>
+      ) : count + lead < list.length ? <div className="sentinel" ref={sentinel}>{t("Loading more…")}</div> : (
+        <State icon="check" title={t("You are all caught up")} text={t("New stories arrive throughout the day.")}><button className="btn" onClick={() => { setView('explore'); window.scrollTo({ top: 0 }); }}>{t("Explore the community")}</button></State>
       )}
       </>}
 
       {custom && (
-        <Modal title="Customize your Feed" subtitle="Follow topics you care about. Your Feed adapts to what you follow, like and hide." onClose={() => setCustom(false)}>
+        <Modal title={t("Customize your Feed")} subtitle={t('Follow topics you care about. Your Feed adapts to what you follow, like and hide.')} onClose={() => setCustom(false)}>
           <div className="chips" style={{ flexWrap: 'wrap', marginTop: 14 }}>
-            {CATS.map(c => <button key={c} className="chip" aria-pressed={profile.interests.includes(c)} onClick={() => toggleInterest(c)}>{c}</button>)}
+            {CATS.map(c => <button key={c} className="chip" aria-pressed={profile.interests.includes(c)} onClick={() => toggleInterest(c)}>{t(c)}</button>)}
           </div>
           <div className="card" style={{ marginTop: 18, padding: 16 }}>
             <div className="row between">
-              <span><b>Personalise my Feed</b><br /><span className="sub">Uses the topics you follow and what you open, like, save or hide.</span></span>
-              <button className="sw2" aria-pressed={personal} aria-label="Personalise my Feed" onClick={() => { setPersonalisation(!personal); setPersonal(!personal); setVersion(v => v + 1); }} />
+              <span><b>{t("Personalise my Feed")}</b><br /><span className="sub">{t("Uses the topics you follow and what you open, like, save or hide.")}</span></span>
+              <button className="sw2" aria-pressed={personal} aria-label={t("Personalise my Feed")} onClick={() => { setPersonalisation(!personal); setPersonal(!personal); setVersion(v => v + 1); }} />
             </div>
-            <p className="sub" style={{ margin: '10px 0', fontSize: 'var(--t-meta)' }}>Fresh stories and your friends come first, things you have already seen move down, and about one card in six is from outside your usual topics. What you open and look at is remembered on this device only. Switch it off to see everything newest first.</p>
-            <button className="btn sm" onClick={() => { forgetTaste(user?.uid ?? ''); void patch({ catAdj: {} }); setVersion(v => v + 1); toast('The Feed forgot what it learned on this device', 'ok'); }}>Reset what it learned</button>
+            <p className="sub" style={{ margin: '10px 0', fontSize: 'var(--t-meta)' }}>{t("Fresh stories and your friends come first, things you have already seen move down, and about one card in six is from outside your usual topics. What you open and look at is remembered on this device only. Switch it off to see everything newest first.")}</p>
+            <button className="btn sm" onClick={() => { forgetTaste(user?.uid ?? ''); void patch({ catAdj: {} }); setVersion(v => v + 1); toast(t("The Feed forgot what it learned on this device"), 'ok'); }}>{t("Reset what it learned")}</button>
           </div>
           <div className={`card ${prefs.premium ? '' : 'lock'}`} style={{ marginTop: 18, padding: 16 }}>
-            <div className="row between"><b><Icon name="crown" size={16} /> Mute keywords</b>{!prefs.premium && <span className="proto">Premium</span>}</div>
-            <p className="sub" style={{ margin: '4px 0 10px' }}>Hide posts with words you do not want to see (comma separated).</p>
-            <input className="input" placeholder="e.g. crypto, celebrity" aria-label="Muted keywords" disabled={!prefs.premium} value={prefs.mute} onChange={e => prefs.setMute(e.target.value)} />
-            {!prefs.premium && <button className="btn sm pri" style={{ marginTop: 10 }} onClick={() => prefs.setPremium(true)}>Try Premium (demo)</button>}
+            <div className="row between"><b><Icon name="crown" size={16} />{" "}{t("Mute keywords")}</b>{!prefs.premium && <span className="proto">Premium</span>}</div>
+            <p className="sub" style={{ margin: '4px 0 10px' }}>{t("Hide posts with words you do not want to see (comma separated).")}</p>
+            <input className="input" placeholder={t("e.g. crypto, celebrity")} aria-label={t("Muted keywords")} disabled={!prefs.premium} value={prefs.mute} onChange={e => prefs.setMute(e.target.value)} />
+            {!prefs.premium && <button className="btn sm pri" style={{ marginTop: 10 }} onClick={() => prefs.setPremium(true)}>{t("Try Premium (demo)")}</button>}
           </div>
-          <div className="row" style={{ marginTop: 20, justifyContent: 'flex-end' }}><button className="btn pri" onClick={() => setCustom(false)}>Done</button></div>
+          <div className="row" style={{ marginTop: 20, justifyContent: 'flex-end' }}><button className="btn pri" onClick={() => setCustom(false)}>{t("Done")}</button></div>
         </Modal>
       )}
       {posting && <PostModal onClose={() => setPosting(false)} />}

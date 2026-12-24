@@ -9,6 +9,7 @@ import { ago } from '../components/feed';
 import { SkeletonRows } from '../components/States';
 import { hash } from '../lib/hash';
 import { go } from '../lib/router';
+import { t, locale } from '../lib/i18n';
 
 const LINES = [
   'Take it one thing at a time.',
@@ -22,10 +23,10 @@ const LINES = [
 
 function Why({ n }: { n: WorldItem }) {
   if (!n.why) return null;
-  return <p className="why"><b>Why it matters</b> {n.why} <span className="ai">AI-written</span></p>;
+  return <p className="why"><b>{t("Why it matters")}</b> {n.why} <span className="ai">{t("AI-written")}</span></p>;
 }
 const Source = ({ n }: { n: WorldItem }) => (
-  <p className="srcline">{n.source} · {ago(n.date)} · <a href={n.url} target="_blank" rel="noopener noreferrer">Read the original ↗</a></p>
+  <p className="srcline">{n.source} · {ago(n.date)} · <a href={n.url} target="_blank" rel="noopener noreferrer">{t("Read the original ↗")}</a></p>
 );
 
 export function Today() {
@@ -45,27 +46,27 @@ export function Today() {
     <div className="today">
       <header className="greet">
         <div className="grow">
-          <p className="eyebrow">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-          <h1>{greet}, {first}</h1>
-          <p className="line">{line}</p>
+          <p className="eyebrow">{now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <h1>{t(greet)}, {first}</h1>
+          <p className="line">{t(line)}</p>
         </div>
-        <button className="avlink" onClick={() => go('profile')} aria-label="Open your profile"><Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={48} /></button>
+        <button className="avlink" onClick={() => go('profile')} aria-label={t("Open your profile")}><Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={48} /></button>
       </header>
 
       <WeatherStrip city={profile.city} onCity={c => void patch({ city: c })} />
       <YourDay />
 
-      <section className="sec" aria-label="World in 5">
+      <section className="sec" aria-label={t("World in 5")}>
         <div className="row between">
-          <h2>World in 5</h2>
-          {news.updated && <span className="sub" style={{ fontSize: 'var(--t-meta)' }}>Updated {ago(news.updated)}</span>}
+          <h2>{t("World in 5")}</h2>
+          {news.updated && <span className="sub" style={{ fontSize: 'var(--t-meta)' }}>{t("Updated")}{" "}{ago(news.updated)}</span>}
         </div>
-        {news.status === 'error' && !lead && <p className="calm">Could not load the news. <button className="btn sm" onClick={news.reload}>Try again</button></p>}
-        {news.status === 'loading' && !lead && <SkeletonRows label="Loading today's headlines" />}
+        {news.status === 'error' && !lead && <p className="calm">{t("Could not load the news.")}{" "}<button className="btn sm" onClick={news.reload}>{t("Try again")}</button></p>}
+        {news.status === 'loading' && !lead && <SkeletonRows label={t("Loading today's headlines")} />}
         {lead && (
           <article className="lead">
             {lead.img && <img src={lead.img} alt="" decoding="async" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = 'none'; }} />}
-            <p className="eyebrow">{lead.tag}</p>
+            <p className="eyebrow">{t(lead.tag)}</p>
             <h3>{lead.title}</h3>
             <p className="desc">{lead.summary}</p>
             <Why n={lead} />
@@ -75,7 +76,7 @@ export function Today() {
         <div className="briefs">
           {rest.map(n => (
             <details key={n.id}>
-              <summary><span className="grow"><span className="eyebrow">{n.tag}</span><b>{n.title}</b></span><span className="chev" aria-hidden="true">›</span></summary>
+              <summary><span className="grow"><span className="eyebrow">{t(n.tag)}</span><b>{n.title}</b></span><span className="chev" aria-hidden="true">›</span></summary>
               <div className="more">
                 <p className="desc">{n.summary}</p>
                 <Why n={n} />

@@ -28,6 +28,7 @@ import { Splash } from './components/Splash';
 import { VerifyEmail } from './components/VerifyEmail';
 import { go, useRoute, type Page } from './lib/router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t } from './lib/i18n';
 
 const NAV: [Page, string, IconName][] = [
   ['today', 'Today', 'sun'], ['boards', 'Boards', 'grid'], ['feed', 'Feed', 'compass'], ['social', 'Social', 'users'], ['profile', 'Profile', 'user'],
@@ -39,7 +40,7 @@ function NavButtons({ page }: { page: Page }) {
     <>
       {NAV.map(([k, label, icon]) => (
         <button key={k} className="navbtn" aria-current={page === k ? 'page' : undefined} onClick={() => go(k)}>
-          <Icon name={icon} size={21} /><span>{label}</span>{k === 'social' && unreadCount > 0 && <i className="nbadge" aria-label={`${unreadCount} unread`}>{unreadCount}</i>}
+          <Icon name={icon} size={21} /><span>{t(label)}</span>{k === 'social' && unreadCount > 0 && <i className="nbadge" aria-label={t('{n} unread', { n: unreadCount })}>{unreadCount}</i>}
         </button>
       ))}
     </>
@@ -49,7 +50,7 @@ function NavButtons({ page }: { page: Page }) {
 function ProfileButton() {
   const { profile } = useAuth();
   if (!profile) return null;
-  return <button className="ib" aria-label="Open your profile" onClick={() => go('profile')}><Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={30} /></button>;
+  return <button className="ib" aria-label={t("Open your profile")} onClick={() => go('profile')}><Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={30} /></button>;
 }
 
 function useOnline() {
@@ -79,12 +80,12 @@ function Shell() {
       <ChatsProvider>
       <PostsProvider>
       <div className="app">
-        <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
-        <aside className="side" aria-label="Main navigation">
+        <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t("Skip to content")}</a>
+        <aside className="side" aria-label={t("Main navigation")}>
           <Logo />
           <div className="bellrow"><SearchButton /><Bell /></div>
           <nav style={{ display: 'grid', gap: 4 }}><NavButtons page={page} /></nav>
-          <p className="tag">Discover. Save. Share.</p>
+          <p className="tag">{t("Discover. Save. Share.")}</p>
         </aside>
         <div>
           <div className="topbar"><Logo /><div className="row" style={{ gap: 4 }}><SearchButton /><Bell /><ProfileButton /></div></div>
@@ -119,14 +120,14 @@ function Gate() {
       <div className="wl-main min-h-screen">
         <div className="wl-in">
           <Logo big />
-          <h1 style={{ fontSize: '1.75rem' }}>Firebase is not configured</h1>
-          <p className="sub" style={{ marginTop: 8 }}>Copy <code>.env.example</code> to <code>.env</code>, fill in your Firebase web app config, then restart the dev server.</p>
+          <h1 style={{ fontSize: '1.75rem' }}>{t("Firebase is not configured")}</h1>
+          <p className="sub" style={{ marginTop: 8 }}>{t("Copy")}{" "}<code>.env.example</code>{" "}{t("to")}{" "}<code>.env</code>{t(", fill in your Firebase web app config, then restart the dev server.")}</p>
         </div>
       </div>
     );
   }
   if (!splashDone) return <Splash ready={!loading} onDone={() => { try { sessionStorage.setItem('ys.splash', '1'); } catch { /* ignore */ } setSplashDone(true); }} />;
-  if (loading) return <div className="min-h-screen grid place-items-center"><span className="sub">Loading…</span></div>;
+  if (loading) return <div className="min-h-screen grid place-items-center"><span className="sub">{t("Loading…")}</span></div>;
   if (!user) return <Welcome />;
   if (!user.emailVerified && !skipped) {
     return <VerifyEmail onDone={() => bump(n => n + 1)} onSkip={() => { try { sessionStorage.setItem('ys.skipverify', '1'); } catch { /* ignore */ } setSkipped(true); }} />;

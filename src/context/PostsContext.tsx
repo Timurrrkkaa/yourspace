@@ -3,6 +3,7 @@ import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { MOTIF } from '../data/feed';
 import type { Category, FeedItem } from '../types';
+import { t } from '../lib/i18n';
 
 interface PostsCtx { ready: boolean; error: string; items: FeedItem[]; byId: (id: string) => FeedItem | undefined; reload: () => void }
 const Ctx = createContext<PostsCtx>(null as unknown as PostsCtx);
@@ -26,7 +27,7 @@ export function PostsProvider({ children }: { children: ReactNode }) {
           if (p.status !== 'approved' || !p.img) return [];
           const cat = p.cat as Category;
           const it: FeedItem = {
-            id: `post_${d.id}`, title: p.caption || 'Photo', cat, kind: 'i', source: `@${p.authorUsername}`,
+            id: `post_${d.id}`, title: p.caption || t('Photo'), cat, kind: 'i', source: `@${p.authorUsername}`,
             ratio: Math.min(1.6, Math.max(0.7, Number(p.ratio) || 1)), seed: d.id, motif: MOTIF[cat] ?? 'orbit', dur: '',
             img: p.img, summary: p.caption || '', date: new Date(p.createdAt).toISOString(), community: true, authorId: p.authorId,
           };

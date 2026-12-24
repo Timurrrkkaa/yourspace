@@ -11,6 +11,7 @@ import { Icon } from './Icon';
 import { State } from './States';
 import { SkeletonCards } from './Skeleton';
 import type { FeedItem, Pin } from '../types';
+import { t } from '../lib/i18n';
 
 type Saved = Pin & { boardId: string; boardName: string };
 
@@ -40,16 +41,16 @@ export function SavedItems({ open }: { open: (item: FeedItem) => void }) {
     return () => { off = true; };
   }, [ready, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (failed) return <State error icon="ban" title="Could not load your saved items" text="Check your connection and open this tab again." />;
+  if (failed) return <State error icon="ban" title={t("Could not load your saved items")} text={t("Check your connection and open this tab again.")} />;
   if (!list) return <SkeletonCards n={4} />;
-  if (!list.length) return <State icon="bookmark" title="Nothing saved yet" text="Tap Save on something in your Feed and it shows up here."><button className="btn" onClick={() => go('feed')}>Open Feed</button></State>;
+  if (!list.length) return <State icon="bookmark" title={t("Nothing saved yet")} text={t("Tap Save on something in your Feed and it shows up here.")}><button className="btn" onClick={() => go('feed')}>{t("Open Feed")}</button></State>;
   return (
     <div className="masonry">
       {list.map(p => {
         const item = news.byId(p.src!) ?? posts.byId(p.src!);
         return (
           <article className="mc" key={p.id}>
-            <button className="im" style={{ aspectRatio: `1/${p.ratio}` }} aria-label={`Open ${p.title}`} onClick={() => (item ? open(item) : go('boards', p.boardId))}>
+            <button className="im" style={{ aspectRatio: `1/${p.ratio}` }} aria-label={t('Open {title}', { title: p.title })} onClick={() => (item ? open(item) : go('boards', p.boardId))}>
               <img src={p.img || art(p.seed, p.motif, 400, Math.round(400 * p.ratio))} alt="" loading="lazy" referrerPolicy="no-referrer" />
             </button>
             <div className="body">

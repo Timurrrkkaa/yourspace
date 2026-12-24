@@ -8,6 +8,7 @@ import { sendMessage, type Share } from '../lib/chat';
 import { Avatar } from './Avatar';
 import { Modal } from './Modal';
 import type { FeedItem } from '../types';
+import { t } from '../lib/i18n';
 
 interface Friend { id: string; name: string; username: string; hue: number; photo: string | null }
 
@@ -30,20 +31,20 @@ export function SendToFriend({ item, onClose }: { item: FeedItem; onClose: () =>
   async function send(f: Friend) {
     if (!user) return;
     const share: Share = { id: item.id, title: item.title.slice(0, 200), source: item.source.slice(0, 60), kind: item.community ? 'post' : 'news', ...(item.url && item.url.startsWith('https://') && item.url.length <= 400 ? { url: item.url } : {}), ...(!item.community && item.img && item.img.length <= 600 && /^https:\/\/images\.(unsplash|pexels)\.com\//.test(item.img) ? { img: item.img } : {}) };
-    try { await sendMessage(user.uid, f.id, item.title.slice(0, 140), share); setSent(s => [...s, f.id]); toast(`Sent to ${f.name}`); }
+    try { await sendMessage(user.uid, f.id, item.title.slice(0, 140), share); setSent(s => [...s, f.id]); toast(t('Sent to {name}', { name: f.name })); }
     catch (e) { toast(errMsg(e, 'Could not send. Try again.'), 'error'); }
   }
 
   return (
-    <Modal title="Send to a friend" subtitle="They get it in Messages." onClose={onClose}>
+    <Modal title={t("Send to a friend")} subtitle={t('They get it in Messages.')} onClose={onClose}>
       <div style={{ marginTop: 12 }}>
-        {friends === null && <p className="sub">Loading…</p>}
-        {friends?.length === 0 && <p className="sub">Add friends in Social first, then you can send them posts.</p>}
+        {friends === null && <p className="sub">{t("Loading…")}</p>}
+        {friends?.length === 0 && <p className="sub">{t("Add friends in Social first, then you can send them posts.")}</p>}
         {friends?.map(f => (
           <div className="uc" key={f.id}>
             <Avatar name={f.name} hue={f.hue} photo={f.photo} size={44} />
             <div className="grow"><b>{f.name}</b><span className="sub" style={{ display: 'block', fontSize: 'var(--t-meta)' }}>@{f.username}</span></div>
-            <button className="btn sm pri" disabled={sent.includes(f.id)} onClick={() => send(f)}>{sent.includes(f.id) ? 'Sent ✓' : 'Send'}</button>
+            <button className="btn sm pri" disabled={sent.includes(f.id)} onClick={() => send(f)}>{sent.includes(f.id) ? t("Sent ✓") : t("Send")}</button>
           </div>
         ))}
       </div>

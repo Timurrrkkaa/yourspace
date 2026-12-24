@@ -75,6 +75,8 @@ export interface UserDoc {
   photo: string | null;
   private: boolean;
   hideLastSeen: boolean;
+  /** Language of the app on the last device used, so the server writes its notifications in it. */
+  lang?: string;
   liked: string[];
   bookmarks: string[];
   hidden: string[];

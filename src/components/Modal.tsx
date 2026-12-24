@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
+import { t } from '../lib/i18n';
 
 interface Props { title?: ReactNode; subtitle?: ReactNode; wide?: boolean; top?: boolean; onClose: () => void; children: ReactNode }
 
@@ -79,11 +80,11 @@ export function Modal({ title, subtitle, wide, top, onClose, children }: Props) 
 
   return createPortal(
     <div className={`ov ${top ? 'top' : ''}`} onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={sheet} className={`md ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : 'Details'} tabIndex={-1} style={{ position: 'relative' }}>
+      <div ref={sheet} className={`md ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : t("Details")} tabIndex={-1} style={{ position: 'relative' }}>
         <i className="grab" aria-hidden="true" />
         <div className="mh">
           <h2 id={titleId}>{title}</h2>
-          <button className="ib" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
+          <button className="ib" onClick={onClose} aria-label={t("Close")}><Icon name="x" /></button>
         </div>
         {subtitle && <p className="sub" style={{ marginBottom: 6 }}>{subtitle}</p>}
         {children}

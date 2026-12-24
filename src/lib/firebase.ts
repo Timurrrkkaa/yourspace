@@ -2,6 +2,7 @@ import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
+import { lang } from './i18n';
 
 const env = import.meta.env;
 
@@ -27,6 +28,7 @@ if (firebaseConfigured) {
   const siteKey = env.VITE_RECAPTCHA_SITE_KEY as string | undefined;
   if (siteKey) initializeAppCheck(app, { provider: new ReCaptchaV3Provider(siteKey), isTokenAutoRefreshEnabled: true });
   authInstance = getAuth(app);
+  authInstance.languageCode = lang; // verification and password emails in the same language
   dbInstance = getFirestore(app);
 }
 

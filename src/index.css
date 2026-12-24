@@ -517,7 +517,7 @@ label.f{display:block;font-size:var(--t-meta);font-weight:500;color:var(--mu);ma
 
 /* ---------- Glass drop on segmented controls and filter chips ---------- */
 .gtabs{position:relative;display:flex;gap:4px;padding:4px;border-radius:var(--r-l);background:var(--s2);touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.gtabs button{position:relative;z-index:1;flex:1;min-width:0;min-height:36px;padding:0 6px;border-radius:var(--r);color:var(--mu);font-size:var(--t-meta);font-weight:500;white-space:nowrap;transition:color var(--fast),transform .35s cubic-bezier(.34,1.6,.5,1)}
+.gtabs button{position:relative;z-index:1;flex:1 1 auto;min-width:0;min-height:36px;padding:0 4px;border-radius:var(--r);color:var(--mu);font-size:var(--t-meta);font-weight:500;white-space:nowrap;transition:color var(--fast),transform .35s cubic-bezier(.34,1.6,.5,1)}
 .gtabs button[aria-selected=true]{color:var(--tx);font-weight:600}
 .gtabs button[data-hot]{color:var(--tx);transform:scale(1.08)}
 .gtabs.scroll{gap:8px;padding:8px 2px;background:none;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y}

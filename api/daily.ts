@@ -85,7 +85,10 @@ export default async function handler(req: any, res: any) {
       users++;
       const first = todo.slice(0, 3).map(t => t.text).join(' · ');
       const body = todo.length > 3 ? `${first} · +${todo.length - 3} more` : first;
-      const payload = JSON.stringify({ title: todo.length === 1 ? 'You have 1 thing today' : `You have ${todo.length} things today`, body, tag: 'daily', url: '/#today' });
+      const n = todo.length, l = str(me?.fields?.lang);
+      const ru = n % 10 === 1 && n % 100 !== 11 ? 'дело' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дела' : 'дел';
+      const title = l === 'fr' ? `Tu as ${n} ${n === 1 ? 'chose' : 'choses'} aujourd’hui` : l === 'ru' ? `На сегодня: ${n} ${ru}` : n === 1 ? 'You have 1 thing today' : `You have ${n} things today`;
+      const payload = JSON.stringify({ title, body, tag: 'daily', url: '/#today' });
       const out = await Promise.allSettled(subs.map(s => sendNotification(JSON.parse(s), payload, { TTL: 6 * 3600 })));
       sent += out.filter(o => o.status === 'fulfilled').length;
     }

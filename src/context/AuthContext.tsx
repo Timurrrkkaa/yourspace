@@ -6,6 +6,7 @@ import { setPostLike } from '../lib/social';
 import { notifyEvent } from '../lib/posts';
 import { auth, db, firebaseConfigured } from '../lib/firebase';
 import type { Category, FeedItem, UserDoc } from '../types';
+import { lang } from '../lib/i18n';
 
 interface AuthCtx {
   configured: boolean;
@@ -37,6 +38,7 @@ function normalize(uid: string, d: Partial<UserDoc>): UserDoc {
     photo: d.photo ?? null,
     private: d.private ?? false,
     hideLastSeen: d.hideLastSeen ?? false,
+    lang: d.lang,
     liked: d.liked ?? [],
     bookmarks: d.bookmarks ?? [],
     hidden: d.hidden ?? [],
@@ -69,6 +71,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     return () => { unsubProfile?.(); unsubAuth(); };
   }, []);
+
+  // Remember the language for server notifications (the morning reminder).
+  useEffect(() => {
+    if (user && profile && profile.lang !== lang) void updateDoc(doc(db, 'users', user.uid), { lang }).catch(() => {});
+  }, [user, profile?.lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ref = () => doc(db, 'users', user!.uid);
   const has = (list: string[], id: string) => list.includes(id);

@@ -1,6 +1,9 @@
+import { lang, t } from '../lib/i18n';
+import { LegalFr } from './LegalFr';
+import { LegalRu } from './LegalRu';
 import { CONTACT, LEGAL_UPDATED, OPERATOR } from '../data/legal';
 
-const contact = CONTACT ? <a href={`mailto:${CONTACT}`}>{CONTACT}</a> : <em>(contact address not configured yet)</em>;
+const contact = CONTACT ? <a href={`mailto:${CONTACT}`}>{CONTACT}</a> : <em>{t('(contact address not configured yet)')}</em>;
 
 function Terms() {
   return (
@@ -48,7 +51,7 @@ function Privacy() {
       <h2>What we collect and why</h2>
       <ul>
         <li><b>Account:</b> email address, name, password (stored only by Firebase Authentication, never readable by us), or Google sign-in details. To create and secure your account.</li>
-        <li><b>Profile:</b> username, bio, profile photo, interests, city, friends and blocked lists, privacy choice. To run your profile and personalise your Feed and weather.</li>
+        <li><b>Profile:</b> username, bio, profile photo, interests, city, friends and blocked lists, privacy choice, app language. To run your profile and personalise your Feed and weather.</li>
         <li><b>Your content:</b> boards, saved items, notes, reminders, photos you publish and captions. To provide the service.</li>
         <li><b>Messages:</b> the messages you send and receive and when you read them. To deliver conversations.</li>
         <li><b>Last seen:</b> the time you last had YourSpace open, shown to the people you added as friends. You can turn it off in Profile → Settings; the stored time is then deleted.</li>
@@ -115,10 +118,10 @@ export function Legal({ kind }: { kind: 'terms' | 'privacy' | 'rules' }) {
   return (
     <div className="legal">
       <div className="legal-in">
-        <a className="btn sm" href="#" onClick={e => { e.preventDefault(); window.location.hash = ''; }}>← Back</a>
+        <a className="btn sm" href="#" onClick={e => { e.preventDefault(); window.location.hash = ''; }}>← {t('Back')}</a>
         <div style={{ height: 14 }} />
-        {kind === 'terms' ? <Terms /> : kind === 'rules' ? <Rules /> : <Privacy />}
-        <p style={{ marginTop: 22 }}><a href="#rules">Community rules</a> · <a href="#terms">Terms of Use</a> · <a href="#privacy">Privacy Policy</a></p>
+        {lang === 'fr' ? <LegalFr kind={kind} contact={contact} /> : lang === 'ru' ? <LegalRu kind={kind} contact={contact} /> : kind === 'terms' ? <Terms /> : kind === 'rules' ? <Rules /> : <Privacy />}
+        <p style={{ marginTop: 22 }}><a href="#rules">{t('Community rules')}</a> · <a href="#terms">{t('Terms of Use')}</a> · <a href="#privacy">{t('Privacy Policy')}</a></p>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import '@fontsource/sora/600.css';
+import { t } from '../lib/i18n';
 
 const MIN_MS = 2800;
 
@@ -16,7 +17,7 @@ export function Splash({ ready, onDone }: { ready: boolean; onDone: () => void }
   }, [ready, minPassed, onDone]);
 
   return (
-    <div className={`splash ${leaving ? 'out' : ''}`} role="status" aria-label="Loading YourSpace">
+    <div className={`splash ${leaving ? 'out' : ''}`} role="status" aria-label={t("Loading YourSpace")}>
       <svg className="splash-y" viewBox="0 0 100 100" aria-hidden="true">
         <defs>
           <linearGradient id="spg" gradientUnits="userSpaceOnUse" x1="14" y1="8" x2="86" y2="96"><stop offset="0" stopColor="var(--soft)" /><stop offset="1" stopColor="var(--ac)" /></linearGradient>
@@ -28,8 +29,8 @@ export function Splash({ ready, onDone }: { ready: boolean; onDone: () => void }
         </g>
         <circle className="dot" cx="50" cy="48" r="5.5" fill="url(#spg)" />
       </svg>
-      <div className="splash-word" aria-hidden="true"><span>your space</span></div>
-      <span className="sr-only">Loading…</span>
+      <div className="splash-word" aria-hidden="true"><span>{t("your space")}</span></div>
+      <span className="sr-only">{t("Loading…")}</span>
     </div>
   );
 }

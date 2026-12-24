@@ -14,6 +14,7 @@ import { Icon } from './Icon';
 import { Modal } from './Modal';
 import { ago, itemArt, useItemUI } from './feed';
 import type { Category, FeedItem } from '../types';
+import { t, tx } from '../lib/i18n';
 
 export function DailyDiscovery() {
   const { user, profile, notInterested, undoNotInterested } = useAuth();
@@ -61,25 +62,25 @@ export function DailyDiscovery() {
     try {
       await undoNotInterested(item);
       if (before.current !== null) restoreTaste(user.uid, before.current);
-      setDismissed(user.uid, false); setChange(c => c + 1); toast('Restored', 'ok');
+      setDismissed(user.uid, false); setChange(c => c + 1); toast(t("Restored"), 'ok');
     } catch (e) { toast(errMsg(e, 'Could not undo.'), 'error'); }
   };
 
   return (
     <section className="sec" aria-labelledby="dd-title">
-      <h2 id="dd-title">Daily discovery</h2>
+      <h2 id="dd-title">{t("Daily discovery")}</h2>
       {!item && (
         <div className="disc empty-disc" role="status">
-          {!ready ? <p className="sub">Finding today's discovery…</p>
-            : <><p className="sub">{news.status === 'error' ? 'Today’s discovery is not available right now.' : 'Nothing new to suggest today. Come back tomorrow.'}</p>
-              {news.status === 'error' && <button className="btn sm" onClick={news.reload}>Try again</button>}</>}
+          {!ready ? <p className="sub">{t("Finding today's discovery…")}</p>
+            : <><p className="sub">{news.status === 'error' ? t("Today’s discovery is not available right now.") : t("Nothing new to suggest today. Come back tomorrow.")}</p>
+              {news.status === 'error' && <button className="btn sm" onClick={news.reload}>{t("Try again")}</button>}</>}
         </div>
       )}
       {item && pick.dismissed && (
         <div className="disc empty-disc" role="status">
-          <b>Got it</b>
-          <p className="sub">{personalisationOn() ? `You will see less ${item.cat}. ` : 'This one is now hidden. '}A new discovery arrives tomorrow.</p>
-          <button className="btn sm" onClick={undo}>Undo</button>
+          <b>{t("Got it")}</b>
+          <p className="sub">{personalisationOn() ? t('You will see less {cat}. ', { cat: t(item.cat) }) : t("This one is now hidden. ")}{t("A new discovery arrives tomorrow.")}</p>
+          <button className="btn sm" onClick={undo}>{t("Undo")}</button>
         </div>
       )}
       {item && !pick.dismissed && (
@@ -91,30 +92,30 @@ export function DailyDiscovery() {
           )}
           <div className="disc-body">
             <div className="row between">
-              <p className="eyebrow">{item.cat}</p>
-              <button className="ib disc-more" aria-label="More options" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="more" /></button>
+              <p className="eyebrow">{t(item.cat)}</p>
+              <button className="ib disc-more" aria-label={t("More options")} aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="more" /></button>
             </div>
             <h3>{item.title}</h3>
-            <p className="disc-sum">{item.summary && item.summary !== item.title ? item.summary : BLURB[item.cat as Category]}</p>
-            <p className="disc-why"><Icon name="compass" size={14} /> <span>{pick.reason}</span></p>
+            <p className="disc-sum">{item.summary && item.summary !== item.title ? item.summary : t(BLURB[item.cat as Category])}</p>
+            <p className="disc-why"><Icon name="compass" size={14} /> <span>{tx(pick.reason)}</span></p>
             <p className="srcline"><Credit source={item.source} url={item.url} />{item.date ? ` · ${ago(item.date)}` : ''}</p>
             <div className="disc-acts">
-              <button className="btn pri" onClick={() => ui.open(item)}>Open</button>
-              <button className="btn" onClick={() => ui.save(item)} aria-label={inBoard ? 'Saved to a board. Change' : 'Save to a board'}>
-                <Icon name={inBoard ? 'check' : 'bookmark'} size={16} /> {inBoard ? 'Saved' : 'Save'}
+              <button className="btn pri" onClick={() => ui.open(item)}>{t("Open")}</button>
+              <button className="btn" onClick={() => ui.save(item)} aria-label={inBoard ? t("Saved to a board. Change") : t("Save to a board")}>
+                <Icon name={inBoard ? 'check' : 'bookmark'} size={16} /> {inBoard ? t("Saved") : t("Save")}
               </button>
             </div>
           </div>
         </article>
       )}
-      <button className="lnk disc-feed" onClick={() => go('feed')}>More in Feed</button>
+      <button className="lnk disc-feed" onClick={() => go('feed')}>{t("More in Feed")}</button>
       {menu && item && (
-        <Modal title="Options" onClose={() => setMenu(false)}>
+        <Modal title={t("Options")} onClose={() => setMenu(false)}>
           <div className="group">
-            <button onClick={() => void dismiss()}><Icon name="ban" /> Not interested</button>
-            {item.url && <button onClick={() => { setMenu(false); window.open(item.url, '_blank', 'noopener,noreferrer'); }}><Icon name="ext" /> View original source</button>}
+            <button onClick={() => void dismiss()}><Icon name="ban" />{" "}{t("Not interested")}</button>
+            {item.url && <button onClick={() => { setMenu(false); window.open(item.url, '_blank', 'noopener,noreferrer'); }}><Icon name="ext" />{" "}{t("View original source")}</button>}
           </div>
-          <p className="sub" style={{ marginTop: 12, fontSize: 'var(--t-meta)' }}>“Not interested” shows you less like this.</p>
+          <p className="sub" style={{ marginTop: 12, fontSize: 'var(--t-meta)' }}>{t("“Not interested” shows you less like this.")}</p>
         </Modal>
       )}
       {ui.modals}

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { t } from '../lib/i18n';
 
 interface Props<T extends string> {
   options: readonly (readonly [T, string])[];
@@ -69,7 +70,7 @@ export function GlassTabs<T extends string>({ options, value, onChange, label, s
     >
       {shown && <span className="drop" aria-hidden="true" style={{ width: shown.w, transform: `translateX(${shown.x}px)` }}><i key={value} /></span>}
       {options.map(([v, text], i) => (
-        <button key={v} type="button" role="tab" aria-selected={value === v} data-hot={drag?.hot === i || undefined} onClick={() => onChange(v)}>{text}</button>
+        <button key={v} type="button" role="tab" aria-selected={value === v} data-hot={drag?.hot === i || undefined} onClick={() => onChange(v)}>{t(text)}</button>
       ))}
     </div>
   );
