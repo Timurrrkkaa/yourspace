@@ -14,7 +14,6 @@ interface AuthCtx {
   loading: boolean;
   patch: (data: Record<string, unknown>) => Promise<void>;
   toggleLike: (item: FeedItem) => Promise<void>;
-  toggleBookmark: (id: string) => Promise<void>;
   hideItem: (id: string) => Promise<void>;
   notInterested: (item: FeedItem) => Promise<void>;
   undoNotInterested: (item: FeedItem) => Promise<void>;
@@ -81,10 +80,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const on = has(profile?.liked ?? [], item.id);
       await updateDoc(ref(), 'liked', on ? arrayRemove(item.id) : arrayUnion(item.id), new FieldPath('catAdj', item.cat), increment(on ? -0.3 : 0.3));
       if (item.community && user) { try { await setPostLike(item.id.replace(/^post_/, ''), user.uid, !on); if (!on && item.authorId && item.authorId !== user.uid) notifyEvent('like', item.authorId, item.id.replace(/^post_/, '')); } catch { /* the private like still counts */ } }
-    },
-    toggleBookmark: async id => {
-      const on = has(profile?.bookmarks ?? [], id);
-      await updateDoc(ref(), 'bookmarks', on ? arrayRemove(id) : arrayUnion(id));
     },
     hideItem: id => updateDoc(ref(), 'hidden', arrayUnion(id)),
     notInterested: item => updateDoc(ref(), 'hidden', arrayUnion(item.id), new FieldPath('catAdj', item.cat), increment(-1.5)),

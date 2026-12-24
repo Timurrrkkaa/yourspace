@@ -14,7 +14,6 @@ import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
 import { FeedCard, useItemUI } from '../components/feed';
 import { CATS } from '../data/feed';
-import { useNews } from '../context/NewsContext';
 import { usePosts } from '../context/PostsContext';
 import { ModerationPanel } from '../components/ModerationPanel';
 import { isAdmin } from '../lib/admin';
@@ -27,9 +26,10 @@ import { deleteUserBoards } from '../lib/boards';
 import { authMessage } from '../lib/authErrors';
 import { go, useRoute } from '../lib/router';
 import { usePeople } from './Social';
+import { SavedItems } from '../components/SavedItems';
 import { State, SkeletonRows } from '../components/States';
 import { errMsg } from '../lib/errors';
-import type { Category, FeedItem } from '../types';
+import type { Category } from '../types';
 
 
 function EditProfile({ onClose }: { onClose: () => void }) {
@@ -133,8 +133,7 @@ export function Profile() {
   const prefs = usePrefs();
   const ui = useItemUI();
   const settings = useRoute().id === 'settings';
-  const news = useNews();
-  const posts = usePosts();
+    const posts = usePosts();
   const [tab, setTab] = useState<'photos' | 'boards' | 'saved' | 'friends'>('photos');
   const [modal, setModal] = useState<'edit' | 'delete' | null>(null);
   const people = usePeople([...(profile?.friends ?? []), ...(profile?.blocked ?? [])], user?.uid ?? '', () => setPeopleLoaded(true));
@@ -142,7 +141,6 @@ export function Profile() {
 
   if (!profile || !user) return null;
   const pub = boards.filter(b => b.visibility === 'public');
-  const saved = profile.bookmarks.map(id => news.byId(id) ?? posts.byId(id)).filter((x): x is FeedItem => !!x);
   const mine = posts.items.filter(i => i.authorId === user.uid);
   const friends = profile.friends.map(id => people[id]).filter(Boolean);
   const tabs = [['photos', 'Photos'], ['boards', 'Boards'], ['saved', 'Saved'], ['friends', 'Friends']] as const;
@@ -236,9 +234,7 @@ export function Profile() {
         ))}</div>
       ) : <State icon="globe" title="No public boards yet" text="Make a board public from its Edit screen."><button className="btn" onClick={() => go('boards')}>Open Boards</button></State>)}
 
-      {tab === 'saved' && (saved.length ? (
-        <div className="masonry">{saved.map(it => <FeedCard key={it.id} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} />)}</div>
-      ) : <State icon="bookmark" title="Nothing saved yet" text="Bookmark things in your Feed and they show up here."><button className="btn" onClick={() => go('feed')}>Open Feed</button></State>)}
+      {tab === 'saved' && <SavedItems open={ui.open} />}
 
       {tab === 'photos' && (mine.length ? (
         <div className="masonry">{mine.map(it => (

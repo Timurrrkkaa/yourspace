@@ -45,9 +45,10 @@ interface CardProps {
 }
 
 export function FeedCard({ item, onOpen, onSave, onShare, onMore }: CardProps) {
-  const { user, profile, toggleLike, toggleBookmark } = useAuth();
+  const { user, profile, toggleLike } = useAuth();
+  const { boards } = useBoards();
   const liked = !!profile?.liked.includes(item.id);
-  const saved = !!profile?.bookmarks.includes(item.id);
+  const saved = boards.some(b => b.savedSrc.includes(item.id));
   // On photos a double tap likes; a single tap still opens, after a short wait for the second one.
   const isPhoto = item.kind === 'i' || !!item.community;
   const waiting = useRef(0);
@@ -72,14 +73,13 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore }: CardProps) {
         {item.kind === 'v' && <span className="play"><span><Icon name="play" size={20} /></span></span>}
         <span className="badge">{item.kind === 'v' ? `${item.dur} · ` : ''}{item.cat}</span>
       </div>
-      <button className="btn pri sm savebtn" onClick={onSave}>Save</button>
       <div className="body">
         <button className="ttl" onClick={onOpen}>{item.title}</button>
         <p className="meta"><Credit source={item.source} url={item.url} />{item.date ? ' · ' + ago(item.date) : ''}</p>
       </div>
       <div className="acts">
         <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => { if (!liked) learn(user?.uid, 'like', item); void toggleLike(item); }}><Icon name="heart" /></button>
-        <button className={`ib ${saved ? 'on' : ''}`} aria-pressed={saved} aria-label="Bookmark" onClick={() => { if (!saved) learn(user?.uid, 'save', item); void toggleBookmark(item.id); }}><Icon name="bookmark" /></button>
+        <button className={`ib ${saved ? 'on' : ''}`} aria-label={saved ? 'Saved. Change boards' : 'Save'} title="Save" onClick={onSave}><Icon name="bookmark" /></button>
         <button className="ib" aria-label="Share" onClick={onShare}><Icon name="share" /></button>
         {onMore && <button className="ib" style={{ marginLeft: 'auto' }} aria-label="More options" onClick={onMore}><Icon name="more" /></button>}
       </div>
@@ -88,7 +88,8 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore }: CardProps) {
 }
 
 function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose: () => void; onSave: () => void; onShare: () => void }) {
-  const { user, profile, toggleLike, toggleBookmark, hideItem } = useAuth();
+  const { user, profile, toggleLike, hideItem } = useAuth();
+  const { boards } = useBoards();
   const toast = useToast();
   const [sending, setSending] = useState(false);
   const [full, setFull] = useState('');
@@ -97,7 +98,7 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
     catch (e) { toast(e instanceof Error ? e.message : 'Could not report.', 'error'); }
   };
   const liked = !!profile?.liked.includes(item.id);
-  const saved = !!profile?.bookmarks.includes(item.id);
+  const saved = boards.some(b => b.savedSrc.includes(item.id));
   return (
     <Modal wide title={item.cat} onClose={onClose}>
       <button type="button" className="hero zoom" style={{ marginTop: 10 }} aria-label="View full screen" onClick={e => setFull((e.currentTarget.querySelector('img') as HTMLImageElement).src)}><img src={item.img || art(item.seed, item.motif, 600, 520)} alt="" referrerPolicy="no-referrer" onError={fallback(item)} /></button>
@@ -106,12 +107,11 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
       <p className="sub" style={{ margin: '6px 0 10px' }}><Credit source={item.source} url={item.url} />{item.date ? ' · ' + ago(item.date) : ''}</p>
       <p>{item.summary || BLURB[item.cat]}</p>
       <div className="row wrap" style={{ marginTop: 18 }}>
-        <button className="btn pri" onClick={onSave}><Icon name="plus" size={16} /> Save to board</button>
+        <button className="btn pri" onClick={onSave}><Icon name={saved ? 'check' : 'bookmark'} size={16} /> {saved ? 'Saved' : 'Save'}</button>
         <button className="btn" onClick={() => setSending(true)}><Icon name="send" size={16} /> Send to a friend</button>
         {item.url && <button className="btn" onClick={() => window.open(item.url, '_blank', 'noopener,noreferrer')}><Icon name="ext" size={16} /> {item.kind === 'i' ? (item.source.endsWith('Unsplash') ? 'Photographer on Unsplash' : 'View on Pexels') : 'Read the article'}</button>}
         {item.community && item.authorId !== user?.uid && <button className="btn" onClick={report}><Icon name="ban" size={16} /> Report</button>}
         <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label="Like" onClick={() => { if (!liked) learn(user?.uid, 'like', item); void toggleLike(item); }}><Icon name="heart" /></button>
-        <button className={`ib ${saved ? 'on' : ''}`} aria-pressed={saved} aria-label="Bookmark" onClick={() => { if (!saved) learn(user?.uid, 'save', item); void toggleBookmark(item.id); }}><Icon name="bookmark" /></button>
         <button className="ib" aria-label="Share" onClick={onShare}><Icon name="share" /></button>
       </div>
       {item.community && <PostSocial item={item} />}

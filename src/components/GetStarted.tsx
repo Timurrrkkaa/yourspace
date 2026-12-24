@@ -18,7 +18,7 @@ export function GetStarted() {
 
   const steps: { done: boolean; label: string; hint: string; act: () => void; cta: string }[] = [
     { done: boards.length > 0, label: 'Create your first board', hint: 'A board is a collection of things you love.', act: () => go('boards'), cta: 'Open Boards' },
-    { done: profile.bookmarks.length > 0, label: 'Save something from the Feed', hint: 'Tap the bookmark on any photo or article.', act: () => go('feed'), cta: 'Open Feed' },
+    { done: profile.bookmarks.length > 0 || boards.some(b => b.savedSrc.length > 0), label: 'Save something from the Feed', hint: 'Tap Save (the bookmark) on any photo or article.', act: () => go('feed'), cta: 'Open Feed' },
     { done: profile.friends.length > 0, label: 'Add a friend', hint: 'Everything is better with friends.', act: () => go('social'), cta: 'Find people' },
     { done: profile.reminders.length > 0, label: 'Add a reminder for today', hint: 'Your Today page keeps it for you.', act: () => document.getElementById('add-reminder')?.click(), cta: 'Add one' },
   ];

@@ -22,6 +22,7 @@ import { Avatar } from './components/Avatar';
 import { trackLastSeen } from './lib/lastSeen';
 import { useEdgeBack } from './lib/edgeBack';
 import { BottomBar } from './components/BottomBar';
+import { MoveBookmarks } from './components/MoveBookmarks';
 import { Logo } from './components/Logo';
 import { Splash } from './components/Splash';
 import { VerifyEmail } from './components/VerifyEmail';
@@ -99,6 +100,7 @@ function Shell() {
           </main>
         </div>
       </div>
+      <MoveBookmarks />
       <BottomBar pages={order} page={page}><NavButtons page={page} /></BottomBar>
       </PostsProvider>
       </ChatsProvider>
