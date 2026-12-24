@@ -31,7 +31,7 @@ export function Bell() {
               <div key={n.id} className="uc" style={{ opacity: n.read ? 0.6 : 1 }}>
                 <button className="grow" style={{ textAlign: 'left', background: 'none', border: 0, color: 'inherit', font: 'inherit', cursor: 'pointer' }} onClick={() => openItem(n)}>
                   <b>{!n.read && <span aria-label="new" style={{ color: 'var(--ac2)' }}>● </span>}{n.text}</b>
-                  <span className="sub" style={{ fontSize: 12, display: 'block' }}>{when(n.at)}</span>
+                  <span className="sub" style={{ fontSize: 'var(--t-caption)', display: 'block' }}>{when(n.at)}</span>
                 </button>
                 <button className="ib" aria-label="Delete notification" onClick={() => remove(n.id)}><Icon name="x" size={16} /></button>
               </div>

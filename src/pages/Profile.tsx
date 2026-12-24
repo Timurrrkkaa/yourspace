@@ -27,6 +27,8 @@ import { deleteUserBoards } from '../lib/boards';
 import { authMessage } from '../lib/authErrors';
 import { go, useRoute } from '../lib/router';
 import { usePeople } from './Social';
+import { State, SkeletonRows } from '../components/States';
+import { errMsg } from '../lib/errors';
 import type { Category, FeedItem } from '../types';
 
 
@@ -48,8 +50,8 @@ function EditProfile({ onClose }: { onClose: () => void }) {
     setBusy(true);
     try {
       if (photo && photo !== profile!.photo) await approveAvatar(photo);
-      await patch({ name: name.trim(), bio: bio.trim(), hue, photo, city, interests }); toast('Profile updated'); onClose();
-    } catch (e) { toast(e instanceof Error && e.message ? e.message : 'Could not save your profile.'); setBusy(false); }
+      await patch({ name: name.trim(), bio: bio.trim(), hue, photo, city, interests }); toast('Profile updated', 'ok'); onClose();
+    } catch (e) { toast(e instanceof Error && e.message ? e.message : 'Could not save your profile.', 'error'); setBusy(false); }
   }
 
   return (
@@ -82,7 +84,7 @@ function EditProfile({ onClose }: { onClose: () => void }) {
       </div>
       <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
         <button className="btn ghost" onClick={onClose}>Cancel</button>
-        <button className="btn pri" onClick={save} disabled={busy}>Save</button>
+        <button className="btn pri" onClick={save} disabled={busy} aria-busy={busy}>Save</button>
       </div>
     </Modal>
   );
@@ -126,6 +128,8 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
 export function Profile() {
   const { user, profile, patch, logout } = useAuth();
   const { boards } = useBoards();
+  const toast = useToast();
+  const [peopleLoaded, setPeopleLoaded] = useState(false);
   const prefs = usePrefs();
   const ui = useItemUI();
   const settings = useRoute().id === 'settings';
@@ -133,7 +137,7 @@ export function Profile() {
   const posts = usePosts();
   const [tab, setTab] = useState<'photos' | 'boards' | 'saved' | 'friends'>('photos');
   const [modal, setModal] = useState<'edit' | 'delete' | null>(null);
-  const people = usePeople([...(profile?.friends ?? []), ...(profile?.blocked ?? [])], user?.uid ?? '');
+  const people = usePeople([...(profile?.friends ?? []), ...(profile?.blocked ?? [])], user?.uid ?? '', () => setPeopleLoaded(true));
   const [csp] = useState<string[]>(() => { try { return JSON.parse(sessionStorage.getItem('ys_csp') ?? '[]'); } catch { return []; } });
 
   if (!profile || !user) return null;
@@ -152,12 +156,17 @@ export function Profile() {
       </div>
 
       <div className="card">
+        <h3>Public profile</h3>
+        <p className="sub" style={{ margin: '6px 0 12px' }}>{profile.private ? 'Your profile is private: only people you added can open it.' : 'Other members can see your name, username, photo, bio, interests, public boards and shared photos.'}</p>
+        <button className="btn" onClick={() => setModal('edit')}><Icon name="edit" size={16} /> Edit profile</button>
+      </div>
+      <div className="card">
         <h3>Appearance</h3>
         <p className="eyebrow" style={{ margin: '12px 0 8px' }}>Theme</p>
         <div className="seg" role="group" aria-label="Theme">
           {([['light', 'Light'], ['dark', 'Dark'], ['mono', 'Mono'], ['auto', 'Auto']] as const).map(([t, l]) => <button key={t} type="button" aria-pressed={prefs.theme === t} onClick={() => prefs.setTheme(t)}>{l}</button>)}
         </div>
-        <p className="sub" style={{ marginTop: 10, fontSize: 13 }}>Mono is black, white and grey. Mono and Auto follow your device's light or dark setting.</p>
+        <p className="sub" style={{ marginTop: 10, fontSize: 'var(--t-meta)' }}>Mono is black, white and grey. Mono and Auto follow your device's light or dark setting.</p>
       </div>
       <div className="card">
         <h3>Account privacy</h3>
@@ -175,7 +184,7 @@ export function Profile() {
         {profile.blocked.length === 0 && <p className="sub" style={{ marginTop: 8 }}>You have not blocked anyone.</p>}
         {profile.blocked.map(id => (
           <div className="row between" key={id} style={{ marginTop: 10 }}>
-            <span>{people[id]?.name ?? 'Member'}<span className="sub" style={{ display: 'block', fontSize: 12 }}>{people[id] ? '@' + people[id].username : ''}</span></span>
+            <span>{people[id]?.name ?? 'Member'}<span className="sub" style={{ display: 'block', fontSize: 'var(--t-caption)' }}>{people[id] ? '@' + people[id].username : ''}</span></span>
             <button className="btn sm" onClick={() => patch({ blocked: arrayRemove(id) })}>Unblock</button>
           </div>
         ))}
@@ -184,19 +193,21 @@ export function Profile() {
       <div className="card">
         <h3>Legal & security</h3>
         <p style={{ margin: '8px 0' }}><a href="#rules" target="_blank" rel="noopener">Community rules</a> · <a href="#terms" target="_blank" rel="noopener">Terms of Use</a> · <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
-        <p className="sub" style={{ fontSize: 13 }}>Security check: {csp.length ? `${csp.length} blocked resource(s) (browse around, then send them to support):` : 'no problem detected in this session.'}</p>
-        {csp.length > 0 && <ul style={{ fontSize: 12, margin: '6px 0 0 16px' }}>{csp.slice(0, 8).map((c, i) => <li key={i} style={{ wordBreak: 'break-all' }}>{c}</li>)}</ul>}
+        <p className="sub" style={{ fontSize: 'var(--t-meta)' }}>Security check: {csp.length ? `${csp.length} blocked resource(s) (browse around, then send them to support):` : 'no problem detected in this session.'}</p>
+        {csp.length > 0 && <ul style={{ fontSize: 'var(--t-caption)', margin: '6px 0 0 16px' }}>{csp.slice(0, 8).map((c, i) => <li key={i} style={{ wordBreak: 'break-all' }}>{c}</li>)}</ul>}
       </div>
       <div className="card">
         <h3>Account</h3>
+        <p className="sub" style={{ marginTop: 6 }}>Only you can see this.</p>
         <p className="sub" style={{ margin: '6px 0 4px' }}>{user.email}</p>
-        <p className="sub" style={{ margin: '0 0 12px', fontSize: 12, wordBreak: 'break-all' }}>Account ID: {user.uid}</p>
+        <p className="sub" style={{ margin: '0 0 12px', fontSize: 'var(--t-caption)', wordBreak: 'break-all' }}>Account ID: {user.uid}</p>
         <div className="row wrap">
           <button className="btn" onClick={logout}>Log out</button>
           <button className="btn danger" onClick={() => setModal('delete')}>Delete account</button>
         </div>
       </div>
       {modal === 'delete' && <DeleteAccount onClose={() => setModal(null)} />}
+      {modal === 'edit' && <EditProfile onClose={() => setModal(null)} />}
     </div>
   );
 
@@ -223,26 +234,26 @@ export function Profile() {
             <div className="m"><span>{b.pinCount} items</span><span className="row" style={{ gap: 6 }}><Icon name="globe" size={14} /> public</span></div>
           </button>
         ))}</div>
-      ) : <div className="empty">No public boards yet. Make a board public from its Edit screen.</div>)}
+      ) : <State icon="globe" title="No public boards yet" text="Make a board public from its Edit screen."><button className="btn" onClick={() => go('boards')}>Open Boards</button></State>)}
 
       {tab === 'saved' && (saved.length ? (
         <div className="masonry">{saved.map(it => <FeedCard key={it.id} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} />)}</div>
-      ) : <div className="empty">Bookmark things in your Feed and they show up here.</div>)}
+      ) : <State icon="bookmark" title="Nothing saved yet" text="Bookmark things in your Feed and they show up here."><button className="btn" onClick={() => go('feed')}>Open Feed</button></State>)}
 
       {tab === 'photos' && (mine.length ? (
         <div className="masonry">{mine.map(it => (
           <div key={it.id}>
             <FeedCard item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} />
-            <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={async () => { try { await deletePost(it.id.replace(/^post_/, '')); posts.reload(); } catch { /* shown by empty state */ } }}>Delete this photo</button>
+            <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={async () => { if (!window.confirm('Delete this photo for everyone? This cannot be undone.')) return; try { await deletePost(it.id.replace(/^post_/, '')); posts.reload(); toast('Photo deleted', 'ok'); } catch (e) { toast(errMsg(e, 'Could not delete the photo.'), 'error'); } }}>Delete this photo</button>
           </div>
         ))}</div>
-      ) : <div className="empty">You have not shared any photo yet. Use “Post” in the Feed.</div>)}
+      ) : <State icon="image" title="No photos yet" text="Share your first photo from the + button in the Feed."><button className="btn" onClick={() => go('feed')}>Open Feed</button></State>)}
 
       {tab === 'friends' && (friends.length ? (
         <div className="ug">{friends.map(p => (
-          <div className="uc" key={p.id}><Avatar name={p.name} hue={p.hue} photo={p.photo} size={52} /><div className="grow"><b>{p.name}</b><span className="sub" style={{ display: 'block', fontSize: 13 }}>@{p.username}</span></div></div>
+          <div className="uc" key={p.id}><Avatar name={p.name} hue={p.hue} photo={p.photo} size={52} /><div className="grow"><b>{p.name}</b><span className="sub" style={{ display: 'block', fontSize: 'var(--t-meta)' }}>@{p.username}</span></div></div>
         ))}</div>
-      ) : <div className="empty">No friends yet — that is fine, YourSpace works great solo.</div>)}
+      ) : profile.friends.length && !peopleLoaded ? <SkeletonRows label="Loading friends" /> : <State icon="users" title="No friends yet" text="YourSpace works well on your own too."><button className="btn" onClick={() => go('social')}>Find friends</button></State>)}
 
       {modal === 'edit' && <EditProfile onClose={() => setModal(null)} />}
       {ui.modals}

@@ -44,7 +44,7 @@ export function VerifyEmail({ onDone, onSkip }: { onDone: () => void; onSkip: ()
     <div className="wl-main min-h-screen">
       <div className="wl-in" style={{ maxWidth: 460 }}>
         <Logo big />
-        <h1 style={{ fontSize: 30, margin: '18px 0 6px' }}>Verify your email</h1>
+        <h1 style={{ fontSize: '1.875rem', margin: '18px 0 6px' }}>Verify your email</h1>
         <p className="sub">We sent a link to <b>{email}</b>. Click it, and you can post photos and send pictures to friends right away.</p>
         <div className="card" style={{ padding: 14, marginTop: 16 }}>
           <b>📬 Can't see it? Check your spam folder.</b>
@@ -56,7 +56,7 @@ export function VerifyEmail({ onDone, onSkip }: { onDone: () => void; onSkip: ()
           <button className="btn" disabled={busy || wait > 0} onClick={() => void resend()}>{wait > 0 ? `Send again in ${wait}s` : 'Send the email again'}</button>
           <button className="btn" onClick={onSkip}>Do this later</button>
         </div>
-        <p className="sub" style={{ marginTop: 14, fontSize: 12 }}>Until your email is verified you can browse and chat, but not publish photos or send pictures. Wrong address? <button className="lnk" onClick={() => void signOut(auth)}>Sign out</button> and sign up again.</p>
+        <p className="sub" style={{ marginTop: 14, fontSize: 'var(--t-caption)' }}>Until your email is verified you can browse and chat, but not publish photos or send pictures. Wrong address? <button className="lnk" onClick={() => void signOut(auth)}>Sign out</button> and sign up again.</p>
       </div>
     </div>
   );

@@ -2,7 +2,7 @@
 export function SkeletonCards({ n = 6, ratio = 1.2 }: { n?: number; ratio?: number }) {
   return (
     <div className="masonry" aria-hidden="true">
-      {Array.from({ length: n }, (_, i) => <div key={i} className="sk" style={{ aspectRatio: `1 / ${i % 2 ? ratio + 0.25 : ratio}`, borderRadius: 18, marginBottom: 14 }} />)}
+      {Array.from({ length: n }, (_, i) => <div key={i} className="sk" style={{ aspectRatio: `1 / ${i % 2 ? ratio + 0.25 : ratio}`, borderRadius: 'var(--r-l)', marginBottom: 14 }} />)}
     </div>
   );
 }

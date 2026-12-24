@@ -90,7 +90,7 @@ export function Welcome() {
                 Discover.<br />Save.<br />
                 <span style={{ color: 'var(--ac)' }}>Share.</span>
               </h1>
-              <p className="sub" style={{ fontSize: 16, maxWidth: 380 }}>Your day, your ideas, your world. One personal space for what is happening, what inspires you, and the people you share it with.</p>
+              <p className="sub" style={{ fontSize: 'var(--t-lead)', maxWidth: 380 }}>Your day, your ideas, your world. One personal space for what is happening, what inspires you, and the people you share it with.</p>
               <div style={{ height: 32 }} />
               <button className="btn pri big" onClick={() => to('signup')} autoFocus>Create account</button>
               <button className="btn big" style={{ marginTop: 10 }} onClick={() => to('login')}>Log in</button>
@@ -100,7 +100,7 @@ export function Welcome() {
           {screen === 'login' && (
             <>
               <Back />
-              <h1 style={{ fontSize: 32, margin: '18px 0 6px' }}>Welcome back</h1>
+              <h1 style={{ fontSize: '2rem', margin: '18px 0 6px' }}>Welcome back</h1>
               <p className="sub">Log in to pick up where you left off.</p>
               <form onSubmit={onLogin} noValidate>
                 <label className="f" htmlFor="email">Email</label>
@@ -120,7 +120,7 @@ export function Welcome() {
             <>
               <Back />
               <div className="steps" aria-label="Step 1 of 3"><i className="on" /><i /><i /></div>
-              <h1 style={{ fontSize: 32, margin: '18px 0 6px' }}>Create your account</h1>
+              <h1 style={{ fontSize: '2rem', margin: '18px 0 6px' }}>Create your account</h1>
               <p className="sub">It takes a minute. No friends needed to start.</p>
               <form onSubmit={onSignup} noValidate>
                 <label className="f" htmlFor="name">First name</label>
@@ -131,7 +131,7 @@ export function Welcome() {
                 {pwField('password', 'new-password')}
                 <label className="row" style={{ marginTop: 16, gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
                   <input type="checkbox" name="terms" style={{ marginTop: 4 }} />
-                  <span className="sub" style={{ fontSize: 13 }}>I am 18 or older and accept the <a href="#terms" target="_blank" rel="noopener">Terms</a>, the <a href="#rules" target="_blank" rel="noopener">Community rules</a> and <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
+                  <span className="sub" style={{ fontSize: 'var(--t-meta)' }}>I am 18 or older and accept the <a href="#terms" target="_blank" rel="noopener">Terms</a>, the <a href="#rules" target="_blank" rel="noopener">Community rules</a> and <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
                 </label>
                 <Msg />
                 <button className="btn pri big" disabled={busy}>{busy ? 'Creating…' : 'Continue'}</button>
@@ -144,7 +144,7 @@ export function Welcome() {
           {screen === 'reset' && (
             <>
               <button type="button" className="btn sm ghost" onClick={() => to('login')}><Icon name="back" size={16} /> Back</button>
-              <h1 style={{ fontSize: 32, margin: '18px 0 6px' }}>Reset your password</h1>
+              <h1 style={{ fontSize: '2rem', margin: '18px 0 6px' }}>Reset your password</h1>
               <p className="sub">We will email you a link to choose a new one.</p>
               <form onSubmit={onReset} noValidate>
                 <label className="f" htmlFor="email">Email</label>

@@ -15,13 +15,14 @@ import { notifyEvent, reportUser } from '../lib/posts';
 import { inviteFriend } from '../lib/invite';
 import { BoardPeek } from '../components/Explore';
 import { usePosts } from '../context/PostsContext';
+import { State, SkeletonRows } from '../components/States';
 import type { Board, Person, UserDoc } from '../types';
 
 const toPerson = (id: string, d: Partial<UserDoc>): Person => ({
   id, name: d.name ?? 'Unknown', username: d.username ?? '', bio: d.bio ?? '', interests: d.interests ?? [], hue: d.hue ?? 265, photo: d.photo ?? null,
 });
 
-export function usePeople(friendIds: string[], selfId: string) {
+export function usePeople(friendIds: string[], selfId: string, onLoaded?: () => void) {
   const [real, setReal] = useState<Record<string, Person>>({});
   useEffect(() => {
     let off = false;
@@ -33,9 +34,10 @@ export function usePeople(friendIds: string[], selfId: string) {
         snap.docs.forEach(d => { if (d.id !== selfId) m[d.id] = toPerson(d.id, d.data() as Partial<UserDoc>); });
         setReal(prev => ({ ...prev, ...m }));
       } catch (e) { console.error('people', e); }
+      if (!off) onLoaded?.();
     })();
     return () => { off = true; };
-  }, [selfId]);
+  }, [selfId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Resolve friends that were not in the first page of users (each id is tried once).
   const tried = useRef(new Set<string>());
@@ -71,12 +73,12 @@ function PersonModal({ p, isFriend, onToggle, onMessage, onBlock, onClose }: { p
     <Modal wide title="" onClose={onClose}>
       <div className="row" style={{ gap: 16, marginTop: -8 }}>
         <Avatar name={p.name} hue={p.hue} photo={p.photo} size={68} />
-        <div><h2 style={{ fontSize: 22 }}>{p.name}</h2><p className="sub">@{p.username}</p></div>
+        <div><h2 style={{ fontSize: 'var(--t-title)' }}>{p.name}</h2><p className="sub">@{p.username}</p></div>
       </div>
       {p.bio && <p style={{ margin: '14px 0' }}>{p.bio}</p>}
       <div className="chips" style={{ flexWrap: 'wrap' }}>{p.interests.map(i => <span key={i} className="chip on">{i}</span>)}</div>
       <div className="row wrap" style={{ margin: '16px 0' }}>
-        {isFriend ? <button className="btn pri" onClick={onMessage}><Icon name="msg" size={16} /> Message</button> : <span className="sub" style={{ fontSize: 13 }}>Add as a friend to send a message.</span>}
+        {isFriend ? <button className="btn pri" onClick={onMessage}><Icon name="msg" size={16} /> Message</button> : <span className="sub" style={{ fontSize: 'var(--t-meta)' }}>Add as a friend to send a message.</span>}
         <button className={`btn ${isFriend ? '' : 'pri'}`} onClick={onToggle}>{isFriend ? 'Remove friend' : <><Icon name="uplus" size={16} /> Add friend</>}</button>
         <button className="btn ghost" onClick={onBlock}><Icon name="ban" size={16} /> Block</button>
         <button className="btn ghost" onClick={() => setReporting(!reporting)}>Report</button>
@@ -87,14 +89,14 @@ function PersonModal({ p, isFriend, onToggle, onMessage, onBlock, onClose }: { p
       {boards === null && <p className="sub">Loading…</p>}
       {boards && (boards.length ? (
         <div className="ug" style={{ gridTemplateColumns: '1fr 1fr' }}>{boards.map(b => (
-          <div className="bc" key={b.id} role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setPeek(b)} onKeyDown={e => { if (e.key === 'Enter') setPeek(b); }}><div className="cv" style={{ aspectRatio: '16/10' }}><img src={coverSrc(b.cover, 300, 190)} alt="" /><span className="t" style={{ fontSize: 15 }}>{b.name}</span></div><div className="m"><span>{b.pinCount} items</span></div></div>
+          <div className="bc" key={b.id} role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setPeek(b)} onKeyDown={e => { if (e.key === 'Enter') setPeek(b); }}><div className="cv" style={{ aspectRatio: '16/10' }}><img src={coverSrc(b.cover, 300, 190)} alt="" /><span className="t" style={{ fontSize: 'var(--t-body)' }}>{b.name}</span></div><div className="m"><span>{b.pinCount} items</span></div></div>
         ))}</div>
       ) : <p className="sub">No public boards yet.</p>)}
       {photos.length > 0 && (
         <>
           <h3 style={{ margin: '18px 0 10px' }}>Photos</h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 8 }}>
-            {photos.map(i => <img key={i.id} src={i.img ?? ''} alt={i.title} loading="lazy" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 12 }} />)}
+            {photos.map(i => <img key={i.id} src={i.img ?? ''} alt={i.title} loading="lazy" decoding="async" style={{ width: '100%', aspectRatio: '1', objectFit: 'cover', borderRadius: 'var(--r)' }} />)}
           </div>
         </>
       )}
@@ -114,7 +116,8 @@ export function Social() {
 
   const friendIds = profile?.friends ?? [];
   const partnerIds = chats.map(c => c.members.find(m => m !== user?.uid) ?? '').filter(Boolean);
-  const real = usePeople([...friendIds, ...partnerIds], user?.uid ?? '');
+  const [loaded, setLoaded] = useState(false);
+  const real = usePeople([...friendIds, ...partnerIds], user?.uid ?? '', () => setLoaded(true));
   const blocked = profile?.blocked ?? [];
   const friends = friendIds.map(id => real[id]).filter(p => p && !blocked.includes(p.id));
   const discover = Object.values(real).filter(p => !friendIds.includes(p.id) && !blocked.includes(p.id));
@@ -131,13 +134,13 @@ export function Social() {
   }, [real]);
   if (!profile) return null;
 
-  const addFriend = async (p: Person) => { try { await patch({ friends: arrayUnion(p.id) }); notifyEvent('friend', p.id); toast(`${p.name} added`); } catch (e) { toast(errMsg(e, 'Could not add friend.')); } };
+  const addFriend = async (p: Person) => { try { await patch({ friends: arrayUnion(p.id) }); notifyEvent('friend', p.id); toast(`${p.name} added`, 'ok'); } catch (e) { toast(errMsg(e, 'Could not add friend.'), 'error'); } };
   const blockUser = async (p: Person) => {
     if (!window.confirm(`Block ${p.name}? They will not be able to message you, and you will no longer see them or their photos.`)) return;
-    try { await patch({ blocked: arrayUnion(p.id), friends: arrayRemove(p.id) }); setView(null); toast(`${p.name} blocked`); } catch (e) { toast(errMsg(e, 'Could not block this person.')); }
+    try { await patch({ blocked: arrayUnion(p.id), friends: arrayRemove(p.id) }); setView(null); toast(`${p.name} blocked`, 'ok'); } catch (e) { toast(errMsg(e, 'Could not block this person.'), 'error'); }
   };
   const openChat = (id: string) => { setChatWith(id); setTab('messages'); setView(null); };
-  const removeFriend = async (p: Person) => { try { await patch({ friends: arrayRemove(p.id) }); toast(`${p.name} removed`); } catch (e) { toast(errMsg(e, 'Could not remove friend.')); } };
+  const removeFriend = async (p: Person) => { try { await patch({ friends: arrayRemove(p.id) }); toast(`${p.name} removed`, 'ok'); } catch (e) { toast(errMsg(e, 'Could not remove friend.'), 'error'); } };
 
   const card = (p: Person) => {
     const isF = friendIds.includes(p.id);
@@ -147,10 +150,10 @@ export function Social() {
         <Avatar name={p.name} hue={p.hue} photo={p.photo} size={52} />
         <div className="grow">
           <button className="nm" onClick={() => setView(p)}>{p.name}</button>
-          <span className="sub" style={{ fontSize: 13 }}>@{p.username}{shared.length ? ' · ' + shared.join(', ') : ''}</span>
+          <span className="sub" style={{ fontSize: 'var(--t-meta)' }}>@{p.username}{shared.length ? ' · ' + shared.join(', ') : ''}</span>
         </div>
         {isF
-          ? <><button className="ib" aria-label={`Message ${p.name}`} onClick={() => openChat(p.id)}><Icon name="msg" /></button><button className="ib" aria-label="Remove friend" onClick={() => removeFriend(p)}><Icon name="ucheck" /></button></>
+          ? <><button className="ib" aria-label={`Message ${p.name}`} onClick={() => openChat(p.id)}><Icon name="msg" /></button><button className="ib" aria-label={`Remove ${p.name} from friends`} onClick={() => { if (window.confirm(`Remove ${p.name} from your friends?`)) void removeFriend(p); }}><Icon name="ucheck" /></button></>
           : <button className="btn sm pri" onClick={() => addFriend(p)}><Icon name="uplus" size={15} /> Add</button>}
       </div>
     );
@@ -175,9 +178,15 @@ export function Social() {
           </div>
         </div>
       )}
-      {tab !== 'messages' && (list.length
-        ? <div className="plist">{list.map(card)}</div>
-        : <div className="empty">{tab === 'friends' ? 'No friends yet — YourSpace works great solo. Try Discover, or invite someone you know.' : 'No other members yet. Share YourSpace with your friends so they can join.'}<br /><button className="btn pri" style={{ marginTop: 12 }} onClick={() => void inviteFriend(profile.username, toast)}><Icon name="uplus" size={16} /> Invite a friend</button></div>)}
+      {tab !== 'messages' && (list.length ? <div className="plist">{list.map(card)}</div>
+        : !loaded ? <div className="plist"><SkeletonRows label="Loading people" /></div>
+          : q.trim() ? <State icon="search" title="No one found" text="Try another name or interest."><button className="btn" onClick={() => setQ('')}>Clear search</button></State>
+            : (
+              <State icon="users" title={tab === 'friends' ? 'No friends yet' : 'No other members yet'}
+                text={tab === 'friends' ? 'YourSpace works well on your own too. Look in Discover, or invite someone you know.' : 'Share YourSpace with your friends so they can join.'}>
+                <button className="btn pri" onClick={() => void inviteFriend(profile.username, toast)}><Icon name="uplus" size={16} /> Invite a friend</button>
+              </State>
+            ))}
 
       {tab === 'messages' && user && <Messages selfId={user.uid} chats={chats} people={real} current={chatWith} onSelect={setChatWith} />}
 

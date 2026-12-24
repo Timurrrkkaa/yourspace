@@ -64,7 +64,7 @@ export function PostModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
       )}
-      <p className="sub" style={{ marginTop: 12, fontSize: 13 }}>By posting you accept the <a href="#rules" target="_blank" rel="noopener">Community rules</a>.</p>
+      <p className="sub" style={{ marginTop: 12, fontSize: 'var(--t-meta)' }}>By posting you accept the <a href="#rules" target="_blank" rel="noopener">Community rules</a>.</p>
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => pick(e.target.files?.[0])} />
       <div style={{ marginTop: 14 }}>
         {img
@@ -78,7 +78,7 @@ export function PostModal({ onClose }: { onClose: () => void }) {
       <div className="chips" style={{ flexWrap: 'wrap' }}>
         {CATS.map(c => <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{c}</button>)}
       </div>
-      <p className="sub" style={{ fontSize: 12, margin: '14px 0' }}>Only post photos you took or have the right to share. No nudity, graphic violence or self-harm. Other members can report a photo, and it is hidden after several reports.</p>
+      <p className="sub" style={{ fontSize: 'var(--t-caption)', margin: '14px 0' }}>Only post photos you took or have the right to share. No nudity, graphic violence or self-harm. Other members can report a photo, and it is hidden after several reports.</p>
       {error && <p role="alert" style={{ color: 'var(--danger)', margin: '0 0 10px' }}>{error}</p>}
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn ghost" onClick={onClose}>Cancel</button>

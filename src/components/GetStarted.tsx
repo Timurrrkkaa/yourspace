@@ -29,13 +29,13 @@ export function GetStarted() {
   return (
     <section className="card" aria-label="Get started" style={{ marginTop: 40 }}>
       <div className="row between">
-        <h3>Get started <span className="sub" style={{ fontSize: 13, fontWeight: 400 }}>· {steps.length - left}/{steps.length} done</span></h3>
+        <h3>Get started <span className="sub" style={{ fontSize: 'var(--t-meta)', fontWeight: 400 }}>· {steps.length - left}/{steps.length} done</span></h3>
         <button className="ib" aria-label="Hide this checklist" onClick={dismiss}><Icon name="x" size={16} /></button>
       </div>
       <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
         {steps.filter(s => !s.done).map(s => (
           <div key={s.label} className="row between">
-            <span><b>{s.label}</b><br /><span className="sub" style={{ fontSize: 12 }}>{s.hint}</span></span>
+            <span><b>{s.label}</b><br /><span className="sub" style={{ fontSize: 'var(--t-caption)' }}>{s.hint}</span></span>
             {!s.done && <button className="btn sm" onClick={s.act}>{s.cta}</button>}
           </div>
         ))}

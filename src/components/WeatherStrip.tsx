@@ -43,7 +43,7 @@ export function WeatherStrip({ city, onCity }: { city: string; onCity: (c: strin
             {Object.keys(CITIES).map(c => <option key={c}>{c}</option>)}
             <option value="__other">Other city…</option>
           </select>
-          <p className="sub" style={{ marginTop: 12, fontSize: 12 }}>Forecast by Open-Meteo.</p>
+          <p className="sub" style={{ marginTop: 12, fontSize: 'var(--t-caption)' }}>Forecast by Open-Meteo.</p>
         </Modal>
       )}
       {pick && <CityPicker onClose={() => setPick(false)} onPick={c => { onCity(c); setPick(false); }} />}

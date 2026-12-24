@@ -27,8 +27,8 @@ export function ModerationPanel() {
       {items && items.length === 0 && <p className="sub" style={{ marginTop: 8 }}>Nothing to review. 🎉</p>}
       {(items ?? []).map(i => (
         <div key={i.id} style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--line, #2a2a3a)' }}>
-          <p className="sub" style={{ fontSize: 12 }}>{i.kind === 'reported' ? 'Hidden after reports' : 'Doubtful, waiting for review'} · @{i.author} · {i.cat}{i.scores ? ` · ${i.scores}` : ''}</p>
-          {i.img && <img src={i.img} alt="" style={{ maxWidth: '100%', maxHeight: 260, borderRadius: 12, margin: '8px 0', objectFit: 'contain' }} />}
+          <p className="sub" style={{ fontSize: 'var(--t-caption)' }}>{i.kind === 'reported' ? 'Hidden after reports' : 'Doubtful, waiting for review'} · @{i.author} · {i.cat}{i.scores ? ` · ${i.scores}` : ''}</p>
+          {i.img && <img src={i.img} alt="" style={{ maxWidth: '100%', maxHeight: 260, borderRadius: 'var(--r)', margin: '8px 0', objectFit: 'contain' }} />}
           {i.caption && <p style={{ marginBottom: 8 }}>“{i.caption}”</p>}
           <div className="row wrap">
             <button className="btn sm pri" disabled={busy === i.id} onClick={() => act('approve', i.id)}>{i.kind === 'reported' ? 'Restore' : 'Approve'}</button>

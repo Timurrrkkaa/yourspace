@@ -42,17 +42,17 @@ function Panel({ onClose }: { onClose: () => void }) {
           {res && res.people.length > 0 && <><p className="eyebrow" style={{ margin: '10px 0 4px' }}>People</p>
             {res.people.map(p => (
               <button key={p.id} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={() => { try { sessionStorage.setItem('ys.openPerson', p.id); } catch { /* ignore */ } onClose(); go('social'); window.dispatchEvent(new Event('ys:openperson')); }}>
-                <Avatar name={p.name} hue={p.hue} photo={p.photo} size={40} /><div className="grow"><b>{p.name}</b><span className="sub" style={{ fontSize: 12, display: 'block' }}>@{p.username}</span></div>
+                <Avatar name={p.name} hue={p.hue} photo={p.photo} size={40} /><div className="grow"><b>{p.name}</b><span className="sub" style={{ fontSize: 'var(--t-caption)', display: 'block' }}>@{p.username}</span></div>
               </button>))}</>}
           {res && res.boards.length > 0 && <><p className="eyebrow" style={{ margin: '10px 0 4px' }}>Boards</p>
             {res.boards.map(b => (
               <button key={b.id} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={() => { onClose(); go('boards', b.id); }}>
-                <img src={coverSrc(b.cover, 80, 80)} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: 'cover' }} /><div className="grow"><b>{b.name}</b><span className="sub" style={{ fontSize: 12, display: 'block' }}>{b.pinCount} item{b.pinCount === 1 ? '' : 's'}</span></div>
+                <img src={coverSrc(b.cover, 80, 80)} alt="" style={{ width: 40, height: 40, borderRadius: 'var(--r)', objectFit: 'cover' }} /><div className="grow"><b>{b.name}</b><span className="sub" style={{ fontSize: 'var(--t-caption)', display: 'block' }}>{b.pinCount} item{b.pinCount === 1 ? '' : 's'}</span></div>
               </button>))}</>}
           {res && res.items.length > 0 && <><p className="eyebrow" style={{ margin: '10px 0 4px' }}>Feed</p>
             {res.items.map(i => (
               <button key={i.id} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={() => ui.open(i)}>
-                <div className="grow"><b>{i.title}</b><span className="sub" style={{ fontSize: 12, display: 'block' }}>{i.source}</span></div>
+                <div className="grow"><b>{i.title}</b><span className="sub" style={{ fontSize: 'var(--t-caption)', display: 'block' }}>{i.source}</span></div>
               </button>))}</>}
         </div>
       </div>

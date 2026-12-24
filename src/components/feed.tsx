@@ -94,7 +94,7 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
   const [full, setFull] = useState('');
   const report = async () => {
     try { await reportPost(postIdOf(item.id)); await hideItem(item.id); toast('Thanks, the photo was reported and hidden for you.'); onClose(); }
-    catch (e) { toast(e instanceof Error ? e.message : 'Could not report.'); }
+    catch (e) { toast(e instanceof Error ? e.message : 'Could not report.', 'error'); }
   };
   const liked = !!profile?.liked.includes(item.id);
   const saved = !!profile?.bookmarks.includes(item.id);
@@ -102,7 +102,7 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
     <Modal wide title={item.cat} onClose={onClose}>
       <button type="button" className="hero zoom" style={{ marginTop: 10 }} aria-label="View full screen" onClick={e => setFull((e.currentTarget.querySelector('img') as HTMLImageElement).src)}><img src={item.img || art(item.seed, item.motif, 600, 520)} alt="" referrerPolicy="no-referrer" onError={fallback(item)} /></button>
       {full && <PhotoViewer src={full} alt={item.title} onClose={() => setFull('')} onLike={() => { if (!liked) { learn(user?.uid, 'like', item); void toggleLike(item); } }} />}
-      <h2 style={{ fontSize: 22 }}>{item.title}</h2>
+      <h2 style={{ fontSize: 'var(--t-title)' }}>{item.title}</h2>
       <p className="sub" style={{ margin: '6px 0 10px' }}><Credit source={item.source} url={item.url} />{item.date ? ' · ' + ago(item.date) : ''}</p>
       <p>{item.summary || BLURB[item.cat]}</p>
       <div className="row wrap" style={{ marginTop: 18 }}>
@@ -131,7 +131,7 @@ function SaveSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
     try {
       if (on) { await unsaveItemFromBoard(id, item.id); toast(`Removed from ${bName}`); }
       else { await saveItemToBoard(id, item); learn(user?.uid, 'save', item); toast(`Saved to ${bName}`); }
-    } catch (e) { toast(errMsg(e, 'Could not update the board. Please try again.')); } finally { setBusy(null); }
+    } catch (e) { toast(errMsg(e, 'Could not update the board. Please try again.'), 'error'); } finally { setBusy(null); }
   }
 
   async function create() {
@@ -144,13 +144,13 @@ function SaveSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
       learn(user?.uid, 'save', item);
       toast(`Saved to new board “${n}”`);
       onClose();
-    } catch (e) { toast(errMsg(e, 'Could not create the board. Please try again.')); setBusy(null); }
+    } catch (e) { toast(errMsg(e, 'Could not create the board. Please try again.'), 'error'); setBusy(null); }
   }
 
   return (
     <Modal title="Save to board" onClose={onClose}>
       <div className="row" style={{ margin: '12px 0' }}>
-        <img src={itemArt(item, 120)} alt="" style={{ width: 52, height: 52, borderRadius: 12, objectFit: 'cover' }} />
+        <img src={itemArt(item, 120)} alt="" style={{ width: 52, height: 52, borderRadius: 'var(--r)', objectFit: 'cover' }} />
         <b>{item.title}</b>
       </div>
       {boards.map(b => {
@@ -176,7 +176,7 @@ function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
   const toast = useToast();
   const [sending, setSending] = useState(false);
   const follows = !!profile?.interests.includes(item.cat);
-  const act = (fn: () => Promise<void>, msg: string) => async () => { onClose(); try { await fn(); toast(msg); } catch (e) { toast(errMsg(e, 'Something went wrong.')); } };
+  const act = (fn: () => Promise<void>, msg: string) => async () => { onClose(); try { await fn(); toast(msg); } catch (e) { toast(errMsg(e, 'Something went wrong.'), 'error'); } };
   return (
     <Modal title="Options" onClose={onClose}>
       {profile && user && <p className="sub" style={{ margin: '8px 10px 4px' }}><b>Why you see this:</b> {whyShown(item, profile, readTaste(user.uid))}</p>}
@@ -206,7 +206,7 @@ export function useItemUI() {
     const url = item.url ?? `${window.location.origin}${window.location.pathname}#feed`;
     try {
       if (navigator.share) await navigator.share({ title: item.title, url });
-      else { await navigator.clipboard.writeText(`${item.title} — ${url}`); toast('Link copied'); }
+      else { await navigator.clipboard.writeText(`${item.title} — ${url}`); toast('Link copied', 'ok'); }
     } catch { /* user cancelled */ }
   }
 

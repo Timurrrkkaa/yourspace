@@ -31,7 +31,7 @@ export function SendToFriend({ item, onClose }: { item: FeedItem; onClose: () =>
     if (!user) return;
     const share: Share = { id: item.id, title: item.title.slice(0, 200), source: item.source.slice(0, 60), kind: item.community ? 'post' : 'news', ...(item.url && item.url.startsWith('https://') && item.url.length <= 400 ? { url: item.url } : {}), ...(!item.community && item.img && item.img.length <= 600 && /^https:\/\/images\.(unsplash|pexels)\.com\//.test(item.img) ? { img: item.img } : {}) };
     try { await sendMessage(user.uid, f.id, item.title.slice(0, 140), share); setSent(s => [...s, f.id]); toast(`Sent to ${f.name}`); }
-    catch (e) { toast(errMsg(e, 'Could not send. Try again.')); }
+    catch (e) { toast(errMsg(e, 'Could not send. Try again.'), 'error'); }
   }
 
   return (
@@ -42,7 +42,7 @@ export function SendToFriend({ item, onClose }: { item: FeedItem; onClose: () =>
         {friends?.map(f => (
           <div className="uc" key={f.id}>
             <Avatar name={f.name} hue={f.hue} photo={f.photo} size={44} />
-            <div className="grow"><b>{f.name}</b><span className="sub" style={{ display: 'block', fontSize: 13 }}>@{f.username}</span></div>
+            <div className="grow"><b>{f.name}</b><span className="sub" style={{ display: 'block', fontSize: 'var(--t-meta)' }}>@{f.username}</span></div>
             <button className="btn sm pri" disabled={sent.includes(f.id)} onClick={() => send(f)}>{sent.includes(f.id) ? 'Sent ✓' : 'Send'}</button>
           </div>
         ))}

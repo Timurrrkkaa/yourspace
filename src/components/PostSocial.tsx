@@ -49,17 +49,17 @@ export function PostSocial({ item }: { item: FeedItem }) {
   const visible = (list ?? []).filter(c => !blocked.includes(c.authorId));
   return (
     <div style={{ marginTop: 18 }}>
-      <p className="sub" style={{ fontSize: 13 }}>{likes === null ? ' ' : `${likes} like${likes === 1 ? '' : 's'}`} · {visible.length} comment{visible.length === 1 ? '' : 's'}</p>
+      <p className="sub" style={{ fontSize: 'var(--t-meta)' }}>{likes === null ? ' ' : `${likes} like${likes === 1 ? '' : 's'}`} · {visible.length} comment{visible.length === 1 ? '' : 's'}</p>
       <div style={{ marginTop: 8 }}>
         {list === null && <p className="sub">Loading comments…</p>}
         {visible.map(c => (
           <div key={c.id} className="li" style={{ alignItems: 'flex-start' }}>
             <div className="grow">
-              <b style={{ fontSize: 13 }}>@{c.authorUsername}</b> <span className="sub" style={{ fontSize: 12 }}>{ago(new Date(c.createdAt).toISOString())}</span>
+              <b style={{ fontSize: 'var(--t-meta)' }}>@{c.authorUsername}</b> <span className="sub" style={{ fontSize: 'var(--t-caption)' }}>{ago(new Date(c.createdAt).toISOString())}</span>
               <p style={{ overflowWrap: 'anywhere' }}>{c.text}</p>
             </div>
             {(c.authorId === user?.uid || item.authorId === user?.uid) && (
-              <button className="ib" style={{ width: 28, height: 28 }} aria-label="Delete comment" onClick={async () => { try { await deleteComment(postId, c.id); setList(l => (l ?? []).filter(x => x.id !== c.id)); } catch (e) { toast(errMsg(e, 'Could not delete.')); } }}>×</button>
+              <button className="ib" style={{ width: 28, height: 28 }} aria-label="Delete comment" onClick={async () => { try { await deleteComment(postId, c.id); setList(l => (l ?? []).filter(x => x.id !== c.id)); } catch (e) { toast(errMsg(e, 'Could not delete.'), 'error'); } }}>×</button>
             )}
           </div>
         ))}

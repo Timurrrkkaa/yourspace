@@ -6,6 +6,7 @@ import { GetStarted } from '../components/GetStarted';
 import { WeatherStrip } from '../components/WeatherStrip';
 import { YourDay } from '../components/YourDay';
 import { ago } from '../components/feed';
+import { SkeletonRows } from '../components/States';
 import { hash } from '../lib/hash';
 import { go } from '../lib/router';
 
@@ -57,13 +58,13 @@ export function Today() {
       <section className="sec" aria-label="World in 5">
         <div className="row between">
           <h2>World in 5</h2>
-          {news.updated && <span className="sub" style={{ fontSize: 13 }}>Updated {ago(news.updated)}</span>}
+          {news.updated && <span className="sub" style={{ fontSize: 'var(--t-meta)' }}>Updated {ago(news.updated)}</span>}
         </div>
         {news.status === 'error' && !lead && <p className="calm">Could not load the news. <button className="btn sm" onClick={news.reload}>Try again</button></p>}
-        {news.status === 'loading' && !lead && <p className="calm">Loading today's headlines…</p>}
+        {news.status === 'loading' && !lead && <SkeletonRows label="Loading today's headlines" />}
         {lead && (
           <article className="lead">
-            {lead.img && <img src={lead.img} alt="" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = 'none'; }} />}
+            {lead.img && <img src={lead.img} alt="" decoding="async" referrerPolicy="no-referrer" onError={e => { e.currentTarget.style.display = 'none'; }} />}
             <p className="eyebrow">{lead.tag}</p>
             <h3>{lead.title}</h3>
             <p className="desc">{lead.summary}</p>

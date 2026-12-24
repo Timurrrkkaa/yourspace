@@ -38,7 +38,7 @@ export function YourDay() {
     <div key={r.id} className={`li ${r.done ? 'done' : ''}`}>
       <button className="check" onClick={() => void patch({ reminders: profile.reminders.map(x => (x.id === r.id ? { ...x, done: !x.done } : x)) })} aria-label={`Mark “${r.text}” as ${r.done ? 'not done' : 'done'}`}><span className="cb"><Icon name="check" size={14} /></span></button>
       <span className="tx grow">{r.text}</span>
-      {r.due && !r.done && <span className="sub" style={{ fontSize: 13, color: r.due < today ? 'var(--danger)' : undefined }}>{label(r.due)}</span>}
+      {r.due && !r.done && <span className="sub" style={{ fontSize: 'var(--t-meta)', color: r.due < today ? 'var(--danger)' : undefined }}>{label(r.due)}</span>}
       <button className="ib" onClick={() => void patch({ reminders: profile.reminders.filter(x => x.id !== r.id) })} aria-label={`Delete “${r.text}”`}><Icon name="x" size={14} /></button>
     </div>
   );
@@ -59,7 +59,7 @@ export function YourDay() {
             {adding === 'reminder' && <input className="input" type="date" aria-label="Due date (optional)" min={today} value={due} onChange={e => setDue(e.target.value)} style={{ width: 'auto' }} />}
             <button className="btn pri" style={{ marginLeft: 'auto' }}>Add</button>
           </div>
-          {adding === 'reminder' && <p className="sub" style={{ fontSize: 13 }}>With a date and notifications on, you get a morning notification that day.</p>}
+          {adding === 'reminder' && <p className="sub" style={{ fontSize: 'var(--t-meta)' }}>With a date and notifications on, you get a morning notification that day.</p>}
         </form>
       )}
       {clear && !adding && <p className="calm">Your day is looking clear.</p>}
@@ -70,7 +70,7 @@ export function YourDay() {
           <h3 className="daygroup">Notes</h3>
           {notes.map(n => (
             <div key={n.id} className="li" style={{ alignItems: 'flex-start' }}>
-              <span className="grow" style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{n.text}<span className="sub" style={{ display: 'block', fontSize: 12 }}>{ago(new Date(n.at).toISOString())}</span></span>
+              <span className="grow" style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{n.text}<span className="sub" style={{ display: 'block', fontSize: 'var(--t-caption)' }}>{ago(new Date(n.at).toISOString())}</span></span>
               <button className="ib" onClick={() => void patch({ notes: profile.notes.filter(x => x.id !== n.id) })} aria-label="Delete note"><Icon name="x" size={14} /></button>
             </div>
           ))}

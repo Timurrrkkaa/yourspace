@@ -11,6 +11,9 @@ import { useNews } from '../context/NewsContext';
 import { usePosts } from '../context/PostsContext';
 import { PostModal } from '../components/PostModal';
 import { SkeletonCards } from '../components/Skeleton';
+import { State } from '../components/States';
+import { uniqueStories } from '../lib/dedupe';
+import { go } from '../lib/router';
 import { Explore } from '../components/Explore';
 import { forgetTaste, markSeen, personalisationOn, rankFeed, readTaste, setPersonalisation } from '../lib/rank';
 import { useToast } from '../context/ToastContext';
@@ -42,6 +45,7 @@ export function Feed() {
 ;
     // Friends is a simple timeline; "For you" is ranked by the rules in lib/rank.ts.
     let l = view === 'friends' ? [...base].sort((x, y) => (y.date ?? '').localeCompare(x.date ?? '')) : rankFeed(base, profile, readTaste(user?.uid ?? ''), cat === 'All');
+    l = uniqueStories(l);
     if (cat !== 'All') l = l.filter(i => i.cat === cat);
     const query = q.trim().toLowerCase();
     if (query) l = l.filter(i => `${i.title} ${i.cat} ${i.source}`.toLowerCase().includes(query));
@@ -99,15 +103,20 @@ export function Feed() {
           <input className="input" type="search" placeholder="Search the feed" aria-label="Search the feed" value={q} onChange={e => setQ(e.target.value)} />
         </div>
       </div>
-      <GlassTabs scroll label="Filter by category" value={cat} onChange={setCat} options={(['All', ...CATS] as const).map(c => [c, c !== 'All' && profile.interests.includes(c) ? `${c} ·` : c] as const)} />
+      <GlassTabs scroll label="Filter by category" value={cat} onChange={setCat} options={(['All', ...CATS.filter(c => profile.interests.includes(c)), ...CATS.filter(c => !profile.interests.includes(c))] as const).map(c => [c, c] as const)} />
       {posts.error && <p className="sub" role="alert" style={{ color: 'var(--danger)', marginTop: 10 }}>{posts.error === 'permission-denied' ? 'Community photos are blocked: publish the latest firestore.rules in Firebase (Firestore → Rules).' : 'Could not load the community photos.'}</p>}
       <div style={{ height: 14 }} />
       {list.length === 0 && news.status === 'loading' && view !== 'friends' && <SkeletonCards />}
       {lead === 1 && <div className="masonry lead">{card(list[0])}</div>}
       <Masonry items={shown} render={card} />
-      {list.length === 0
-        ? <div className="empty">{view === 'friends' ? 'No photos from your friends yet. Add friends in Social, and invite them to post!' : news.status === 'loading' ? 'Loading the latest stories…' : news.status === 'error' ? <>Could not load the news. <button className="btn sm" onClick={news.reload}>Try again</button></> : 'Nothing here. Try another category or search.'}</div>
-        : count + lead < list.length ? <div className="sentinel" ref={sentinel}>Loading more…</div> : <div className="empty"><h3>You are all caught up</h3><p className="sub" style={{ margin: '6px 0 16px' }}>New stories arrive throughout the day.</p><button className="btn" onClick={() => { setView('explore'); window.scrollTo({ top: 0 }); }}>Explore the community</button></div>}
+      {list.length === 0 ? (
+        news.status === 'loading' && view !== 'friends' ? null
+          : view === 'friends' ? <State icon="users" title="Nothing from your friends yet" text="Add friends in Social, and invite them to post."><button className="btn pri" onClick={() => go('social')}>Find friends</button></State>
+            : news.status === 'error' && !q ? <State error icon="ban" title="Could not load the news" text="Check your connection and try again."><button className="btn pri" onClick={news.reload}>Try again</button></State>
+              : <State icon="search" title="Nothing here" text="Try another topic or another search.">{(q || cat !== 'All') && <button className="btn" onClick={() => { setQ(''); setCat('All'); }}>Show everything</button>}</State>
+      ) : count + lead < list.length ? <div className="sentinel" ref={sentinel}>Loading more…</div> : (
+        <State icon="check" title="You are all caught up" text="New stories arrive throughout the day."><button className="btn" onClick={() => { setView('explore'); window.scrollTo({ top: 0 }); }}>Explore the community</button></State>
+      )}
       </>}
 
       {custom && (
@@ -120,8 +129,8 @@ export function Feed() {
               <span><b>Personalise my Feed</b><br /><span className="sub">Uses the topics you follow and what you open, like, save or hide.</span></span>
               <button className="sw2" aria-pressed={personal} aria-label="Personalise my Feed" onClick={() => { setPersonalisation(!personal); setPersonal(!personal); setVersion(v => v + 1); }} />
             </div>
-            <p className="sub" style={{ margin: '10px 0', fontSize: 13 }}>Fresh stories and your friends come first, things you have already seen move down, and about one card in six is from outside your usual topics. What you open and look at is remembered on this device only. Switch it off to see everything newest first.</p>
-            <button className="btn sm" onClick={() => { forgetTaste(user?.uid ?? ''); void patch({ catAdj: {} }); setVersion(v => v + 1); toast('The Feed forgot what it learned on this device'); }}>Reset what it learned</button>
+            <p className="sub" style={{ margin: '10px 0', fontSize: 'var(--t-meta)' }}>Fresh stories and your friends come first, things you have already seen move down, and about one card in six is from outside your usual topics. What you open and look at is remembered on this device only. Switch it off to see everything newest first.</p>
+            <button className="btn sm" onClick={() => { forgetTaste(user?.uid ?? ''); void patch({ catAdj: {} }); setVersion(v => v + 1); toast('The Feed forgot what it learned on this device', 'ok'); }}>Reset what it learned</button>
           </div>
           <div className={`card ${prefs.premium ? '' : 'lock'}`} style={{ marginTop: 18, padding: 16 }}>
             <div className="row between"><b><Icon name="crown" size={16} /> Mute keywords</b>{!prefs.premium && <span className="proto">Premium</span>}</div>

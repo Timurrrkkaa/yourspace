@@ -54,15 +54,15 @@ export function DailyDiscovery() {
     setDismissed(user.uid, true);
     setChange(c => c + 1);
     try { learn(user.uid, 'less', item); await notInterested(item); }
-    catch (e) { setDismissed(user.uid, false); setChange(c => c + 1); toast(errMsg(e, 'Could not save your choice.')); }
+    catch (e) { setDismissed(user.uid, false); setChange(c => c + 1); toast(errMsg(e, 'Could not save your choice.'), 'error'); }
   };
   const undo = async () => {
     if (!item) return;
     try {
       await undoNotInterested(item);
       if (before.current !== null) restoreTaste(user.uid, before.current);
-      setDismissed(user.uid, false); setChange(c => c + 1); toast('Restored');
-    } catch (e) { toast(errMsg(e, 'Could not undo.')); }
+      setDismissed(user.uid, false); setChange(c => c + 1); toast('Restored', 'ok');
+    } catch (e) { toast(errMsg(e, 'Could not undo.'), 'error'); }
   };
 
   return (
@@ -114,7 +114,7 @@ export function DailyDiscovery() {
             <button onClick={() => void dismiss()}><Icon name="ban" /> Not interested</button>
             {item.url && <button onClick={() => { setMenu(false); window.open(item.url, '_blank', 'noopener,noreferrer'); }}><Icon name="ext" /> View original source</button>}
           </div>
-          <p className="sub" style={{ marginTop: 12, fontSize: 13 }}>“Not interested” shows you less like this.</p>
+          <p className="sub" style={{ marginTop: 12, fontSize: 'var(--t-meta)' }}>“Not interested” shows you less like this.</p>
         </Modal>
       )}
       {ui.modals}

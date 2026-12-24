@@ -1,3 +1,4 @@
+import { State } from '../components/States';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { SwipeReply } from '../components/SwipeReply';
 import { errMsg } from '../lib/errors';
@@ -43,9 +44,9 @@ function ShareCard({ m }: { m: Message }) {
     <div className="card" style={{ padding: 0, overflow: 'hidden', maxWidth: 260 }}>
       {img && <img src={img} alt="" referrerPolicy="no-referrer" style={{ display: 'block', width: '100%', maxHeight: 180, objectFit: 'cover' }} />}
       <div style={{ padding: 10 }}>
-        <b style={{ fontSize: 14, display: 'block' }}>{s.title}</b>
-        <span className="sub" style={{ fontSize: 12 }}><Credit source={s.source} url={s.url} />{s.kind === 'post' ? ' · community photo' : ''}</span>
-        {open && !/Unsplash$|Pexels$/.test(s.source) && <div><a href={open} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13 }}>Open article ↗</a></div>}
+        <b style={{ fontSize: 'var(--t-small)', display: 'block' }}>{s.title}</b>
+        <span className="sub" style={{ fontSize: 'var(--t-caption)' }}><Credit source={s.source} url={s.url} />{s.kind === 'post' ? ' · community photo' : ''}</span>
+        {open && !/Unsplash$|Pexels$/.test(s.source) && <div><a href={open} target="_blank" rel="noopener noreferrer" style={{ fontSize: 'var(--t-meta)' }}>Open article ↗</a></div>}
       </div>
     </div>
   );
@@ -69,7 +70,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     if (!f.type.startsWith('image/')) { toast('Please choose an image.'); return; }
     setBusy(true);
     try { const id = await sendPhotoMessage(cur, f); void notifyPush(id); }
-    catch (e) { toast(e instanceof Error && e.message ? e.message : 'Photo not sent.'); }
+    catch (e) { toast(e instanceof Error && e.message ? e.message : 'Photo not sent.', 'error'); }
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   }
   // The conversation stays on its latest message unless the reader has scrolled up to older ones.
@@ -100,7 +101,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
       const r = await Promise.race([startRecording(), new Promise<never>((_, rej) => window.setTimeout(() => rej(new Error('timeout')), 10000))]);
       if (!wantRec.current) { r.cancel(); return; }
       setRec(x => (x ? { ...x, r } : x));
-    } catch (e) { wantRec.current = false; setRec(null); toast(e instanceof Error && e.message === 'timeout' ? 'The microphone did not start. Close the app, reopen it and try again.' : 'Microphone not available. Allow it in your browser settings.'); }
+    } catch (e) { wantRec.current = false; setRec(null); toast(e instanceof Error && e.message === 'timeout' ? 'The microphone did not start. Close the app, reopen it and try again.' : 'Microphone not available. Allow it in your browser settings.', 'error'); }
   }
   async function finishVoice(sendIt: boolean) {
     const cur0 = rec; if (!cur0) return;
@@ -110,7 +111,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     if (!sendIt) { cur0.r.cancel(); return; }
     setBusy(true);
     try { const { blob, seconds, info } = await cur0.r.stop(); if (!cur) return; const id = await sendVoiceMessage(cur, blob, seconds, info); void notifyPush(id); }
-    catch (e) { toast(e instanceof Error && e.message ? e.message : 'Voice message not sent.'); }
+    catch (e) { toast(e instanceof Error && e.message ? e.message : 'Voice message not sent.', 'error'); }
     finally { setBusy(false); }
   }
   const [reply, setReply] = useState<Message['replyTo'] | null>(null);
@@ -128,6 +129,24 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   useEffect(() => {
     document.body.classList.toggle('chat-open', open);
     return () => document.body.classList.remove('chat-open');
+  }, [open]);
+  // iPhone does not shrink the page when the keyboard opens: follow the part of the screen that is really visible.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!open || !vv) return;
+    const root = document.body;
+    const fit = () => {
+      if (vv.scale > 1.05) return; // pinch zoom is left alone
+      root.style.setProperty('--vvh', `${vv.height}px`);
+      root.style.setProperty('--vvt', `${vv.offsetTop}px`);
+      root.classList.toggle('kb', window.innerHeight - vv.height > 140);
+    };
+    fit();
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+    return () => {
+      vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit);
+      root.style.removeProperty('--vvh'); root.style.removeProperty('--vvt'); root.classList.remove('kb');
+    };
   }, [open]);
   // Tell the service worker which conversation is on screen (it lives in the URL hash), so no push is shown for it.
   useEffect(() => {
@@ -179,7 +198,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
       if (editing) { await editMessage(chatIdFor(selfId, cur), editing, t); setEditing(null); }
       else { await sendMessage(selfId, cur, t, undefined, reply ?? undefined); setReply(null); }
       setDraft('');
-    } catch (e) { toast(errMsg(e, 'Message not sent. Please try again.')); } finally { setBusy(false); }
+    } catch (e) { toast(errMsg(e, 'Message not sent. Please try again.'), 'error'); } finally { setBusy(false); }
   }
 
   const msgFor: Record<PushStatus, string> = {
@@ -192,11 +211,11 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const banner = ps && (
     <div className="card row between wrap chat-banner" style={{ padding: 14, marginBottom: 12 }}>
       <span style={{ opacity: ps === 'on' ? 0.7 : 1 }}>{msgFor[ps]}</span>
-      {ps === 'on' && <button className="btn sm" onClick={() => testPush().then(m => toast(m)).catch(() => toast('Test failed: could not reach the server.'))}>Send test</button>}
+      {ps === 'on' && <button className="btn sm" onClick={() => testPush().then(m => toast(m)).catch(() => toast('Test failed: could not reach the server.', 'error'))}>Send test</button>}
       {ps === 'off' && <button className="btn sm pri" onClick={turnOn}>Turn on notifications</button>}
     </div>
   );
-  if (!rows.length) return <>{banner}<div className="empty">No conversations yet. Open a profile in Friends or Discover and tap Message.</div></>;
+  if (!rows.length) return <>{banner}<State icon="msg" title="No conversations yet" text="Open a friend’s profile and tap Message." /></>;
 
   return (
     <div className={open ? 'chatwrap open' : 'chatwrap'}>
@@ -208,7 +227,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
           return (
             <button key={r.id} className={`cr ${r.id === cur ? 'on' : ''}`} onClick={() => { onSelect(r.id); setOpen(true); }}>
               <Avatar name={p?.name ?? '?'} hue={p?.hue ?? 265} photo={p?.photo ?? null} size={42} />
-              <span className="grow"><b>{p?.name ?? 'Member'}</b>{r.last && isUnread(r.last) && <i className="udot" aria-label="Unread" />}<br /><span className="sub" style={{ fontSize: 13, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.last ? (r.last.lastFrom === selfId ? 'You: ' : '') + r.last.lastMessage : 'Say hi'}</span></span>
+              <span className="grow"><b>{p?.name ?? 'Member'}</b>{r.last && isUnread(r.last) && <i className="udot" aria-label="Unread" />}<br /><span className="sub" style={{ fontSize: 'var(--t-meta)', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.last ? (r.last.lastFrom === selfId ? 'You: ' : '') + r.last.lastMessage : 'Say hi'}</span></span>
             </button>
           );
         })}
@@ -216,7 +235,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
       <div className="cp">
         <div className="row" style={{ padding: '12px 14px', borderBottom: '1px solid var(--line)' }}>
           <button className="ib back" aria-label="Back to conversations" onClick={() => setOpen(false)}><Icon name="back" /></button>
-          {curPerson && <><Avatar name={curPerson.name} hue={curPerson.hue} photo={curPerson.photo} size={36} /><span style={{ lineHeight: 1.25, minWidth: 0 }}><b>{curPerson.name}</b>{presence && <span className="sub" style={{ display: 'block', fontSize: 12 }}>{lastSeenText(presence, now)}</span>}</span></>}
+          {curPerson && <><Avatar name={curPerson.name} hue={curPerson.hue} photo={curPerson.photo} size={36} /><span style={{ lineHeight: 1.25, minWidth: 0 }}><b>{curPerson.name}</b>{presence && <span className="sub" style={{ display: 'block', fontSize: 'var(--t-caption)' }}>{lastSeenText(presence, now)}</span>}</span></>}
           <button className="ib" style={{ marginLeft: 'auto' }} aria-label="Search in this conversation" onClick={() => setFind(find === null ? '' : null)}><Icon name="search" size={18} /></button>
         </div>
         {find !== null && <div style={{ padding: '8px 14px' }}><input className="input" autoFocus type="search" placeholder="Search in this conversation…" aria-label="Search in this conversation" value={find} onChange={e => setFind(e.target.value)} /></div>}
@@ -239,17 +258,17 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
               <div className={`mrow ${mine ? 'me' : ''} ${joinUp ? 'jup' : ''} ${joinDown ? 'jdown' : ''}`}>
                 {m.replyTo && <div className="quote">{m.replyTo.text}</div>}
                 <div className={`bub ${m.share || m.img ? 'media' : ''} ${mine ? 'me' : ''}`} onClick={() => setSel(sel === m.id ? null : m.id)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') setSel(sel === m.id ? null : m.id); }}>
-                  {m.share ? <ShareCard m={m} /> : m.audio ? <audio controls preload="metadata" src={m.audio} onClick={e => e.stopPropagation()} style={{ maxWidth: '100%', height: 36 }} /> : m.img ? <img src={m.img} alt="Photo" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 12 }} /> : m.text}
+                  {m.share ? <ShareCard m={m} /> : m.audio ? <audio controls preload="metadata" src={m.audio} onClick={e => e.stopPropagation()} style={{ maxWidth: '100%', height: 36 }} /> : m.img ? <img src={m.img} alt="Photo" style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 'var(--r)' }} /> : m.text}
                 </div>
                 {(!joinDown || seen || m.edited) && <span className="seen">{[clock(m.createdAt), m.edited ? 'edited' : '', seen].filter(Boolean).join(' · ')}</span>}
                 {Object.keys(counts).length > 0 && <div className="rchips">{Object.entries(counts).map(([e, n]) => <span key={e} className={e === mineR ? 'on' : ''}>{e}{n > 1 ? ` ${n}` : ''}</span>)}</div>}
                 {sel === m.id && cur && (
                   <div className="mact">
-                    {REACTIONS.map(e => <button key={e} type="button" aria-label={`React ${e}`} className={e === mineR ? 'on' : ''} onClick={() => { void reactToMessage(chatIdFor(selfId, cur), m.id, selfId, e === mineR ? null : e).catch(() => toast('Reaction not saved.')); setSel(null); }}>{e}</button>)}
+                    {REACTIONS.map(e => <button key={e} type="button" aria-label={`React ${e}`} className={e === mineR ? 'on' : ''} onClick={() => { void reactToMessage(chatIdFor(selfId, cur), m.id, selfId, e === mineR ? null : e).catch(() => toast('Reaction not saved.', 'error')); setSel(null); }}>{e}</button>)}
                     <button type="button" className="rp" onClick={() => startReply(m, label)}>Reply</button>
                     {m.text && !m.share && !m.img && !m.audio && <button type="button" className="rp" onClick={() => { setFwd(m.text); setSel(null); }}>Forward</button>}
                     {mine && m.text && !m.share && !m.img && !m.audio && <button type="button" className="rp" onClick={() => { setEditing(m.id); setDraft(m.text); setSel(null); }}>Edit</button>}
-                    {mine && <button type="button" className="rp" onClick={() => { if (window.confirm('Delete this message for everyone?')) void deleteMessage(chatIdFor(selfId, cur), m.id, m.id === msgs[msgs.length - 1]?.id).catch(() => toast('Could not delete the message.')); setSel(null); }}>Delete</button>}
+                    {mine && <button type="button" className="rp" onClick={() => { if (window.confirm('Delete this message for everyone?')) void deleteMessage(chatIdFor(selfId, cur), m.id, m.id === msgs[msgs.length - 1]?.id).catch(() => toast('Could not delete the message.', 'error')); setSel(null); }}>Delete</button>}
                   </div>
                 )}
               </div>
@@ -273,7 +292,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
             <button type="button" className="ib" aria-label="Send a photo" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="image" size={20} /></button>
             {voiceSupported() && !draft && <button type="button" className="ib" aria-label="Record a voice message" disabled={busy} onClick={() => void beginVoice()}><Icon name="mic" size={20} /></button>}
             <input ref={inputRef} className="input" placeholder="Message…" autoComplete="off" maxLength={1000} aria-label="Message" value={draft} onChange={e => { setDraft(e.target.value); if (cur && e.target.value) pingTyping(chatIdFor(selfId, cur), selfId); }} />
-            <button className="btn pri" aria-label="Send" disabled={busy}><Icon name="send" size={18} /></button>
+            <button className="btn pri" aria-label="Send" disabled={busy || !draft.trim()}><Icon name="send" size={18} /></button>
           </form>
         )}
       </div>
@@ -281,7 +300,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
       <Modal top title="Forward to…" onClose={() => setFwd(null)}>
         <div style={{ display: 'grid', gap: 6, marginTop: 8, maxHeight: '55dvh', overflowY: 'auto' }}>
           {(profile?.friends ?? []).map(id => people[id]).filter(Boolean).map(p => (
-            <button key={p.id} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={async () => { try { await sendMessage(selfId, p.id, `↪ ${fwd}`.slice(0, 1000)); toast(`Sent to ${p.name}`); setFwd(null); } catch (e) { toast(errMsg(e, 'Could not forward the message.')); } }}>
+            <button key={p.id} className="uc" style={{ width: '100%', textAlign: 'left' }} onClick={async () => { try { await sendMessage(selfId, p.id, `↪ ${fwd}`.slice(0, 1000)); toast(`Sent to ${p.name}`, 'ok'); setFwd(null); } catch (e) { toast(errMsg(e, 'Could not forward the message.'), 'error'); } }}>
               <Avatar name={p.name} hue={p.hue} photo={p.photo} size={36} /><div className="grow"><b>{p.name}</b></div>
             </button>
           ))}

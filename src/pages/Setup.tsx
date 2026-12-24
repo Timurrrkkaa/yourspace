@@ -82,7 +82,7 @@ export function Setup() {
 
           {step === 2 && (
             <>
-              <h1 style={{ fontSize: 32, margin: '18px 0 6px' }}>Make it yours, {name}</h1>
+              <h1 style={{ fontSize: '2rem', margin: '18px 0 6px' }}>Make it yours, {name}</h1>
               <p className="sub">Choose a username and, if you like, a profile photo.</p>
               <div className="row wrap" style={{ margin: '18px 0 4px' }}>
                 <Avatar name={name} hue={hue} photo={photo} size={72} />
@@ -108,7 +108,7 @@ export function Setup() {
           {step === 3 && (
             <>
               <button type="button" className="btn sm ghost" onClick={() => { setStep(2); setError(''); }}><Icon name="back" size={16} /> Back</button>
-              <h1 style={{ fontSize: 32, margin: '18px 0 6px' }}>What are you into?</h1>
+              <h1 style={{ fontSize: '2rem', margin: '18px 0 6px' }}>What are you into?</h1>
               <p className="sub">Pick a few interests. They shape your Today and your Feed — you can change them any time.</p>
               <div className="chips" style={{ flexWrap: 'wrap', margin: '18px 0' }}>
                 {CATS.map(c => <button key={c} type="button" className="chip" aria-pressed={interests.includes(c)} onClick={() => toggle(c)}>{c}</button>)}

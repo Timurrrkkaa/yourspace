@@ -117,7 +117,7 @@ function Gate() {
       <div className="wl-main min-h-screen">
         <div className="wl-in">
           <Logo big />
-          <h1 style={{ fontSize: 28 }}>Firebase is not configured</h1>
+          <h1 style={{ fontSize: '1.75rem' }}>Firebase is not configured</h1>
           <p className="sub" style={{ marginTop: 8 }}>Copy <code>.env.example</code> to <code>.env</code>, fill in your Firebase web app config, then restart the dev server.</p>
         </div>
       </div>
