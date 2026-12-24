@@ -3,8 +3,8 @@ import { GlassTabs } from '../components/GlassTabs';
 import { useState } from 'react';
 import { HUES, tone } from '../lib/tones';
 import { deleteUser, EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup } from 'firebase/auth';
-import { arrayRemove, deleteDoc, doc } from 'firebase/firestore';
-import { auth, db } from '../lib/firebase';
+import { arrayRemove } from 'firebase/firestore';
+import { auth } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { useBoards } from '../context/BoardsContext';
 import { usePrefs } from '../context/PrefsContext';
@@ -18,12 +18,11 @@ import { CATS } from '../data/feed';
 import { usePosts } from '../context/PostsContext';
 import { ModerationPanel } from '../components/ModerationPanel';
 import { isAdmin } from '../lib/admin';
-import { deletePost, deleteUserLeftovers, deleteUserPosts } from '../lib/posts';
+import { deletePost, eraseMyData } from '../lib/posts';
 import { CITIES, cityName } from '../lib/weather';
 import { CityPicker } from '../components/CityPicker';
 import { readImage } from '../lib/image';
 import { approveAvatar } from '../lib/photo';
-import { deleteUserBoards } from '../lib/boards';
 import { authMessage } from '../lib/authErrors';
 import { go, useRoute } from '../lib/router';
 import { usePeople } from './Social';
@@ -31,7 +30,7 @@ import { SavedItems } from '../components/SavedItems';
 import { State, SkeletonRows } from '../components/States';
 import { errMsg } from '../lib/errors';
 import type { Category } from '../types';
-import { t, tn } from '../lib/i18n';
+import { t, tn, tx } from '../lib/i18n';
 
 
 function EditProfile({ onClose }: { onClose: () => void }) {
@@ -105,13 +104,10 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
     try {
       if (usesPassword) await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email!, pw));
       else await reauthenticateWithPopup(user, new GoogleAuthProvider());
-      await deleteUserBoards(user.uid);
-      await deleteUserPosts(user.uid);
-      await deleteUserLeftovers(user.uid);
-      await deleteDoc(doc(db, 'usernames', profile.username));
-      await deleteDoc(doc(db, 'users', user.uid));
+      await user.getIdToken(true); // the server checks that this confirmation is recent
+      await eraseMyData();
       await deleteUser(auth.currentUser!);
-    } catch (e) { setError(authMessage(e)); setBusy(false); }
+    } catch (e) { setError((e as { code?: string }).code ? authMessage(e) : tx((e as Error).message)); setBusy(false); }
   }
 
   return (

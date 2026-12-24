@@ -81,7 +81,7 @@ export function LegalFr({ kind, contact }: { kind: 'terms' | 'privacy' | 'rules'
       <h2>Stockage sur votre appareil</h2>
       <p>YourSpace utilise le stockage local du navigateur pour vos réglages, les actualités récentes et, si la personnalisation du fil est activée, ce que vous ouvrez et regardez dans le fil (pour le classer ; vous pouvez la désactiver ou la réinitialiser dans Fil → Personnaliser). Il utilise aussi un service worker pour les notifications. Nous n’utilisons pas de cookies publicitaires ni de suivi.</p>
       <h2>Durée de conservation</h2>
-      <p>Jusqu’à ce que vous supprimiez les données ou votre compte. La suppression du compte efface profil, tableaux et photos. Les messages envoyés peuvent rester visibles par l’autre personne tant que la conversation n’est pas nettoyée.</p>
+      <p>Jusqu’à ce que vous supprimiez les données ou votre compte. La suppression du compte efface le profil, les tableaux, les photos, les commentaires, les « j’aime » et les messages que vous avez envoyés. Les signalements faits par d’autres à votre sujet peuvent être conservés par sécurité.</p>
       <h2>Vos droits</h2>
       <p>Vous pouvez accéder à vos données, les corriger, les exporter et les supprimer, vous opposer à certains traitements et retirer votre consentement. L’essentiel se fait dans Profil → Modifier et Réglages. Pour le reste, écrivez à {contact}. Vous pouvez aussi saisir la CNIL (cnil.fr) ou votre autorité locale de protection des données.</p>
       <h2>Sécurité</h2>

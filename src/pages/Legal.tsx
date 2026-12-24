@@ -76,7 +76,7 @@ function Privacy() {
       <p>YourSpace uses your browser’s local storage for your settings, recent news items and, if Feed personalisation is on, what you open and look at in the Feed (to rank it; you can switch this off or reset it in Feed → Customize). It also uses a service worker for notifications. We do not use advertising or tracking cookies.</p>
 
       <h2>How long we keep data</h2>
-      <p>Until you delete it or your account. Deleting your account removes your profile, boards and photos. Messages you sent may remain visible to the other person in their conversation until the conversation is cleaned up.</p>
+      <p>Until you delete it or your account. Deleting your account removes your profile, boards, photos, comments, likes and the messages you sent. Reports other people made about you may be kept for safety.</p>
 
       <h2>Your rights</h2>
       <p>You can access, correct, export and delete your data, object to some processing and withdraw consent. Most of this is available in Profile → Edit and Settings. For anything else, write to {contact}. You can also complain to the CNIL (cnil.fr) or your local data protection authority.</p>

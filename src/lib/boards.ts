@@ -61,12 +61,6 @@ export async function deleteBoardDoc(id: string) {
   await deleteDoc(doc(db, 'boards', id));
 }
 
-/** Delete every board (and pins) owned by a user — used by "Delete account". */
-export async function deleteUserBoards(uid: string) {
-  const snap = await getDocs(query(collection(db, 'boards'), where('ownerId', '==', uid)));
-  for (const b of snap.docs) await deleteBoardDoc(b.id);
-}
-
 export async function saveItemToBoard(boardId: string, item: FeedItem) {
   const pinRef = doc(pinsOf(boardId));
   const batch = writeBatch(db);

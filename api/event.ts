@@ -1,4 +1,6 @@
-// In-app notifications (bell). Only this server writes them, and only for events it can verify itself.
+// Three jobs, in one file because the free Vercel plan allows 12 server functions:
+// in-app notifications (only this server writes them, for events it can verify), erasing an account,
+// and the moderator's backup.
 
 import { createSign } from 'node:crypto';
 
@@ -38,7 +40,7 @@ async function accessToken(): Promise<string> {
   return cached.token;
 }
 
-type FsValue = { stringValue?: string; integerValue?: string; doubleValue?: number; nullValue?: null; arrayValue?: { values?: FsValue[] } };
+type FsValue = { stringValue?: string; integerValue?: string; doubleValue?: number; nullValue?: null; arrayValue?: { values?: FsValue[] }; mapValue?: { fields?: Record<string, FsValue> } };
 type FsDoc = { name?: string; fields?: Record<string, FsValue> };
 const docsUrl = () => `https://firestore.googleapis.com/v1/projects/${serviceAccount().projectId}/databases/(default)/documents`;
 const str = (v?: FsValue) => v?.stringValue ?? '';
@@ -67,6 +69,161 @@ async function verifyToken(token: string): Promise<{ uid: string; verified: bool
 
 const strs = (v?: FsValue) => (v?.arrayValue?.values ?? []).map(x => x.stringValue ?? '');
 
+// ---- Delete account: everything a person left anywhere. Safe to run again if it stops half-way. ----
+const TIME_BUDGET = 45_000;
+export const config = { maxDuration: 60 };
+
+const root = () => `projects/${serviceAccount().projectId}/databases/(default)/documents`;
+const full = (path: string) => `${root()}/${path}`;
+const idOf = (d: FsDoc) => String(d.name).split('/').pop() ?? '';
+const relative = (d: FsDoc) => String(d.name).slice(root().length + 1);
+type Write = Record<string, unknown>;
+
+async function commit(writes: Write[]) {
+  for (let i = 0; i < writes.length; i += 300) {
+    const r = await fs('POST', ':commit', { writes: writes.slice(i, i + 300) });
+    if (!r.ok) throw new Error(`firestore-commit-${r.status}`);
+  }
+}
+const remove = (paths: string[]) => commit(paths.map(p => ({ delete: full(p) })));
+const dropFromArrays = (path: string, fields: string[], uid: string): Write => ({
+  transform: { document: full(path), fieldTransforms: fields.map(fieldPath => ({ fieldPath, removeAllFromArray: { values: [{ stringValue: uid }] } })) },
+});
+
+/** Every document of a collection, asking only for the fields that are needed (photos and audio stay on the server). */
+async function list(path: string, fields: string[]): Promise<FsDoc[]> {
+  const out: FsDoc[] = [];
+  const mask = (fields.length ? fields : ['__name__']).map(f => `mask.fieldPaths=${f}`).join('&');
+  let page = '';
+  do {
+    const r = await fs('GET', `/${path}?pageSize=300&${mask}${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`);
+    if (!r.ok) throw new Error(`firestore-list-${r.status}`);
+    const j = (await r.json()) as { documents?: FsDoc[]; nextPageToken?: string };
+    out.push(...(j.documents ?? []));
+    page = j.nextPageToken ?? '';
+  } while (page);
+  return out;
+}
+
+async function where(parent: string, collectionId: string, field: string, value: string, op = 'EQUAL'): Promise<FsDoc[]> {
+  const r = await fs('POST', `${parent ? `/${parent}` : ''}:runQuery`, { structuredQuery: {
+    from: [{ collectionId }], select: { fields: [{ fieldPath: '__name__' }] },
+    where: { fieldFilter: { field: { fieldPath: field }, op, value: { stringValue: value } } },
+  } });
+  if (!r.ok) throw new Error(`firestore-query-${r.status}`);
+  return ((await r.json()) as { document?: FsDoc }[]).flatMap(x => (x.document ? [x.document] : []));
+}
+
+/** True when everything is gone; false when time ran out and the app should call again. */
+async function eraseAccount(uid: string, deadline: number): Promise<boolean> {
+  const late = () => Date.now() > deadline;
+  const key = `\`${uid}\``;
+
+  // Conversations: their messages, voice notes and photos, quotes of them, reactions and read marks.
+  for (const chat of await where('', 'chats', 'members', uid, 'ARRAY_CONTAINS')) {
+    if (late()) return false;
+    const path = relative(chat);
+    const writes: Write[] = [];
+    for (const m of await list(`${path}/messages`, ['from', 'replyTo', 'reactions'])) {
+      const f = m.fields ?? {};
+      if (str(f.from) === uid) { writes.push({ delete: m.name }); continue; }
+      const gone = [
+        ...(str(f.replyTo?.mapValue?.fields?.from) === uid ? ['replyTo'] : []),
+        ...(f.reactions?.mapValue?.fields?.[uid] ? [`reactions.${key}`] : []),
+      ];
+      if (gone.length) writes.push({ update: { name: m.name, fields: {} }, updateMask: { fieldPaths: gone } });
+    }
+    const info = await getDoc(path);
+    const mine = str(info?.fields?.lastFrom) === uid;
+    writes.push({
+      update: { name: chat.name, fields: mine ? { lastMessage: { stringValue: '' } } : {} },
+      updateMask: { fieldPaths: [`reads.${key}`, `typing.${key}`, ...(mine ? ['lastMessage'] : [])] },
+    });
+    await commit(writes);
+  }
+
+  // Shared photos (with their likes and comments), then likes and comments left on other people's photos.
+  for (const post of await list('posts', ['authorId'])) {
+    if (late()) return false;
+    const path = relative(post), id = idOf(post);
+    if (str(post.fields?.authorId) === uid) {
+      const below = [...await list(`${path}/likes`, []), ...await list(`${path}/comments`, [])].map(relative);
+      await remove([...below, `postReports/${id}`, `reviews/${id}`, path]);
+    } else {
+      const gone = (await where(path, 'comments', 'authorId', uid)).map(relative);
+      if (await getDoc(`${path}/likes/${uid}`)) gone.push(`${path}/likes/${uid}`);
+      await remove(gone);
+    }
+  }
+  await remove((await where('', 'reviews', 'authorId', uid)).map(relative));
+
+  // Boards: their own disappear; on other people's, they leave and their comments go.
+  for (const board of await list('boards', ['ownerId', 'collaborators'])) {
+    if (late()) return false;
+    const path = relative(board);
+    const own = str(board.fields?.ownerId) === uid;
+    const gone: string[] = [];
+    for (const pin of await list(`${path}/pins`, [])) {
+      const comments = own ? await list(`${relative(pin)}/comments`, []) : await where(relative(pin), 'comments', 'authorId', uid);
+      gone.push(...comments.map(relative), ...(own ? [relative(pin)] : []));
+    }
+    await remove(own ? [...gone, path] : gone);
+    if (!own && strs(board.fields?.collaborators).includes(uid)) await commit([dropFromArrays(path, ['collaborators'], uid)]);
+  }
+
+  // Other people: friend and block lists, and the notifications this person caused.
+  for (const person of await list('users', ['friends', 'blocked'])) {
+    if (late()) return false;
+    const other = idOf(person);
+    if (other === uid) continue;
+    if (strs(person.fields?.friends).includes(uid) || strs(person.fields?.blocked).includes(uid)) await commit([dropFromArrays(`users/${other}`, ['friends', 'blocked'], uid)]);
+    await remove((await where(`notifs/${other}`, 'items', 'fromId', uid)).map(relative));
+  }
+
+  // Their own records, the profile last so that an interrupted run can be started again.
+  const me = await getDoc(`users/${uid}`);
+  const username = str(me?.fields?.username);
+  const name = username ? await getDoc(`usernames/${username}`) : null;
+  await remove([
+    ...(await list(`notifs/${uid}/items`, [])).map(relative),
+    ...(await where('', 'userReports', 'by', uid)).map(relative),
+    ...(str(name?.fields?.uid) === uid ? [`usernames/${username}`] : []),
+    `pushSubs/${uid}`, `presence/${uid}`, `lastSeen/${uid}`, `avatars/${uid}`,
+    `photoLimits/${uid}`, `photoLimits/v_${uid}`, `commentLimits/${uid}`, `users/${uid}`,
+  ]);
+  return true;
+}
+
+// ---- Backup, for the moderator only: profiles, usernames, boards, their items and shared photos. Never messages. ----
+type Cursor = { step: number; page: string; boards: string[] };
+const STEPS = ['users', 'usernames', 'posts', 'boards'];
+
+/** One small slice at a time (a server answer is limited in size and documents may carry pictures). */
+async function backupSlice(c: Cursor): Promise<{ docs: { path: string; fields: unknown }[]; next: Cursor | null }> {
+  const pins = c.step >= STEPS.length;
+  if (pins && !c.boards.length) return { docs: [], next: null };
+  const path = pins ? `boards/${c.boards[0]}/pins` : STEPS[c.step];
+  const r = await fs('GET', `/${path}?pageSize=4${c.page ? `&pageToken=${encodeURIComponent(c.page)}` : ''}`);
+  if (!r.ok) throw new Error(`firestore-list-${r.status}`);
+  const j = (await r.json()) as { documents?: FsDoc[]; nextPageToken?: string };
+  const found = j.documents ?? [];
+  const boards = path === 'boards' ? [...c.boards, ...found.map(idOf)] : c.boards;
+  const next = j.nextPageToken ? { ...c, page: j.nextPageToken, boards }
+    : pins ? { ...c, page: '', boards: boards.slice(1) }
+    : { step: c.step + 1, page: '', boards };
+  return { docs: found.map(d => ({ path: relative(d), fields: d.fields ?? {} })), next };
+}
+
+const isModerator = (uid: string) => (process.env.ADMIN_UIDS ?? '').split(',').map(s => s.trim()).includes(uid);
+
+/** Erasing needs a password or Google confirmation made in the last few minutes. */
+function signedInRecently(token: string) {
+  try {
+    const at = Number((JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString()) as { auth_time?: number }).auth_time);
+    return Date.now() / 1000 - at < 600;
+  } catch { return false; }
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') { res.status(405).end(); return; }
@@ -75,6 +232,31 @@ export default async function handler(req: any, res: any) {
   const type = String(req.body?.type ?? '');
   const to = String(req.body?.to ?? '');
   const ref = String(req.body?.ref ?? '');
+  if (type === 'backup') {
+    try {
+      const who = token ? await verifyToken(token) : null;
+      if (!who || !isModerator(who.uid)) { res.status(403).json({ error: 'Moderators only.' }); return; }
+      const c = (req.body?.cursor ?? {}) as Partial<Cursor>;
+      const boards = Array.isArray(c.boards) ? c.boards.filter(id => /^[A-Za-z0-9_-]{1,60}$/.test(id)) : [];
+      res.status(200).json(await backupSlice({ step: Number(c.step) || 0, page: String(c.page ?? ''), boards }));
+    } catch (e) {
+      console.error('backup failed', e instanceof Error ? e.message : '');
+      res.status(500).json({ error: 'Could not make the backup.' });
+    }
+    return;
+  }
+  if (type === 'erase') {
+    try {
+      // The token is checked with Google first; only then is its sign-in time trusted.
+      const who = token ? await verifyToken(token) : null;
+      if (!who || !signedInRecently(token)) { res.status(401).json({ error: 'Please sign in again.' }); return; }
+      res.status(200).json({ done: await eraseAccount(who.uid, Date.now() + TIME_BUDGET) });
+    } catch (e) {
+      console.error('erase failed', e instanceof Error ? e.message : '');
+      res.status(500).json({ error: 'Could not delete the account. Try again.' });
+    }
+    return;
+  }
   if (!token || !['friend', 'invite', 'like'].includes(type) || !/^[A-Za-z0-9]{10,60}$/.test(to) || (type !== 'friend' && !/^[A-Za-z0-9_-]{6,60}$/.test(ref))) { res.status(400).json({ error: 'Bad request.' }); return; }
   try {
     const who = await verifyToken(token);

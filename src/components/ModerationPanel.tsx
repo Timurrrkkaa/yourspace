@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { listReviews, reviewAction, type ReviewItem } from '../lib/posts';
-import { t } from '../lib/i18n';
+import { downloadBackup, listReviews, reviewAction, type ReviewItem } from '../lib/posts';
+import { t, tx } from '../lib/i18n';
 
 /** Moderators only: doubtful photos waiting for a decision, and photos hidden after reports. */
 export function ModerationPanel() {
@@ -37,6 +37,8 @@ export function ModerationPanel() {
           </div>
         </div>
       ))}
+      <p className="sub" style={{ margin: '16px 0 8px' }}>{t('Backup: profiles, boards and shared photos, without private messages. Keep the file to yourself.')}</p>
+      <button className="btn sm" disabled={busy === 'backup'} onClick={async () => { setBusy('backup'); setError(''); try { await downloadBackup(); } catch (e) { setError(tx(e instanceof Error ? e.message : 'Action failed.')); } finally { setBusy(''); } }}>{busy === 'backup' ? t('Preparing…') : t('Download a backup')}</button>
     </div>
   );
 }

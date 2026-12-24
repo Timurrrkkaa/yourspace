@@ -1,4 +1,4 @@
-import { collection, deleteDoc, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
+import { deleteDoc, doc } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { t } from './i18n';
 
@@ -22,22 +22,30 @@ export const reviewAction = (action: 'approve' | 'reject', id: string) => call('
 export const adminRemovePost = (postId: string) => call('/api/review', { action: 'remove', postId });
 export const deletePost = (postId: string) => deleteDoc(doc(db, 'posts', postId));
 
-export async function deleteUserPosts(uid: string) {
-  const snap = await getDocs(query(collection(db, 'posts'), where('authorId', '==', uid)));
-  for (const d of snap.docs) await deleteDoc(d.ref);
+/** Has the server erase everything this person left (see api/event.ts). A large account takes several calls. */
+export async function eraseMyData() {
+  for (let i = 0; i < 20; i++) {
+    const d = (await call('/api/event', { type: 'erase' })) as { done?: boolean };
+    if (d.done) return;
+  }
+  throw new Error('Could not delete the account. Try again.');
 }
 
-/** Everything that belongs to a user outside their profile, boards and photos: push data, presence and their messages. */
-export async function deleteUserLeftovers(uid: string) {
-  await Promise.allSettled([deleteDoc(doc(db, 'pushSubs', uid)), deleteDoc(doc(db, 'presence', uid)), deleteDoc(doc(db, 'lastSeen', uid))]);
-  try {
-    const chats = await getDocs(query(collection(db, 'chats'), where('members', 'array-contains', uid)));
-    for (const c of chats.docs) {
-      const mine = await getDocs(query(collection(db, 'chats', c.id, 'messages'), where('from', '==', uid)));
-      await Promise.allSettled(mine.docs.map(m => deleteDoc(m.ref)));
-      if (c.get('lastFrom') === uid) await updateDoc(c.ref, { lastMessage: '' }).catch(() => {});
-    }
-  } catch { /* best effort: do not block account deletion */ }
+/** Moderator only: downloads a copy of the data (without private messages) as a file. */
+export async function downloadBackup() {
+  const docs: unknown[] = [];
+  let cursor: unknown = {};
+  for (let i = 0; cursor && i < 2000; i++) {
+    const d = (await call('/api/event', { type: 'backup', cursor })) as unknown as { docs: unknown[]; next: unknown };
+    docs.push(...d.docs);
+    cursor = d.next;
+  }
+  if (cursor) throw new Error('Could not make the backup.');
+  const day = new Date().toISOString().slice(0, 10);
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ day, docs })], { type: 'application/json' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = `yourspace-backup-${day}.json`; a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** Tells another person about something you did (friend added, board invite, like). Best effort, never blocks. */

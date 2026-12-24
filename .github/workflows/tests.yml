@@ -1,0 +1,25 @@
+# Runs on GitHub at each change: checks the app builds, then tries the database rules and the account
+# deletion against a local copy of Firestore with made-up data. No secret, nothing touches the real database.
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run build
+      - run: npm install
+        working-directory: tests/rules
+      - run: npx firebase --config ../../firebase.json emulators:exec --only firestore --project demo-yourspace "npm test"
+        working-directory: tests/rules

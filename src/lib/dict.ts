@@ -776,7 +776,13 @@ export const DICT: Record<string, [string, string]> = {
 
   '(contact address not configured yet)': ['(adresse de contact pas encore configurée)', '(контактный адрес пока не указан)'],
 
+  'Could not delete the account. Try again.': ['Impossible de supprimer le compte. Réessaie.', 'Не удалось удалить аккаунт. Попробуй ещё раз.'],
+
   // Moderation
+  'Could not make the backup.': ['Impossible de créer la sauvegarde.', 'Не удалось сделать резервную копию.'],
+  'Backup: profiles, boards and shared photos, without private messages. Keep the file to yourself.': ['Sauvegarde : profils, tableaux et photos partagées, sans les messages privés. Garde ce fichier pour toi.', 'Резервная копия: профили, доски и опубликованные фото, без личных сообщений. Никому не передавай этот файл.'],
+  'Preparing…': ['Préparation…', 'Готовим…'],
+  'Download a backup': ['Télécharger une sauvegarde', 'Скачать резервную копию'],
   'Could not load.': ['Chargement impossible.', 'Не удалось загрузить.'],
   'Action failed.': ['L’action a échoué.', 'Действие не удалось.'],
   'Moderation': ['Modération', 'Модерация'],
