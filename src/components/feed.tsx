@@ -115,7 +115,7 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
   const [full, setFull] = useState('');
   const report = async () => {
     try { await reportPost(postIdOf(item.id)); await hideItem(item.id); toast(t("Thanks, the photo was reported and hidden for you.")); onClose(); }
-    catch (e) { toast(e instanceof Error ? e.message : t("Could not report."), 'error'); }
+    catch (e) { toast(errMsg(e, 'Could not report.'), 'error'); }
   };
   const liked = !!profile?.liked.includes(item.id);
   const saved = boards.some(b => b.savedSrc.includes(item.id));

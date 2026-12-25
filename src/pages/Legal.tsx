@@ -32,7 +32,7 @@ function Terms() {
       <p>YourSpace is provided “as is”. We try to keep it running but cannot promise it will always be available or error-free. To the extent the law allows, we are not liable for indirect losses, or for content posted by members. Nothing here limits rights you have under mandatory consumer law.</p>
 
       <h2>7. Ending your account</h2>
-      <p>You can delete your account at any time in Profile → Settings → Delete account. Your profile, boards, photos and chats you created are then deleted.</p>
+      <p>You can delete your account at any time in Profile → Settings → Delete account. Your profile, boards, photos, comments, likes and the messages you sent are then deleted. Messages other people sent you stay in their app.</p>
 
       <h2>8. Changes and contact</h2>
       <p>We may update these terms and will show the new date above. Continuing to use YourSpace after a change means you accept it. Questions: {contact}.</p>
@@ -107,7 +107,7 @@ function Rules() {
       <h2>How we check</h2>
       <p>Photos and captions go through an automatic safety check before they appear. Clear violations are refused. Doubtful posts are not published until a person reviews them. Messages are private and are not scanned.</p>
       <h2>Report and block</h2>
-      <p>Use <b>Report</b> on a photo (⋯ menu or photo page) or on a profile, and <b>Block</b> on a profile. A photo reported by 3 different people is hidden automatically and reviewed by a moderator.</p>
+      <p>Use <b>Report</b> on a photo (⋯ menu or photo page) or on a profile, and <b>Block</b> on a profile. A photo reported by 3 different people is hidden automatically and reviewed by a moderator; once restored, it is not hidden automatically again. The author is told when a photo is hidden, restored or removed.</p>
       <h2>What happens if you break the rules</h2>
       <p>We remove the content. For serious or repeated breaches we suspend or delete the account. Illegal content may be reported to the authorities. You can contact us at any time (see the Terms of Use).</p>
     </>

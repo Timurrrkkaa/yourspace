@@ -38,7 +38,7 @@ async function accessToken(): Promise<string> {
   return cached.token;
 }
 
-type FsValue = { stringValue?: string; integerValue?: string; doubleValue?: number; nullValue?: null; arrayValue?: { values?: FsValue[] } };
+type FsValue = { stringValue?: string; integerValue?: string; doubleValue?: number; nullValue?: null; booleanValue?: boolean; arrayValue?: { values?: FsValue[] } };
 type FsDoc = { name?: string; fields?: Record<string, FsValue> };
 const docsUrl = () => `https://firestore.googleapis.com/v1/projects/${serviceAccount().projectId}/databases/(default)/documents`;
 const str = (v?: FsValue) => v?.stringValue ?? '';
@@ -68,6 +68,28 @@ const admins = () => (process.env.ADMIN_UIDS ?? '').split(',').map(s => s.trim()
 const id = (v: unknown) => (/^[A-Za-z0-9]{10,40}$/.test(String(v)) ? String(v) : '');
 const del = (path: string) => fs('DELETE', path);
 
+/** Who did what, and when (server only): kept to answer complaints. */
+async function record(by: string, action: string, postId: string, authorId: string) {
+  const w = await fs('POST', '/modlog', { fields: {
+    by: { stringValue: by }, action: { stringValue: action }, postId: { stringValue: postId }, authorId: { stringValue: authorId }, at: { integerValue: String(Date.now()) },
+  } });
+  if (!w.ok) console.error('modlog failed', w.status);
+}
+
+/** Tells the author what happened to their photo and why, in their notifications. Never blocks the action itself. */
+async function tellAuthor(authorId: string, kind: string, postId: string, text: string) {
+  if (!authorId) return;
+  const contact = (process.env.VITE_CONTACT_EMAIL ?? '').trim();
+  const full = contact && kind !== 'restored' ? `${text} To contest this, write to ${contact}.` : text;
+  try {
+    await fs('PATCH', `/notifs/${authorId}/items/${kind}_${postId}`, { fields: {
+      type: { stringValue: 'moderation' }, text: { stringValue: full }, link: { stringValue: 'feed' },
+      at: { integerValue: String(Date.now()) }, read: { booleanValue: false },
+    } });
+  } catch (e) { console.error('tell author', e instanceof Error ? e.message : ''); }
+}
+
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') { res.status(405).end(); return; }
@@ -92,7 +114,13 @@ export default async function handler(req: any, res: any) {
 
     if (action === 'remove') { // delete any post (and its reports / review copy)
       const pid = id(req.body?.postId); if (!pid) { res.status(400).json({ error: 'Bad request' }); return; }
+      const found = await getDoc(`posts/${pid}`);
+      const author = str(found?.fields?.authorId);
       await Promise.all([del(`/posts/${pid}`), del(`/postReports/${pid}`), del(`/reviews/${pid}`)]);
+      if (found) {
+        await record(who.uid, 'remove', pid, author);
+        if (author !== who.uid) await tellAuthor(author, 'removed', pid, 'Your photo was removed by a moderator because it breaks the Community rules.');
+      }
       res.status(200).json({ ok: true }); return;
     }
 
@@ -105,7 +133,7 @@ export default async function handler(req: any, res: any) {
 
     if (action === 'approve') {
       const w = kind === 'reported'
-        ? await fs('PATCH', `/posts/${rid}`, { fields: { ...post, status: { stringValue: 'approved' }, reportCount: { integerValue: '0' } } })
+        ? await fs('PATCH', `/posts/${rid}`, { fields: { ...post, status: { stringValue: 'approved' }, reportCount: { integerValue: '0' }, cleared: { booleanValue: true } } })
         : await fs('POST', '/posts', { fields: { ...post, status: { stringValue: 'approved' }, reportCount: { integerValue: '0' }, createdAt: { integerValue: String(Date.now()) } } });
       if (!w.ok) throw new Error(`firestore-approve-${w.status}`);
       if (kind === 'reported') await del(`/postReports/${rid}`);
@@ -113,6 +141,10 @@ export default async function handler(req: any, res: any) {
       await Promise.all([del(`/posts/${rid}`), del(`/postReports/${rid}`)]);
     }
     await del(`/reviews/${rid}`);
+    const author = str(rv.fields.authorId);
+    await record(who.uid, `${action} ${kind}`, rid, author);
+    if (action === 'approve') await tellAuthor(author, 'restored', rid, kind === 'reported' ? 'Your photo was restored by a moderator.' : 'Your photo was approved and published.');
+    else await tellAuthor(author, 'removed', rid, kind === 'reported' ? 'Your photo was removed by a moderator because it breaks the Community rules.' : 'Your photo was not published: a moderator found that it breaks the Community rules.');
     res.status(200).json({ ok: true });
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';

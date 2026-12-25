@@ -22,7 +22,7 @@ export function LegalFr({ kind, contact }: { kind: 'terms' | 'privacy' | 'rules'
       <h2>6. Disponibilité et responsabilité</h2>
       <p>YourSpace est fourni « en l’état ». Nous essayons de le maintenir en service, sans pouvoir garantir qu’il sera toujours disponible ou exempt d’erreurs. Dans les limites permises par la loi, nous ne sommes pas responsables des pertes indirectes ni des contenus publiés par les membres. Rien ici ne limite les droits que vous accorde la législation impérative sur la consommation.</p>
       <h2>7. Fermer votre compte</h2>
-      <p>Vous pouvez supprimer votre compte à tout moment dans Profil → Réglages → Supprimer le compte. Votre profil, vos tableaux, vos photos et les discussions que vous avez créées sont alors supprimés.</p>
+      <p>Vous pouvez supprimer votre compte à tout moment dans Profil → Réglages → Supprimer le compte. Votre profil, vos tableaux, vos photos, vos commentaires, vos « j’aime » et les messages que vous avez envoyés sont alors supprimés. Les messages que d’autres vous ont envoyés restent chez eux.</p>
       <h2>8. Modifications et contact</h2>
       <p>Nous pouvons mettre à jour ces conditions et afficherons la nouvelle date ci-dessus. Continuer à utiliser YourSpace après un changement vaut acceptation. Questions : {contact}.</p>
       <p className="sub" style={{ marginTop: 18 }}>Ce texte est un modèle et ne constitue pas un conseil juridique. Faites-le relire avant un lancement public.</p>
@@ -46,7 +46,7 @@ export function LegalFr({ kind, contact }: { kind: 'terms' | 'privacy' | 'rules'
       <h2>Comment nous vérifions</h2>
       <p>Les photos et légendes passent par un contrôle de sécurité automatique avant d’apparaître. Les infractions claires sont refusées. Les publications douteuses ne sont publiées qu’après examen par une personne. Les messages sont privés et ne sont pas analysés.</p>
       <h2>Signaler et bloquer</h2>
-      <p>Utilisez <b>Signaler</b> sur une photo (menu ⋯ ou page de la photo) ou sur un profil, et <b>Bloquer</b> sur un profil. Une photo signalée par 3 personnes différentes est masquée automatiquement et examinée par un modérateur.</p>
+      <p>Utilisez <b>Signaler</b> sur une photo (menu ⋯ ou page de la photo) ou sur un profil, et <b>Bloquer</b> sur un profil. Une photo signalée par 3 personnes différentes est masquée automatiquement et examinée par un modérateur ; une fois rétablie, elle n’est plus masquée automatiquement. L’auteur est prévenu quand une photo est masquée, rétablie ou retirée.</p>
       <h2>Si vous enfreignez les règles</h2>
       <p>Nous retirons le contenu. En cas de manquement grave ou répété, nous suspendons ou supprimons le compte. Les contenus illégaux peuvent être signalés aux autorités. Vous pouvez nous contacter à tout moment (voir les Conditions d’utilisation).</p>
     </>

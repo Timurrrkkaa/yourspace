@@ -38,7 +38,7 @@ async function accessToken(): Promise<string> {
   return cached.token;
 }
 
-type FsValue = { stringValue?: string; integerValue?: string; doubleValue?: number; nullValue?: null; arrayValue?: { values?: FsValue[] } };
+type FsValue = { stringValue?: string; integerValue?: string; doubleValue?: number; nullValue?: null; booleanValue?: boolean; arrayValue?: { values?: FsValue[] } };
 type FsDoc = { name?: string; fields?: Record<string, FsValue> };
 const docsUrl = () => `https://firestore.googleapis.com/v1/projects/${serviceAccount().projectId}/databases/(default)/documents`;
 const str = (v?: FsValue) => v?.stringValue ?? '';
@@ -65,6 +65,21 @@ async function verifyToken(token: string): Promise<{ uid: string; verified: bool
 }
 
 const HIDE_AT = 3;
+const DAILY_REPORTS = 10;
+
+/** Tells the author what happened to their photo and why, in their notifications. Never blocks the action itself. */
+async function tellAuthor(authorId: string, kind: string, postId: string, text: string) {
+  if (!authorId) return;
+  const contact = (process.env.VITE_CONTACT_EMAIL ?? '').trim();
+  const full = contact && kind !== 'restored' ? `${text} To contest this, write to ${contact}.` : text;
+  try {
+    await fs('PATCH', `/notifs/${authorId}/items/${kind}_${postId}`, { fields: {
+      type: { stringValue: 'moderation' }, text: { stringValue: full }, link: { stringValue: 'feed' },
+      at: { integerValue: String(Date.now()) }, read: { booleanValue: false },
+    } });
+  } catch (e) { console.error('tell author', e instanceof Error ? e.message : ''); }
+}
+
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default async function handler(req: any, res: any) {
@@ -85,12 +100,19 @@ export default async function handler(req: any, res: any) {
     const rep = await getDoc(`postReports/${postId}`);
     const by = (rep?.fields?.by?.arrayValue?.values ?? []).map(str);
     if (by.includes(uid)) { res.status(200).json({ hidden: str(post.fields?.status) !== 'approved' }); return; }
+    // A few reports a day per person: enough for real problems, too few to sweep the Feed.
+    const day = new Date().toISOString().slice(0, 10);
+    const lim = await getDoc(`photoLimits/r_${uid}`);
+    const n = str(lim?.fields?.day) === day ? Number(lim?.fields?.n?.integerValue ?? 0) : 0;
+    if (n >= DAILY_REPORTS) { res.status(429).json({ error: 'Daily report limit reached. Try again tomorrow.' }); return; }
+    await fs('PATCH', `/photoLimits/r_${uid}`, { fields: { day: { stringValue: day }, n: { integerValue: String(n + 1) } } });
     by.push(uid);
 
     const w = await fs('PATCH', `/postReports/${postId}`, { fields: { by: { arrayValue: { values: by.map(s => ({ stringValue: s })) } } } });
     if (!w.ok) throw new Error(`firestore-report-${w.status}`);
 
-    const hide = by.length >= HIDE_AT;
+    // A photo a moderator has already checked and restored is not hidden automatically again.
+    const hide = by.length >= HIDE_AT && !post.fields?.cleared?.booleanValue && str(post.fields?.status) === 'approved';
     if (hide && post.fields) {
       // Keep the original in "reviews" (server only) so a moderator can restore it if the reports were unfair.
       const keep = await fs('PATCH', `/reviews/${postId}`, { fields: { ...post.fields, kind: { stringValue: 'reported' }, scores: { stringValue: `${by.length} reports` } } });
@@ -102,6 +124,7 @@ export default async function handler(req: any, res: any) {
       ...(hide ? { status: { stringValue: 'hidden' }, img: { nullValue: null } } : {}),
     } });
     if (!u.ok) throw new Error(`firestore-update-${u.status}`);
+    if (hide) await tellAuthor(str(post.fields?.authorId), 'hidden', postId, 'Your photo was hidden after several reports. A moderator will check it.');
     res.status(200).json({ hidden: hide });
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';

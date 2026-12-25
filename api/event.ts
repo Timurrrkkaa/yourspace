@@ -193,14 +193,14 @@ async function eraseAccount(uid: string, deadline: number): Promise<boolean> {
     ...(await where('', 'userReports', 'by', uid)).map(relative),
     ...(str(name?.fields?.uid) === uid ? [`usernames/${username}`] : []),
     `pushSubs/${uid}`, `presence/${uid}`, `lastSeen/${uid}`, `avatars/${uid}`,
-    `photoLimits/${uid}`, `photoLimits/v_${uid}`, `commentLimits/${uid}`, `users/${uid}`, `private/${uid}`,
+    `photoLimits/${uid}`, `photoLimits/v_${uid}`, `photoLimits/r_${uid}`, `commentLimits/${uid}`, `users/${uid}`, `private/${uid}`,
   ]);
   return true;
 }
 
 // ---- Backup, for the moderator only: profiles, usernames, boards, their items and shared photos. Never messages. ----
 type Cursor = { step: number; page: string; boards: string[] };
-const STEPS = ['users', 'private', 'usernames', 'posts', 'boards'];
+const STEPS = ['users', 'private', 'usernames', 'posts', 'modlog', 'boards'];
 
 /** One small slice at a time (a server answer is limited in size and documents may carry pictures). */
 async function backupSlice(c: Cursor): Promise<{ docs: { path: string; fields: unknown }[]; next: Cursor | null }> {
