@@ -65,8 +65,9 @@ test('a third account cannot read or write a conversation', async () => {
 });
 
 test('a stranger cannot start a chat, and a blocked person cannot write', async () => {
-  const b = writeBatch(as('eve'));
-  b.set(doc(as('eve'), 'chats/alice_eve'), { members: ['alice', 'eve'], lastMessage: 'x', lastAt: 1, lastFrom: 'eve' });
+  const eve = as('eve');
+  const b = writeBatch(eve);
+  b.set(doc(eve, 'chats/alice_eve'), { members: ['alice', 'eve'], lastMessage: 'x', lastAt: 1, lastFrom: 'eve' });
   await assertFails(b.commit());
   await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'users/alice'), { blocked: ['bob'] }));
   await assertFails(updateDoc(doc(as('bob'), 'chats/alice_bob'), { lastMessage: 'again', lastAt: 3, lastFrom: 'bob' }));
