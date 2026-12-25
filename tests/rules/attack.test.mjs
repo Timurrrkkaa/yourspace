@@ -13,14 +13,13 @@ Object.assign(process.env, {
   ADMIN_UIDS: 'boss', UNSPLASH_ACCESS_KEY: 'test', OPENAI_API_KEY: 'test', GROQ_API_KEY: 'test',
 });
 
-const EMULATOR = `http://${process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'}`;
 const real = globalThis.fetch;
 const reached = []; // anything a rejected request still managed to trigger
 globalThis.fetch = (url, options) => {
   const u = String(url);
   if (u.startsWith('https://identitytoolkit.googleapis.com/')) return new Response('{"error":"INVALID_ID_TOKEN"}', { status: 400 });
   if (u.startsWith('https://oauth2.googleapis.com/')) return new Response('{"access_token":"owner"}', { status: 200 });
-  if (u.startsWith(EMULATOR)) return real(url, options);
+  if (/^http://(127.0.0.1|localhost|[::1])[:/]/.test(u)) return real(url, options); // the local test database
   reached.push(u);
   return new Response('{}', { status: 500 });
 };
