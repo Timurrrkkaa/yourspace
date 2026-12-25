@@ -13,6 +13,7 @@ import { createBoardDoc } from '../lib/boards';
 import { art } from '../lib/art';
 import type { Category, UserDoc } from '../types';
 import { t } from '../lib/i18n';
+import { TermsCheck } from '../components/TermsCheck';
 
 const STARTERS = [
   { name: t('My Future'), description: t('Where I want to be in five years.'), cover: { seed: 'sw1', motif: 'orbit' as const } },
@@ -35,8 +36,15 @@ export function Setup() {
 
   const name = (user?.displayName || user?.email?.split('@')[0] || 'You').split(' ')[0];
 
-  async function next(e: FormEvent) {
+  // Email sign-up already asked this on the first screen; Google sign-in did not.
+  const askTerms = !user?.providerData.some(p => p.providerId === 'password');
+
+  const [accepted, setAccepted] = useState(false); // keeps the box ticked after "Back"
+
+  async function next(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (askTerms && !new FormData(e.currentTarget).get('terms')) return setError(t("Please confirm you are 18+ and accept the terms."));
+    setAccepted(true);
     const un = username.trim().toLowerCase();
     if (!/^[a-z0-9._]{3,24}$/.test(un)) return setError(t("Username: 3–24 letters, numbers, dots or underscores."));
     setBusy(true); setError('');
@@ -99,6 +107,7 @@ export function Setup() {
                 <input className="input" id="un" maxLength={24} autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} placeholder={t("e.g. alex.martin")} autoFocus />
                 <label className="f" htmlFor="bio">{t("Short bio (optional)")}</label>
                 <textarea className="ta" id="bio" maxLength={160} style={{ minHeight: 70 }} value={bio} onChange={e => setBio(e.target.value)} />
+                {askTerms && <TermsCheck defaultChecked={accepted} />}
                 <p className="err" role="alert">{error}</p>
                 <button className="btn pri big" disabled={busy}>{busy ? t("Checking…") : t("Continue")}</button>
               </form>

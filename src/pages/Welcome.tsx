@@ -9,7 +9,8 @@ import { authMessage } from '../lib/authErrors';
 import { art } from '../lib/art';
 import { Logo } from '../components/Logo';
 import { Icon } from '../components/Icon';
-import { t, lang } from '../lib/i18n';
+import { t } from '../lib/i18n';
+import { TermsCheck } from '../components/TermsCheck';
 
 type Screen = 'home' | 'login' | 'signup' | 'reset';
 
@@ -132,10 +133,7 @@ export function Welcome() {
                 <input className="input" id="email" name="email" type="email" autoComplete="email" />
                 <label className="f" htmlFor="password">{t("Password (8+ characters)")}</label>
                 {pwField('password', 'new-password')}
-                <label className="row" style={{ marginTop: 16, gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
-                  <input type="checkbox" name="terms" style={{ marginTop: 4 }} />
-                  <span className="sub" style={{ fontSize: 'var(--t-meta)' }}>{t("I am 18 or older and accept the")}{" "}<a href="#terms" target="_blank" rel="noopener">{t("Terms")}</a>{t(", the")}{" "}<a href="#rules" target="_blank" rel="noopener">{t("Community rules")}</a>{" "}{t("and")}{" "}<a href="#privacy" target="_blank" rel="noopener">{lang === 'ru' ? 'Политику конфиденциальности' : t("Privacy Policy")}</a>.</span>
-                </label>
+                <TermsCheck />
                 <Msg />
                 <button className="btn pri big" disabled={busy}>{busy ? t("Creating…") : t("Continue")}</button>
               </form>
