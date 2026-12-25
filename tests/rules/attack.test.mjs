@@ -19,7 +19,7 @@ globalThis.fetch = (url, options) => {
   const u = String(url);
   if (u.startsWith('https://identitytoolkit.googleapis.com/')) return new Response('{"error":"INVALID_ID_TOKEN"}', { status: 400 });
   if (u.startsWith('https://oauth2.googleapis.com/')) return new Response('{"access_token":"owner"}', { status: 200 });
-  if (/^http://(127.0.0.1|localhost|[::1])[:/]/.test(u)) return real(url, options); // the local test database
+  if (/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])[:\/]/.test(u)) return real(url, options); // the local test database
   reached.push(u);
   return new Response('{}', { status: 500 });
 };
