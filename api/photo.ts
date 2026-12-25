@@ -2,7 +2,7 @@
 // The image is checked by OpenAI moderation BEFORE it is stored. Only this server writes the approved copy, and the
 // Firestore rules only accept a profile photo that matches it / forbid image messages from the browser.
 
-import { createSign } from 'node:crypto';
+import { createHash, createSign } from 'node:crypto';
 
 // ---- Minimal Firebase access with a service account (no firebase-admin: lighter and reliable on Vercel) ----
 const API_KEY = process.env.VITE_FIREBASE_API_KEY ?? '';
@@ -119,8 +119,8 @@ export default async function handler(req: any, res: any) {
   const token = String(req.headers.authorization ?? '').replace(/^Bearer /i, '');
   const kind = String(req.body?.kind ?? '');
   const image = String(req.body?.image ?? '');
-  const max = kind === 'avatar' ? 150_000 : 330_000;
-  if (!token || (kind !== 'avatar' && kind !== 'chat') || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > max) {
+  const max = kind === 'avatar' ? 150_000 : kind === 'board' ? 700_000 : 330_000;
+  if (!token || (kind !== 'avatar' && kind !== 'chat' && kind !== 'board') || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > max) {
     res.status(400).json({ error: 'Invalid photo.' }); return;
   }
   const prefix = 'data:image/jpeg;base64,';
@@ -158,6 +158,19 @@ export default async function handler(req: any, res: any) {
       } });
       if (!c.ok) throw new Error(`firestore-chat-${c.status}`);
       res.status(200).json({ ok: true, chatId }); return;
+    }
+
+    // Board photo: the rules accept an uploaded picture only if its fingerprint is in "approved" (server only).
+    if (kind === 'board') {
+      const print = createHash('sha256').update(image).digest('hex');
+      if (await getDoc(`approved/${print}`)) { res.status(200).json({ ok: true }); return; }
+      await countUpload(uid);
+      if (!verdictOk(await moderate([{ type: 'image_url', image_url: { url: image } }]))) {
+        res.status(422).json({ error: 'This photo was refused by the automatic safety check. See the Community rules.' }); return;
+      }
+      const a = await fs('PATCH', `/approved/${print}`, { fields: { at: { integerValue: String(Date.now()) } } });
+      if (!a.ok) throw new Error(`firestore-approved-${a.status}`);
+      res.status(200).json({ ok: true }); return;
     }
 
     // Profile photo: approved copy stored in avatars/{uid}; the rules only accept this exact image as the profile photo.

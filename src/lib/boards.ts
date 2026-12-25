@@ -8,6 +8,7 @@ import {
 import { db } from './firebase';
 import type { Board, Cover, FeedItem, Pin } from '../types';
 import { t } from './i18n';
+import { boardImage } from './boardImage';
 
 export interface BoardInput {
   name: string;
@@ -17,11 +18,18 @@ export interface BoardInput {
   cover: Cover;
 }
 
+/** An uploaded cover goes through the same check as any board photo. */
+async function checkedCover<T extends { cover?: Cover }>(data: T): Promise<T> {
+  if (!data.cover?.img) return data;
+  const img = await boardImage(data.cover.img);
+  return { ...data, cover: img ? { img } : { seed: 'sw1', motif: 'orbit' as const } };
+}
+
 const pinsOf = (boardId: string) => collection(db, 'boards', boardId, 'pins');
 
 export async function createBoardDoc(ownerId: string, data: BoardInput): Promise<string> {
   const ref = await addDoc(collection(db, 'boards'), {
-    ...data,
+    ...await checkedCover(data),
     ownerId,
     collaborators: [],
     pinCount: 0,
@@ -45,7 +53,7 @@ export const inviteToBoard = (boardId: string, friendId: string) => updateDoc(do
 export const removeFromBoard = (boardId: string, friendId: string) => updateDoc(doc(db, 'boards', boardId), { collaborators: arrayRemove(friendId) });
 export const leaveBoard = (boardId: string, uid: string) => updateDoc(doc(db, 'boards', boardId), { collaborators: arrayRemove(uid) });
 
-export const updateBoardDoc = (id: string, data: Partial<BoardInput>) => updateDoc(doc(db, 'boards', id), { ...data });
+export const updateBoardDoc = async (id: string, data: Partial<BoardInput>) => updateDoc(doc(db, 'boards', id), { ...await checkedCover(data) });
 
 async function deleteAll(refs: { ref: import('firebase/firestore').DocumentReference }[]) {
   for (let i = 0; i < refs.length; i += 400) {
@@ -63,6 +71,7 @@ export async function deleteBoardDoc(id: string) {
 
 export async function saveItemToBoard(boardId: string, item: FeedItem) {
   const pinRef = doc(pinsOf(boardId));
+  const img = await boardImage(item.img);
   const batch = writeBatch(db);
 
   batch.set(pinRef, {
@@ -71,7 +80,7 @@ export async function saveItemToBoard(boardId: string, item: FeedItem) {
     type: item.kind === 'a' ? 'article' : item.kind === 'v' ? 'video' : 'image',
     url: item.url ?? '',
     note: '',
-    img: item.img ?? null,
+    img,
     seed: item.seed,
     motif: item.motif,
     ratio: item.ratio,
@@ -102,8 +111,9 @@ export async function unsaveItemFromBoard(boardId: string, itemId: string) {
 }
 
 export async function addPinDoc(boardId: string, pin: Omit<Pin, 'id' | 'createdAt'>) {
+  const img = await boardImage(pin.img);
   const batch = writeBatch(db);
-  batch.set(doc(pinsOf(boardId)), { ...pin, createdAt: Date.now() });
+  batch.set(doc(pinsOf(boardId)), { ...pin, img, createdAt: Date.now() });
   batch.update(doc(db, 'boards', boardId), { pinCount: increment(1) });
   await batch.commit();
 }
@@ -136,7 +146,10 @@ export async function movePin(boardId: string, a: Pin, b: Pin) {
   batch.update(doc(pinsOf(boardId), b.id), { createdAt: a.createdAt });
   await batch.commit();
 }
-export const setBoardCover = (boardId: string, img: string) => updateDoc(doc(db, 'boards', boardId), { cover: { img } });
+export const setBoardCover = async (boardId: string, img: string) => {
+  const ok = await boardImage(img);
+  if (ok) await updateDoc(doc(db, 'boards', boardId), { cover: { img: ok } });
+};
 
 export interface PinComment { id: string; authorId: string; authorName: string; text: string; createdAt: number }
 export const addPinComment = (boardId: string, pinId: string, c: { authorId: string; authorName: string; text: string }) =>

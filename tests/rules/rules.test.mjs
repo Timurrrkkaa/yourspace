@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { movePrivateData } from '../../src/lib/privateData.ts';
 
 let env;
@@ -157,4 +158,35 @@ test('a profile that still holds old lists can be cleaned but not left as is', a
   await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'users/alice'), { notes: [] }));
   await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { bio: 'x' }));
   await assertSucceeds(updateDoc(doc(as('alice'), 'users/alice'), { notes: deleteField() }));
+});
+
+test('board pictures: only checked uploads or known photo links, also when bypassing the app', async () => {
+  const bob = as('bob');
+  const checked = 'data:image/jpeg;base64,/9j/checked', other = 'data:image/jpeg;base64,/9j/other';
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'approved/' + createHash('sha256').update(checked).digest('hex')), { at: 1 }));
+  const add = (id, data) => setDoc(doc(bob, 'boards/shared/pins/' + id), { title: 't', url: '', ...data });
+  await assertSucceeds(add('a', { img: checked }));
+  await assertSucceeds(add('b', { img: 'https://images.unsplash.com/photo-1' }));
+  await assertSucceeds(add('c', { img: 'https://ichef.bbci.co.uk/news/800/x.jpg' }));
+  await assertSucceeds(add('d', { img: null }));
+  await assertFails(add('e', { img: other }));
+  await assertFails(add('f', { img: 'https://evil.example/x.jpg' }));
+  await assertFails(add('g', { img: 'https://unsplash.com.evil.example/x.jpg' }));
+  await assertFails(add('h', { img: null, url: 'javascript:alert(1)' }));
+  await assertFails(updateDoc(doc(bob, 'boards/shared/pins/a'), { img: other }));
+  const alice = as('alice');
+  await assertSucceeds(updateDoc(doc(alice, 'boards/private'), { cover: { img: checked } }));
+  await assertFails(updateDoc(doc(alice, 'boards/private'), { cover: { img: other } }));
+  await assertFails(setDoc(doc(alice, 'boards/new'), { ownerId: 'alice', visibility: 'public', collaborators: [], cover: { img: other } }));
+});
+
+test('an item added before the check can still be edited', async () => {
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'boards/shared/pins/old'), { title: 't', img: 'data:image/jpeg;base64,old' }));
+  await assertSucceeds(updateDoc(doc(as('bob'), 'boards/shared/pins/old'), { note: 'hello', createdAt: 5 }));
+});
+
+test('a board comment cannot be signed with somebody else\'s name', async () => {
+  const comment = authorName => ({ authorId: 'bob', authorName, text: 'hi', createdAt: 1 });
+  await assertFails(setDoc(doc(as('bob'), 'boards/shared/pins/pin/comments/x'), comment('alice')));
+  await assertSucceeds(setDoc(doc(as('bob'), 'boards/shared/pins/pin/comments/y'), comment('bob')));
 });

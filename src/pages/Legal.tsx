@@ -56,7 +56,7 @@ function Privacy() {
         <li><b>Messages:</b> the messages you send and receive and when you read them. To deliver conversations.</li>
         <li><b>Last seen:</b> the time you last had YourSpace open, shown to the people you added as friends. You can turn it off in Profile → Settings; the stored time is then deleted.</li>
         <li><b>Notifications:</b> if you turn them on, a push subscription for your device, and a short “viewing this chat” signal so you are not notified about a conversation already on screen.</li>
-        <li><b>Safety:</b> photos you publish and their captions are sent to OpenAI’s moderation service to detect nudity, violence and self-harm before publication. Reports about a photo are stored. Voice messages (when enabled) are transcribed by a speech-to-text service and the text is checked the same way; the audio is stored only in the conversation with your friend.</li>
+        <li><b>Safety:</b> photos you publish, their captions and photos you upload to your boards (private ones too) are sent to OpenAI’s moderation service to detect nudity, violence and self-harm before publication. Reports about a photo are stored. Voice messages (when enabled) are transcribed by a speech-to-text service and the text is checked the same way; the audio is stored only in the conversation with your friend.</li>
       </ul>
       <p>Legal bases (GDPR): performing the contract (running your account and features), our legitimate interest (security, preventing abuse), and your consent (push notifications, which you can withdraw in your browser settings).</p>
 

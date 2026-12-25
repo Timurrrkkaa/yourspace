@@ -50,6 +50,18 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Pictures on boards: nothing, a link to the Feed's photo services and publishers, or an uploaded photo that
+    // passed the safety check (/api/photo writes its fingerprint in "approved").
+    function isKnownHost(s) {
+      return s.matches('https://([a-z0-9-]+[.])*(unsplash[.]com|pexels[.]com|bbci[.]co[.]uk|guim[.]co[.]uk|nyt[.]com|france24[.]com|lemde[.]fr)/.*');
+    }
+    function boardImageOk(i) {
+      return i == null
+        || (i is string && i.size() <= 1000 && isKnownHost(i))
+        || (i is string && i.matches('data:image/jpeg;base64,.*')
+            && exists(/databases/$(database)/documents/approved/$(hashing.sha256(i).toHexString().lower())));
+    }
+
     // Boards: public boards are readable by signed-in users, private ones only by their owner.
     // Collaborative boards: the owner can invite up to 10 of their friends (field "collaborators"). A collaborator can
     // read the board, add and remove items, and leave; only the owner can rename, change visibility or delete it.
@@ -59,8 +71,11 @@ service cloud.firestore {
         && (resource.data.visibility == 'public' || resource.data.ownerId == request.auth.uid
             || request.auth.uid in resource.data.collaborators);
       allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid
-        && collabs(request.resource.data).size() == 0;
+        && collabs(request.resource.data).size() == 0
+        && boardImageOk(request.resource.data.get('cover', {}).get('img', null));
       allow update: if request.auth != null
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['cover'])
+            || boardImageOk(request.resource.data.get('cover', {}).get('img', null)))
         && ((resource.data.ownerId == request.auth.uid
               && collabs(request.resource.data).size() <= 10
               && collabs(request.resource.data).hasOnly(collabs(resource.data)
@@ -78,9 +93,20 @@ service cloud.firestore {
           && (get(/databases/$(database)/documents/boards/$(boardId)).data.visibility == 'public'
               || get(/databases/$(database)/documents/boards/$(boardId)).data.ownerId == request.auth.uid
               || request.auth.uid in get(/databases/$(database)/documents/boards/$(boardId)).data.get('collaborators', []));
-        allow write: if request.auth != null
-          && (get(/databases/$(database)/documents/boards/$(boardId)).data.ownerId == request.auth.uid
-              || request.auth.uid in get(/databases/$(database)/documents/boards/$(boardId)).data.get('collaborators', []));
+        function canEdit() {
+          return request.auth != null
+            && (get(/databases/$(database)/documents/boards/$(boardId)).data.ownerId == request.auth.uid
+                || request.auth.uid in get(/databases/$(database)/documents/boards/$(boardId)).data.get('collaborators', []));
+        }
+        function linkOk(u) { return u == '' || u.matches('(?i)https?://.*'); }
+        allow create: if canEdit()
+          && boardImageOk(request.resource.data.get('img', null)) && linkOk(request.resource.data.get('url', ''));
+        allow update: if canEdit()
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['img'])
+              || boardImageOk(request.resource.data.get('img', null)))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['url'])
+              || linkOk(request.resource.data.get('url', '')));
+        allow delete: if canEdit();
         // Short comments on an item, by the board's owner and collaborators.
         match /comments/{commentId} {
           allow read: if request.auth != null
@@ -93,7 +119,8 @@ service cloud.firestore {
             && request.resource.data.keys().hasOnly(['authorId', 'authorName', 'text', 'createdAt'])
             && request.resource.data.authorId == request.auth.uid
             && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 300
-            && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 80;
+            // Signed with your own profile name, never somebody else's.
+            && request.resource.data.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('name', '');
           allow delete: if request.auth != null
             && (resource.data.authorId == request.auth.uid
                 || get(/databases/$(database)/documents/boards/$(boardId)).data.ownerId == request.auth.uid);
@@ -247,6 +274,9 @@ service cloud.firestore {
       allow update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
       allow create: if false; // written by /api/event and /api/comment only
+    }
+    match /approved/{id} {
+      allow read, write: if false; // fingerprints of checked board photos, written by /api/photo only
     }
     match /photoCache/{id} {
       allow read, write: if false; // shared Unsplash photo cache, server only
