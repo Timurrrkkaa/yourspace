@@ -5,7 +5,7 @@ import '@fontsource-variable/inter';
 import { applyTheme, readTheme } from './lib/theme';
 import './index.css';
 
-// Content-Security-Policy runs in report-only mode first: remember what it would block so we can fix the policy.
+// Content-Security-Policy (vercel.json): remember what it blocks, shown under Settings, so we can fix the policy.
 document.addEventListener('securitypolicyviolation', e => {
   try {
     const list: string[] = JSON.parse(sessionStorage.getItem('ys_csp') ?? '[]');
