@@ -119,8 +119,8 @@ export default async function handler(req: any, res: any) {
 
     const post = await getDoc(`posts/${postId}`);
     if (!post?.fields || str(post.fields.status) !== 'approved') { res.status(404).json({ error: 'This photo is no longer available.' }); return; }
-    const [me, author] = await Promise.all([getDoc(`users/${uid}`), getDoc(`users/${str(post.fields.authorId)}`)]);
-    const blocked = (author?.fields?.blocked?.arrayValue?.values ?? []).map(str);
+    const [me, author, secret] = await Promise.all([getDoc(`users/${uid}`), getDoc(`users/${str(post.fields.authorId)}`), getDoc(`private/${str(post.fields.authorId)}`)]);
+    const blocked = [author, secret].flatMap(d => d?.fields?.blocked?.arrayValue?.values ?? []).map(str);
     if (blocked.includes(uid)) { res.status(403).json({ error: 'You cannot comment on this photo.' }); return; }
 
     const day = new Date().toISOString().slice(0, 10);

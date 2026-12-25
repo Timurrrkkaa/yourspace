@@ -138,9 +138,9 @@ export default async function handler(req: any, res: any) {
       const ratio = Number(req.body?.ratio);
       if (!/^[A-Za-z0-9]{10,60}$/.test(to) || to === uid || !(ratio > 0.3 && ratio < 3)) { res.status(400).json({ error: 'Bad request.' }); return; }
       const chatId = [uid, to].sort().join('_');
-      const [chat, me, other] = await Promise.all([getDoc(`chats/${chatId}`), getDoc(`users/${uid}`), getDoc(`users/${to}`)]);
+      const [chat, me, other, mine, theirs] = await Promise.all([getDoc(`chats/${chatId}`), getDoc(`users/${uid}`), getDoc(`users/${to}`), getDoc(`private/${uid}`), getDoc(`private/${to}`)]);
       const list = (d: FsDoc | null, f: string) => (d?.fields?.[f]?.arrayValue?.values ?? []).map(str);
-      if (!other || list(other, 'blocked').includes(uid) || list(me, 'blocked').includes(to)) { res.status(403).json({ error: 'You cannot send a photo to this person.' }); return; }
+      if (!other || [...list(other, 'blocked'), ...list(theirs, 'blocked')].includes(uid) || [...list(me, 'blocked'), ...list(mine, 'blocked')].includes(to)) { res.status(403).json({ error: 'You cannot send a photo to this person.' }); return; }
       if (!chat && !list(me, 'friends').includes(to)) { res.status(403).json({ error: 'You can only send photos to friends.' }); return; }
       await countUpload(uid);
       if (!verdictOk(await moderate([{ type: 'image_url', image_url: { url: image } }]))) {

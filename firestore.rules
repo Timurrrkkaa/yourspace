@@ -12,16 +12,15 @@ service cloud.firestore {
           || (d.photo is string && d.photo.size() <= 150000 && d.photo.matches('data:image/jpeg;base64,.*')
               && d.photo == get(/databases/$(database)/documents/avatars/$(request.auth.uid)).data.get('img', ''));
       }
+      // Personal lists never go in the profile (others can open it): they live in private/{uid}.
       function validProfile(d) {
-        return d.get('name', '') is string && d.get('name', '').size() <= 80
+        return !d.keys().hasAny(['liked', 'bookmarks', 'hidden', 'catAdj', 'reminders', 'notes', 'blocked'])
+          && d.get('name', '') is string && d.get('name', '').size() <= 80
           && d.get('username', '').size() <= 30
           && d.get('bio', '').size() <= 400
           && d.get('city', 'Paris').size() <= 100
           && photoOk(d)
-          && d.get('friends', []).size() <= 1000
-          && d.get('blocked', []).size() <= 500
-          && d.get('reminders', []).size() <= 100
-          && d.get('notes', []).size() <= 50;
+          && d.get('friends', []).size() <= 1000;
       }
       allow get: if request.auth != null
         && (request.auth.uid == uid
@@ -30,6 +29,15 @@ service cloud.firestore {
       allow list: if request.auth != null && resource.data.private == false;
       allow create, update: if request.auth != null && request.auth.uid == uid && validProfile(request.resource.data);
       allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Notes, reminders, likes, hidden items and the blocked list: their owner only.
+    match /private/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.get('blocked', []).size() <= 500
+        && request.resource.data.get('reminders', []).size() <= 100
+        && request.resource.data.get('notes', []).size() <= 50;
     }
 
     // Username reservations (unique usernames).
@@ -103,11 +111,16 @@ service cloud.firestore {
     // "Last seen": readable only by the people this person added (and has not blocked). Hidden means not stored and not readable.
     match /lastSeen/{uid} {
       function owner() { return get(/databases/$(database)/documents/users/$(uid)).data; }
+      function hasBlockedMe() {
+        return request.auth.uid in owner().get('blocked', [])
+          || (exists(/databases/$(database)/documents/private/$(uid))
+              && request.auth.uid in get(/databases/$(database)/documents/private/$(uid)).data.get('blocked', []));
+      }
       allow get: if request.auth != null
         && (request.auth.uid == uid
             || (owner().get('hideLastSeen', false) != true
                 && request.auth.uid in owner().get('friends', [])
-                && !(request.auth.uid in owner().get('blocked', []))));
+                && !hasBlockedMe()));
       allow create, update: if request.auth != null && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['at', 'on']) && request.resource.data.at == request.time
         && request.resource.data.get('on', false) is bool
@@ -154,7 +167,9 @@ service cloud.firestore {
       // The other member of the chat (the one who is not the caller), and whether they blocked the caller.
       function otherMember(d) { return d.members[0] == request.auth.uid ? d.members[1] : d.members[0]; }
       function notBlockedBy(d) {
-        return !(request.auth.uid in get(/databases/$(database)/documents/users/$(otherMember(d))).data.get('blocked', []));
+        return !(request.auth.uid in get(/databases/$(database)/documents/users/$(otherMember(d))).data.get('blocked', []))
+          && (!exists(/databases/$(database)/documents/private/$(otherMember(d)))
+              || !(request.auth.uid in get(/databases/$(database)/documents/private/$(otherMember(d))).data.get('blocked', [])));
       }
       allow read: if request.auth != null && request.auth.uid in resource.data.members;
       // First message: you can only start a chat with someone you added as a friend (stops cold spam).

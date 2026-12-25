@@ -66,6 +66,15 @@ async function verifyToken(token: string): Promise<{ uid: string; verified: bool
 }
 
 
+// The address comes from the browser, so it is checked: only the real push services, never any other server.
+const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
+function subscription(s: string) {
+  const sub = JSON.parse(s) as Parameters<typeof sendNotification>[0];
+  const u = new URL(sub.endpoint);
+  if (u.protocol !== 'https:' || u.port || !PUSH_HOSTS.test(u.hostname)) throw new Error('unknown push service');
+  return sub;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default async function handler(req: any, res: any) {
   try {
@@ -98,7 +107,7 @@ async function run(req: any, res: any) {
     const mine = await getDoc(`pushSubs/${uid}`);
     const list = (mine?.fields?.subs?.arrayValue?.values ?? []).map(str).filter(Boolean).slice(-5);
     setVapidDetails('mailto:noreply@yourspace.app', pub, priv);
-    const out = await Promise.allSettled(list.map(s => sendNotification(JSON.parse(s), JSON.stringify({ title: 'YourSpace', body: 'Test notification: it works!', tag: 'test', url: '/#social' }), { TTL: 600 })));
+    const out = await Promise.allSettled(list.map(async s => sendNotification(subscription(s), JSON.stringify({ title: 'YourSpace', body: 'Test notification: it works!', tag: 'test', url: '/#social' }), { TTL: 600 })));
     res.status(200).json({
       saved: list.length,
       sent: out.filter(r => r.status === 'fulfilled').length,
@@ -133,6 +142,6 @@ async function run(req: any, res: any) {
   const payload = JSON.stringify({ title: str(me?.fields?.name) || 'New message', body: str(chat.fields?.lastMessage), tag: chatId, url: '/#social' });
 
   setVapidDetails('mailto:noreply@yourspace.app', pub, priv);
-  const results = await Promise.allSettled(subs.map(s => sendNotification(JSON.parse(s), payload, { TTL: 3600, urgency: 'high' })));
+  const results = await Promise.allSettled(subs.map(async s => sendNotification(subscription(s), payload, { TTL: 3600, urgency: 'high' })));
   res.status(200).json({ sent: results.filter(r => r.status === 'fulfilled').length });
 }

@@ -57,6 +57,15 @@ async function getDoc(path: string): Promise<FsDoc | null> {
 }
 
 
+// The address comes from the browser, so it is checked: only the real push services, never any other server.
+const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
+function subscription(s: string) {
+  const sub = JSON.parse(s) as Parameters<typeof sendNotification>[0];
+  const u = new URL(sub.endpoint);
+  if (u.protocol !== 'https:' || u.port || !PUSH_HOSTS.test(u.hostname)) throw new Error('unknown push service');
+  return sub;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default async function handler(req: any, res: any) {
   const secret = process.env.CRON_SECRET;
@@ -75,8 +84,8 @@ export default async function handler(req: any, res: any) {
       const uid = String(d.name).split('/').pop() ?? '';
       const subs = (d.fields?.subs?.arrayValue?.values ?? []).map(str).filter(Boolean).slice(-5);
       if (!uid || !subs.length) continue;
-      const me = await getDoc(`users/${uid}`);
-      const todo = (me?.fields?.reminders?.arrayValue?.values ?? []).flatMap(v => {
+      const [me, secret] = await Promise.all([getDoc(`users/${uid}`), getDoc(`private/${uid}`)]);
+      const todo = ((secret?.fields?.reminders ?? me?.fields?.reminders)?.arrayValue?.values ?? []).flatMap(v => {
         const f = v.mapValue?.fields;
         const due = str(f?.due);
         return f && !f.done?.booleanValue && due && due <= today ? [{ text: str(f.text), late: due < today }] : [];
@@ -89,7 +98,7 @@ export default async function handler(req: any, res: any) {
       const ru = n % 10 === 1 && n % 100 !== 11 ? 'дело' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дела' : 'дел';
       const title = l === 'fr' ? `Tu as ${n} ${n === 1 ? 'chose' : 'choses'} aujourd’hui` : l === 'ru' ? `На сегодня: ${n} ${ru}` : n === 1 ? 'You have 1 thing today' : `You have ${n} things today`;
       const payload = JSON.stringify({ title, body, tag: 'daily', url: '/#today' });
-      const out = await Promise.allSettled(subs.map(s => sendNotification(JSON.parse(s), payload, { TTL: 6 * 3600 })));
+      const out = await Promise.allSettled(subs.map(async s => sendNotification(subscription(s), payload, { TTL: 6 * 3600 })));
       sent += out.filter(o => o.status === 'fulfilled').length;
     }
     res.status(200).json({ users, sent });

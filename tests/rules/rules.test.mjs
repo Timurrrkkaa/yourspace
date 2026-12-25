@@ -2,7 +2,9 @@
 import { after, before, beforeEach, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import assert from 'node:assert/strict';
+import { movePrivateData } from '../../src/lib/privateData.ts';
 
 let env;
 before(async () => {
@@ -12,7 +14,7 @@ after(() => env.cleanup());
 
 const as = uid => env.authenticatedContext(uid).firestore();
 const nobody = () => env.unauthenticatedContext().firestore();
-const person = (username, extra = {}) => ({ name: username, username, private: false, friends: [], blocked: [], ...extra });
+const person = (username, extra = {}) => ({ name: username, username, private: false, friends: [], ...extra });
 
 beforeEach(async () => {
   await env.clearFirestore();
@@ -69,7 +71,7 @@ test('a stranger cannot start a chat, and a blocked person cannot write', async 
   const b = writeBatch(eve);
   b.set(doc(eve, 'chats/alice_eve'), { members: ['alice', 'eve'], lastMessage: 'x', lastAt: 1, lastFrom: 'eve' });
   await assertFails(b.commit());
-  await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'users/alice'), { blocked: ['bob'] }));
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'private/alice'), { blocked: ['bob'] }));
   await assertFails(updateDoc(doc(as('bob'), 'chats/alice_bob'), { lastMessage: 'again', lastAt: 3, lastFrom: 'bob' }));
 });
 
@@ -119,4 +121,40 @@ test('last seen is shown to friends only', async () => {
   await assertSucceeds(setDoc(doc(as('alice'), 'lastSeen/alice'), { at: serverTimestamp(), on: true }));
   await assertSucceeds(getDoc(doc(as('bob'), 'lastSeen/alice')));
   await assertFails(getDoc(doc(as('eve'), 'lastSeen/alice')));
+});
+
+test('personal lists are for their owner only, and cannot sit in the profile', async () => {
+  const alice = as('alice');
+  await assertSucceeds(setDoc(doc(alice, 'private/alice'), { notes: [{ id: '1', text: 'secret' }] }));
+  await assertSucceeds(getDoc(doc(alice, 'private/alice')));
+  for (const other of [as('bob'), as('eve'), nobody()]) await assertFails(getDoc(doc(other, 'private/alice')));
+  await assertFails(setDoc(doc(as('eve'), 'private/alice'), { notes: [] }));
+  await assertFails(getDocs(collection(as('eve'), 'private')));
+  for (const field of ['notes', 'reminders', 'liked', 'bookmarks', 'hidden', 'catAdj', 'blocked']) {
+    await assertFails(updateDoc(doc(alice, 'users/alice'), { [field]: ['x'] }));
+  }
+});
+
+test('an older account is moved without losing anything', async () => {
+  const note = (id, text) => ({ id, text });
+  await env.withSecurityRulesDisabled(async c => {
+    await updateDoc(doc(c.firestore(), 'users/alice'), { notes: [note('old', 'a'), note('both', 'b')], blocked: ['eve'], catAdj: { Travel: 1 } });
+    await setDoc(doc(c.firestore(), 'private/alice'), { notes: [note('both', 'b'), note('new', 'c')], catAdj: { Travel: 2, Sports: 1 } });
+  });
+  const alice = as('alice');
+  await movePrivateData({ doc, runTransaction, deleteField }, alice, 'alice');
+  const open = (await getDoc(doc(alice, 'users/alice'))).data();
+  const mine = (await getDoc(doc(alice, 'private/alice'))).data();
+  for (const field of ['notes', 'blocked', 'catAdj']) assert.equal(open[field], undefined);
+  assert.deepEqual(mine.notes.map(n => n.id).sort(), ['both', 'new', 'old']);
+  assert.deepEqual(mine.blocked, ['eve']);
+  assert.deepEqual(mine.catAdj, { Travel: 2, Sports: 1 });
+  assert.equal(open.name, 'alice');
+  await assertSucceeds(updateDoc(doc(alice, 'users/alice'), { bio: 'still editable' }));
+});
+
+test('a profile that still holds old lists can be cleaned but not left as is', async () => {
+  await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'users/alice'), { notes: [] }));
+  await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { bio: 'x' }));
+  await assertSucceeds(updateDoc(doc(as('alice'), 'users/alice'), { notes: deleteField() }));
 });

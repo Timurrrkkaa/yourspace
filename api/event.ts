@@ -179,6 +179,10 @@ async function eraseAccount(uid: string, deadline: number): Promise<boolean> {
     if (strs(person.fields?.friends).includes(uid) || strs(person.fields?.blocked).includes(uid)) await commit([dropFromArrays(`users/${other}`, ['friends', 'blocked'], uid)]);
     await remove((await where(`notifs/${other}`, 'items', 'fromId', uid)).map(relative));
   }
+  for (const secret of await list('private', ['blocked'])) {
+    if (late()) return false;
+    if (idOf(secret) !== uid && strs(secret.fields?.blocked).includes(uid)) await commit([dropFromArrays(relative(secret), ['blocked'], uid)]);
+  }
 
   // Their own records, the profile last so that an interrupted run can be started again.
   const me = await getDoc(`users/${uid}`);
@@ -189,14 +193,14 @@ async function eraseAccount(uid: string, deadline: number): Promise<boolean> {
     ...(await where('', 'userReports', 'by', uid)).map(relative),
     ...(str(name?.fields?.uid) === uid ? [`usernames/${username}`] : []),
     `pushSubs/${uid}`, `presence/${uid}`, `lastSeen/${uid}`, `avatars/${uid}`,
-    `photoLimits/${uid}`, `photoLimits/v_${uid}`, `commentLimits/${uid}`, `users/${uid}`,
+    `photoLimits/${uid}`, `photoLimits/v_${uid}`, `commentLimits/${uid}`, `users/${uid}`, `private/${uid}`,
   ]);
   return true;
 }
 
 // ---- Backup, for the moderator only: profiles, usernames, boards, their items and shared photos. Never messages. ----
 type Cursor = { step: number; page: string; boards: string[] };
-const STEPS = ['users', 'usernames', 'posts', 'boards'];
+const STEPS = ['users', 'private', 'usernames', 'posts', 'boards'];
 
 /** One small slice at a time (a server answer is limited in size and documents may carry pictures). */
 async function backupSlice(c: Cursor): Promise<{ docs: { path: string; fields: unknown }[]; next: Cursor | null }> {
@@ -262,8 +266,8 @@ export default async function handler(req: any, res: any) {
     const who = await verifyToken(token);
     if (!who || who.uid === to) { res.status(401).json({ error: 'Please sign in again.' }); return; }
     const uid = who.uid;
-    const [me, target] = await Promise.all([getDoc(`users/${uid}`), getDoc(`users/${to}`)]);
-    if (!me || !target || strs(target.fields?.blocked).includes(uid)) { res.status(200).json({ ok: true }); return; } // silently nothing
+    const [me, target, secret] = await Promise.all([getDoc(`users/${uid}`), getDoc(`users/${to}`), getDoc(`private/${to}`)]);
+    if (!me || !target || [...strs(target.fields?.blocked), ...strs(secret?.fields?.blocked)].includes(uid)) { res.status(200).json({ ok: true }); return; } // silently nothing
     const name = (str(me.fields?.name) || 'Someone').slice(0, 40);
     let id = ''; let text = ''; let link = '';
     if (type === 'friend') {

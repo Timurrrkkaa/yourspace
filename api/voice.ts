@@ -172,9 +172,9 @@ export default async function handler(req: any, res: any) {
     const uid = who.uid;
     if (to === uid) { res.status(400).json({ error: 'Bad request.' }); return; }
     const chatId = [uid, to].sort().join('_');
-    const [chat, me, other] = await Promise.all([getDoc(`chats/${chatId}`), getDoc(`users/${uid}`), getDoc(`users/${to}`)]);
+    const [chat, me, other, mine, theirs] = await Promise.all([getDoc(`chats/${chatId}`), getDoc(`users/${uid}`), getDoc(`users/${to}`), getDoc(`private/${uid}`), getDoc(`private/${to}`)]);
     const list = (d: FsDoc | null, f: string) => (d?.fields?.[f]?.arrayValue?.values ?? []).map(str);
-    if (!other || list(other, 'blocked').includes(uid) || list(me, 'blocked').includes(to)) { res.status(403).json({ error: 'You cannot send a voice message to this person.' }); return; }
+    if (!other || [...list(other, 'blocked'), ...list(theirs, 'blocked')].includes(uid) || [...list(me, 'blocked'), ...list(mine, 'blocked')].includes(to)) { res.status(403).json({ error: 'You cannot send a voice message to this person.' }); return; }
     if (!chat && !list(me, 'friends').includes(to)) { res.status(403).json({ error: 'You can only send voice messages to friends.' }); return; }
     await countVoice(uid);
     const text = (await transcribe(buf, mime)).trim();

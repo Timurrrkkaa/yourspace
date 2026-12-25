@@ -13,6 +13,7 @@ import { createBoardDoc } from '../lib/boards';
 import { art } from '../lib/art';
 import type { Category, UserDoc } from '../types';
 import { t } from '../lib/i18n';
+import { PRIVATE_KEYS } from '../lib/privateData';
 import { TermsCheck } from '../components/TermsCheck';
 
 const STARTERS = [
@@ -61,9 +62,9 @@ export function Setup() {
     setBusy(true); setError('');
     try {
       if (photo) { try { await approveAvatar(photo); } catch (e) { setError(e instanceof Error ? e.message : t("Could not check the photo.")); setBusy(false); return; } }
-      const profile: Omit<UserDoc, 'uid'> = {
+      const profile: Omit<UserDoc, 'uid' | (typeof PRIVATE_KEYS)[number]> = {
         name: user.displayName || name, username, bio: bio.trim(), interests, city, hue, photo, private: false, hideLastSeen: false,
-        liked: [], bookmarks: [], hidden: [], catAdj: {}, reminders: [], notes: [], friends: [], blocked: [], createdAt: Date.now(),
+        friends: [], createdAt: Date.now(),
       };
       await runTransaction(db, async tx => {
         const uref = doc(db, 'usernames', username);

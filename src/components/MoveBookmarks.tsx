@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { arrayRemove, collection, doc, getDocs, query, updateDoc, where } from 'firebase/firestore';
+import { arrayRemove, collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { useNews } from '../context/NewsContext';
@@ -17,7 +17,7 @@ let moving = false;
  * called "Saved". A bookmark whose content is not loaded stays where it is and is tried again on a later visit.
  */
 export function MoveBookmarks() {
-  const { user, profile } = useAuth();
+  const { user, profile, patch } = useAuth();
   const news = useNews();
   const posts = usePosts();
   const toast = useToast();
@@ -40,7 +40,7 @@ export function MoveBookmarks() {
           ?? await createBoardDoc(user.uid, { name: t('Saved'), description: '', visibility: 'private', collaborative: false, cover: { seed: COVERS[0].seed, motif: COVERS[0].motif } });
         for (const i of missing) await saveItemToBoard(target, i);
       }
-      await updateDoc(doc(db, 'users', user.uid), 'bookmarks', arrayRemove(...items.map(i => i.id)));
+      await patch({ bookmarks: arrayRemove(...items.map(i => i.id)) });
       if (missing.length) toast(t("Your bookmarks are now in the “Saved” board"), 'ok');
     })()
       .catch(e => console.error('bookmarks', e)) // nothing is removed unless it was saved

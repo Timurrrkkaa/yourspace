@@ -44,7 +44,7 @@ const gone = [
   'photoLimits/alice', 'photoLimits/v_alice', 'commentLimits/alice', 'notifs/alice/items/n1', 'notifs/bob/items/like_p2_alice',
   'chats/alice_bob/messages/mine', 'posts/p1', 'posts/p1/likes/bob', 'posts/p1/comments/c1', 'postReports/p1', 'reviews/waiting',
   'posts/p2/likes/alice', 'posts/p2/comments/byAlice', 'boards/hers', 'boards/hers/pins/a', 'boards/hers/pins/a/comments/k1',
-  'boards/his/pins/b/comments/byAlice', 'userReports/alice_eve',
+  'boards/his/pins/b/comments/byAlice', 'userReports/alice_eve', 'private/alice',
 ];
 const kept = ['users/bob', 'chats/alice_bob/messages/his', 'posts/p2', 'posts/p2/likes/eve', 'posts/p2/comments/byBob', 'boards/his', 'boards/his/pins/b', 'boards/his/pins/b/comments/byBob', 'notifs/bob/items/like_p2_eve'];
 
@@ -59,6 +59,7 @@ test('erasing removes everything of that person and nothing else', async () => {
   await put('users/alice', { username: 'alice', friends: ['bob'] });
   await put('users/bob', { username: 'bob', friends: ['alice', 'eve'], blocked: ['alice'] });
   await put('usernames/alice', { uid: 'alice' });
+  await put('private/bob', { blocked: ['alice', 'eve'] });
   await put('chats/alice_bob', { members: ['alice', 'bob'], lastMessage: 'secret', lastFrom: 'alice', reads: { alice: 1, bob: 2 } });
   await put('chats/alice_bob/messages/mine', { from: 'alice', text: 'secret' });
   await put('chats/alice_bob/messages/his', { from: 'bob', text: 'yo', replyTo: { from: 'alice', text: 'secret' }, reactions: { alice: '👍', bob: '🔥' } });
@@ -80,6 +81,7 @@ test('erasing removes everything of that person and nothing else', async () => {
   for (const path of gone) assert.equal(await get(path), null, `still there: ${path}`);
   for (const path of kept) assert.ok(await get(path), `wrongly removed: ${path}`);
 
+  assert.deepEqual((await get('private/bob')).blocked.arrayValue.values, [{ stringValue: 'eve' }]);
   const bob = await get('users/bob');
   assert.deepEqual(bob.friends.arrayValue.values, [{ stringValue: 'eve' }]);
   assert.equal(bob.blocked.arrayValue.values?.length ?? 0, 0);
