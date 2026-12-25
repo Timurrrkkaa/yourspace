@@ -1,4 +1,5 @@
 import { State } from '../components/States';
+import { arrayRemove, arrayUnion } from 'firebase/firestore';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { SwipeReply } from '../components/SwipeReply';
 import { errMsg } from '../lib/errors';
@@ -11,7 +12,7 @@ import { lastSeenText, useLastSeen } from '../lib/lastSeen';
 import { trackPresence } from '../lib/presence';
 import { MAX_VOICE_SECONDS, sendVoiceMessage, startRecording, voiceSupported, type Recorder } from '../lib/voice';
 import { enablePush, pushStatus, setViewingChat, testPush, type PushStatus } from '../lib/push';
-import { REACTIONS, pingTyping, chatIdFor, reactToMessage, editMessage, deleteMessage, sendMessage, useMessages, type Chat, type Message } from '../lib/chat';
+import { REACTIONS, acceptRequest, declineRequest, isMutual, pingTyping, chatIdFor, reactToMessage, editMessage, deleteMessage, sendMessage, useMessages, type Chat, type Message } from '../lib/chat';
 import { useAuth } from '../context/AuthContext';
 import { Modal } from '../components/Modal';
 import { sendPhotoMessage } from '../lib/photo';
@@ -55,7 +56,8 @@ function ShareCard({ m }: { m: Message }) {
 
 export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const toast = useToast();
-  const { isUnread, markRead } = useChatsCtx();
+  const { isUnread, markRead, requests } = useChatsCtx();
+  const [showRequests, setShowRequests] = useState(false);
   const [ps, setPs] = useState<PushStatus | null>(null);
   useEffect(() => { pushStatus().then(setPs).catch(() => setPs('unsupported')); }, []);
   async function turnOn() {
@@ -79,7 +81,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const atEnd = useRef(true);
   const toEnd = () => { const el = listRef.current; if (el && atEnd.current) el.scrollTop = el.scrollHeight; };
   const [sel, setSel] = useState<string | null>(null);
-  const { profile } = useAuth();
+  const { profile, patch } = useAuth();
   const [editing, setEditing] = useState<string | null>(null);
   const [fwd, setFwd] = useState<string | null>(null);
   const [find, setFind] = useState<string | null>(null);
@@ -118,9 +120,13 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const [reply, setReply] = useState<Message['replyTo'] | null>(null);
 
   // Conversations, plus the person we are about to write to for the first time.
-  const rows = chats.map(c => ({ id: c.members.find(m => m !== selfId) ?? '', last: c })).filter(r => r.id);
-  if (current && !rows.some(r => r.id === current)) rows.unshift({ id: current, last: undefined as unknown as Chat });
-  const cur = current ?? rows[0]?.id ?? null;
+  const other = (c: Chat) => c.members.find(m => m !== selfId) ?? '';
+  const asRow = (c: Chat) => ({ id: other(c), last: c });
+  const rows = chats.map(asRow).filter(r => r.id);
+  const asked = requests.map(asRow).filter(r => r.id);
+  if (current && !rows.some(r => r.id === current) && !asked.some(r => r.id === current)) rows.unshift({ id: current, last: undefined as unknown as Chat });
+  const listed = showRequests && asked.length ? asked : rows;
+  const cur = current ?? listed[0]?.id ?? null;
   const msgs = useMessages(cur ? chatIdFor(selfId, cur) : null);
   const curPerson = cur ? people[cur] : undefined;
   const presence = useLastSeen(cur);
@@ -158,7 +164,29 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     window.history.replaceState(null, '', `#social/${id}`);
     return () => { stopPresence(); setViewingChat(null); if (window.location.hash.startsWith('#social/')) window.history.replaceState(null, '', '#social'); };
   }, [cur, selfId]);
-  const curChat = chats.find(c => c.members.includes(cur ?? '#'));
+  const curChat = [...chats, ...requests].find(c => c.members.includes(cur ?? '#'));
+  const incoming = !!curChat?.status && curChat.by !== selfId;
+  const waiting = !!curChat?.status && curChat.by === selfId;
+  const pending = incoming || waiting;
+  // A first message to someone who has not added you back goes as a request: say so before they type.
+  const [firstIsRequest, setFirstIsRequest] = useState(false);
+  useEffect(() => {
+    setFirstIsRequest(false);
+    if (!cur || curChat) return;
+    let off = false;
+    isMutual(selfId, cur).then(m => { if (!off) setFirstIsRequest(!m); }).catch(() => {});
+    return () => { off = true; };
+  }, [cur, !!curChat, selfId]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function answer(what: 'accept' | 'decline' | 'block') {
+    if (!cur || !curChat) return;
+    if (what === 'block' && !window.confirm(t('Block {name}? They will not be able to message you, and you will no longer see them or their photos.', { name: curPerson?.name ?? t('Member') }))) return;
+    try {
+      if (what === 'block') await patch({ blocked: arrayUnion(cur), friends: arrayRemove(cur) });
+      else await (what === 'accept' ? acceptRequest : declineRequest)(curChat.id);
+      setShowRequests(false);
+      if (what !== 'accept') { setOpen(false); onSelect(null); }
+    } catch (e) { toast(errMsg(e, 'Could not answer the request.'), 'error'); }
+  }
   const lastMineId = [...msgs].reverse().find(x => x.from === selfId)?.id;
   const typedAt = cur ? curChat?.typing?.[cur] ?? 0 : 0;
   // Devices' clocks differ, so we never compare their time with ours: we note WHEN WE SAW the value change and show "typing" for 5 s from then.
@@ -169,7 +197,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const otherTyping = !!cur && typedAt > 0 && now - seenTyping.current.at < 5000 && !(curChat?.lastFrom === cur && curChat.lastAt >= typedAt);
   const curUnread = !!curChat && isUnread(curChat) && open;
   useEffect(() => { if (curUnread && curChat) markRead(curChat.id); }, [curUnread, curChat?.lastAt]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hasRows = rows.length > 0;
+  const hasRows = rows.length + asked.length > 0;
   useLayoutEffect(() => { atEnd.current = true; }, [cur, open]);
   useLayoutEffect(() => {
     if (msgs[msgs.length - 1]?.from === selfId) atEnd.current = true; // what I just sent is always shown
@@ -216,14 +244,15 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
       {ps === 'off' && <button className="btn sm pri" onClick={turnOn}>{t("Turn on notifications")}</button>}
     </div>
   );
-  if (!rows.length) return <>{banner}<State icon="msg" title={t("No conversations yet")} text={t("Open a friend’s profile and tap Message.")} /></>;
+  if (!hasRows) return <>{banner}<State icon="msg" title={t("No conversations yet")} text={t("Open a friend’s profile and tap Message.")} /></>;
 
   return (
     <div className={open ? 'chatwrap open' : 'chatwrap'}>
     {banner}
     <div className={`chat ${open ? 'open' : ''}`}>
       <div className="cl">
-        {rows.map(r => {
+        {asked.length > 0 && <button type="button" className="btn sm" style={{ margin: 10 }} onClick={() => { setShowRequests(!showRequests); onSelect(null); }}>{showRequests ? t('Back to conversations') : t('Message requests ({n})', { n: asked.length })}</button>}
+        {listed.map(r => {
           const p = people[r.id];
           return (
             <button key={r.id} className={`cr ${r.id === cur ? 'on' : ''}`} onClick={() => { onSelect(r.id); setOpen(true); }}>
@@ -258,7 +287,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
               <SwipeReply onReply={() => startReply(m, label)}>
               <div className={`mrow ${mine ? 'me' : ''} ${joinUp ? 'jup' : ''} ${joinDown ? 'jdown' : ''}`}>
                 {m.replyTo && <div className="quote">{m.replyTo.text}</div>}
-                <div className={`bub ${m.share || m.img ? 'media' : ''} ${mine ? 'me' : ''}`} onClick={() => setSel(sel === m.id ? null : m.id)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') setSel(sel === m.id ? null : m.id); }}>
+                <div className={`bub ${m.share || m.img ? 'media' : ''} ${mine ? 'me' : ''}`} onClick={() => !pending && setSel(sel === m.id ? null : m.id)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') setSel(sel === m.id ? null : m.id); }}>
                   {m.share ? <ShareCard m={m} /> : m.audio ? <audio controls preload="metadata" src={m.audio} onClick={e => e.stopPropagation()} style={{ maxWidth: '100%', height: 36 }} /> : m.img ? <img src={m.img} alt={t("Photo")} style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 'var(--r)' }} /> : m.text}
                 </div>
                 {(!joinDown || seen || m.edited) && <span className="seen">{[clock(m.createdAt), m.edited ? 'edited' : '', seen].filter(Boolean).join(' · ')}</span>}
@@ -281,7 +310,17 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
         {otherTyping && <div className="typing" aria-live="polite">{curPerson?.name ?? t("They")}{" "}{t("is typing…")}</div>}
         {editing && <div className="rpv"><span>{t("Editing message")}</span><button type="button" className="ib" aria-label={t("Cancel editing")} onClick={() => { setEditing(null); setDraft(''); }}><Icon name="x" size={16} /></button></div>}
         {reply && <div className="rpv"><span>{t("Replying to:")}{" "}{reply.text}</span><button type="button" className="ib" aria-label={t("Cancel reply")} onClick={() => setReply(null)}><Icon name="x" size={16} /></button></div>}
-        {rec ? (
+        {(firstIsRequest && !curChat) && <p className="sub" style={{ padding: '6px 14px', fontSize: 'var(--t-meta)' }}>{t('This person has not added you back: your message will be sent as a request.')}</p>}
+        {incoming ? (
+          <div className="cf" style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
+            <p className="sub" style={{ width: '100%', textAlign: 'center' }}>{t('{name} wants to chat with you.', { name: curPerson?.name ?? t('Member') })}</p>
+            <button type="button" className="btn pri" onClick={() => void answer('accept')}>{t('Accept')}</button>
+            <button type="button" className="btn" onClick={() => void answer('decline')}>{t('Decline')}</button>
+            <button type="button" className="btn ghost" onClick={() => void answer('block')}>{t('Block')}</button>
+          </div>
+        ) : waiting ? (
+          <p className="sub cf" style={{ justifyContent: 'center', textAlign: 'center' }}>{t('Request sent. You can write more once it is accepted.')}</p>
+        ) : rec ? (
           <div className="cf recbar">
             <button type="button" className="ib" aria-label={t("Cancel recording")} onClick={() => void finishVoice(false)}><Icon name="trash" size={20} /></button>
             <span className="recdot">{rec.r ? '●' : '…'} {Math.floor(rec.secs / 60)}:{String(rec.secs % 60).padStart(2, '0')}</span>
@@ -290,9 +329,9 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
         ) : (
         <form className="cf" onSubmit={send}>
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => pickPhoto(e.target.files?.[0])} />
-            <button type="button" className="ib" aria-label={t("Send a photo")} disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="image" size={20} /></button>
-            {voiceSupported() && !draft && <button type="button" className="ib" aria-label={t("Record a voice message")} disabled={busy} onClick={() => void beginVoice()}><Icon name="mic" size={20} /></button>}
-            <input ref={inputRef} className="input" placeholder={t("Message…")} autoComplete="off" maxLength={1000} aria-label={t("Message")} value={draft} onChange={e => { setDraft(e.target.value); if (cur && e.target.value) pingTyping(chatIdFor(selfId, cur), selfId); }} />
+            {!firstIsRequest && <button type="button" className="ib" aria-label={t("Send a photo")} disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="image" size={20} /></button>}
+            {!firstIsRequest && voiceSupported() && !draft && <button type="button" className="ib" aria-label={t("Record a voice message")} disabled={busy} onClick={() => void beginVoice()}><Icon name="mic" size={20} /></button>}
+            <input ref={inputRef} className="input" placeholder={t("Message…")} autoComplete="off" maxLength={1000} aria-label={t("Message")} value={draft} onChange={e => { setDraft(e.target.value); if (cur && curChat && e.target.value) pingTyping(chatIdFor(selfId, cur), selfId); }} />
             <button className="btn pri" aria-label={t("Send")} disabled={busy || !draft.trim()}><Icon name="send" size={18} /></button>
           </form>
         )}

@@ -137,9 +137,11 @@ async function run(req: any, res: any) {
   }
 
   // 3. Recipient subscriptions + sender name.
-  const [subDoc, me] = await Promise.all([getDoc(`pushSubs/${other}`), getDoc(`users/${uid}`)]);
+  const status = str(chat.fields?.status);
+  if (status === 'declined') { res.status(200).json({ sent: 0, skipped: 'declined' }); return; }
+  const [subDoc, me, them] = await Promise.all([getDoc(`pushSubs/${other}`), getDoc(`users/${uid}`), getDoc(`users/${other}`)]);
   const subs = (subDoc?.fields?.subs?.arrayValue?.values ?? []).map(str).filter(Boolean).slice(-5);
-  const payload = JSON.stringify({ title: str(me?.fields?.name) || 'New message', body: str(chat.fields?.lastMessage), tag: chatId, url: '/#social' });
+  const payload = JSON.stringify({ title: str(me?.fields?.name) || 'New message', body: status === 'request' ? ({ fr: 'Demande de message', ru: 'Запрос на переписку' }[str(them?.fields?.lang)] ?? 'Message request') : str(chat.fields?.lastMessage), tag: chatId, url: '/#social' });
 
   setVapidDetails('mailto:noreply@yourspace.app', pub, priv);
   const results = await Promise.allSettled(subs.map(async s => sendNotification(subscription(s), payload, { TTL: 3600, urgency: 'high' })));

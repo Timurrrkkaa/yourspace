@@ -175,7 +175,8 @@ export default async function handler(req: any, res: any) {
     const [chat, me, other, mine, theirs] = await Promise.all([getDoc(`chats/${chatId}`), getDoc(`users/${uid}`), getDoc(`users/${to}`), getDoc(`private/${uid}`), getDoc(`private/${to}`)]);
     const list = (d: FsDoc | null, f: string) => (d?.fields?.[f]?.arrayValue?.values ?? []).map(str);
     if (!other || [...list(other, 'blocked'), ...list(theirs, 'blocked')].includes(uid) || [...list(me, 'blocked'), ...list(mine, 'blocked')].includes(to)) { res.status(403).json({ error: 'You cannot send a voice message to this person.' }); return; }
-    if (!chat && !list(me, 'friends').includes(to)) { res.status(403).json({ error: 'You can only send voice messages to friends.' }); return; }
+    // Only in an open conversation: a request must be accepted first, and a new one needs friends on both sides.
+    if (chat ? !!chat.fields?.status : !(list(me, 'friends').includes(to) && list(other, 'friends').includes(uid))) { res.status(403).json({ error: 'Photos and voice messages are for friends who added you back, or once your request is accepted.' }); return; }
     await countVoice(uid);
     const text = (await transcribe(buf, mime)).trim();
     // Anything doubtful is refused: nobody reviews audio, so there is no "keep for review" path here.

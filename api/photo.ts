@@ -141,7 +141,8 @@ export default async function handler(req: any, res: any) {
       const [chat, me, other, mine, theirs] = await Promise.all([getDoc(`chats/${chatId}`), getDoc(`users/${uid}`), getDoc(`users/${to}`), getDoc(`private/${uid}`), getDoc(`private/${to}`)]);
       const list = (d: FsDoc | null, f: string) => (d?.fields?.[f]?.arrayValue?.values ?? []).map(str);
       if (!other || [...list(other, 'blocked'), ...list(theirs, 'blocked')].includes(uid) || [...list(me, 'blocked'), ...list(mine, 'blocked')].includes(to)) { res.status(403).json({ error: 'You cannot send a photo to this person.' }); return; }
-      if (!chat && !list(me, 'friends').includes(to)) { res.status(403).json({ error: 'You can only send photos to friends.' }); return; }
+      // Only in an open conversation: a request must be accepted first, and a new one needs friends on both sides.
+      if (chat ? !!chat.fields?.status : !(list(me, 'friends').includes(to) && list(other, 'friends').includes(uid))) { res.status(403).json({ error: 'Photos and voice messages are for friends who added you back, or once your request is accepted.' }); return; }
       await countUpload(uid);
       if (!verdictOk(await moderate([{ type: 'image_url', image_url: { url: image } }]))) {
         res.status(422).json({ error: 'This photo was refused by the automatic safety check. See the Community rules.' }); return;

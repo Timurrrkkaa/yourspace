@@ -1,21 +1,41 @@
-import { collection, deleteDoc, deleteField, doc, limit, updateDoc, onSnapshot, orderBy, query, where, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, limit, updateDoc, onSnapshot, orderBy, query, where, writeBatch } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { db } from './firebase';
 import { notifyPush } from './push';
+import { t } from './i18n';
 
-export interface Chat { id: string; members: string[]; lastMessage: string; lastAt: number; lastFrom: string; reads?: Record<string, number>; typing?: Record<string, number> }
+export interface Chat { id: string; members: string[]; lastMessage: string; lastAt: number; lastFrom: string; reads?: Record<string, number>; typing?: Record<string, number>; status?: 'request' | 'declined'; by?: string }
 export interface Share { id: string; title: string; source: string; kind: 'news' | 'post'; url?: string; img?: string }
 export interface Message { id: string; from: string; text: string; createdAt: number; img?: string; ratio?: number; audio?: string; dur?: number; edited?: boolean; share?: Share; reactions?: Record<string, string>; replyTo?: { id: string; text: string; from: string } }
 export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🔥'];
 
 export const chatIdFor = (a: string, b: string) => [a, b].sort().join('_');
 
+/** Did each of the two add the other? */
+export async function isMutual(me: string, other: string) {
+  const [mine, theirs] = await Promise.all([getDoc(doc(db, 'users', me)), getDoc(doc(db, 'users', other))]);
+  return !!(mine.data()?.friends ?? []).includes(other) && !!(theirs.data()?.friends ?? []).includes(me);
+}
+
+export const acceptRequest = (chatId: string) => updateDoc(doc(db, 'chats', chatId), { status: deleteField(), by: deleteField() });
+export const declineRequest = (chatId: string) => updateDoc(doc(db, 'chats', chatId), { status: 'declined' });
+
+/** Sends a message; to someone who has not added you back, the first one goes as a request. */
 export async function sendMessage(me: string, other: string, text: string, share?: Share, replyTo?: Message['replyTo']) {
   const id = chatIdFor(me, other);
   const now = Date.now();
+  const mine = await getDocs(query(collection(db, 'chats'), where('members', 'array-contains', me)));
+  const chat = mine.docs.find(d => d.id === id)?.data() as Chat | undefined;
+  let request = false;
+  if (chat?.status) {
+    if (!(await isMutual(me, other))) throw new Error(t('Waiting for an answer to the message request.'));
+    await acceptRequest(id);
+  } else if (!chat) request = !(await isMutual(me, other));
+  if (request && (share || replyTo)) throw new Error(t('This person has not added you back yet. Send a message first.'));
   const batch = writeBatch(db);
-  batch.set(doc(db, 'chats', id), { members: [me, other].sort(), lastMessage: (share ? '🔗 ' : '') + text.slice(0, 120), lastAt: now, lastFrom: me }, { merge: true });
-  batch.set(doc(collection(db, 'chats', id, 'messages')), { from: me, text, createdAt: now, ...(share ? { share } : {}), ...(replyTo ? { replyTo } : {}) });
+  batch.set(doc(db, 'chats', id), { members: [me, other].sort(), lastMessage: (share ? '🔗 ' : '') + text.slice(0, 120), lastAt: now, lastFrom: me, ...(request ? { status: 'request', by: me } : {}) }, { merge: true });
+  const message = request ? doc(db, 'chats', id, 'messages', 'request') : doc(collection(db, 'chats', id, 'messages'));
+  batch.set(message, { from: me, text: request ? text.slice(0, 500) : text, createdAt: now, ...(share ? { share } : {}), ...(replyTo ? { replyTo } : {}) });
   await batch.commit();
   void notifyPush(id);
 }

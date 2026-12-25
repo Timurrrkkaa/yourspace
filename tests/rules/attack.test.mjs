@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc, arrayUnion, writeBatch } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, getDocs, setDoc, updateDoc, arrayUnion, writeBatch } from 'firebase/firestore';
 
 Object.assign(process.env, {
   FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ project_id: 'demo-yourspace', client_email: 'test@demo-yourspace.invalid',
@@ -97,13 +97,43 @@ test('a signed-in attacker cannot read or write what is not theirs', async () =>
   await assertFails(setDoc(doc(m, 'usernames/victim'), { uid: 'mallory' }));
 });
 
-// KNOWN WEAKNESS, kept here on purpose until it is decided: "friends" is one-way, so anyone can add a person and
-// write to them. Change this test to assertFails when messages require that the other person added you back.
-test('known: a stranger who adds you can write to you (blocking stops it)', async () => {
+// A stranger may send one text request. Nothing more gets through until the other person accepts.
+test('message requests: one text, answered only by the person who received it', async () => {
+  await env.withSecurityRulesDisabled(c => updateDoc(doc(c.firestore(), 'users/mallory'), { friends: [] }));
   const m = env.authenticatedContext('mallory').firestore();
+  const v = env.authenticatedContext('victim').firestore();
   await assertSucceeds(updateDoc(doc(m, 'users/mallory'), { friends: ['victim'] }));
-  const b = writeBatch(m);
-  b.set(doc(m, 'chats/mallory_victim'), { members: ['mallory', 'victim'], lastMessage: 'spam', lastAt: 1, lastFrom: 'mallory' });
-  b.set(doc(m, 'chats/mallory_victim/messages/1'), { from: 'mallory', text: 'spam', createdAt: 1 });
+  const chat = 'chats/mallory_victim';
+  const head = { members: ['mallory', 'victim'], lastMessage: 'hello', lastAt: 1, lastFrom: 'mallory' };
+  const msg = { from: 'mallory', text: 'hello', createdAt: 1 };
+  const start = (data, id = 'request', body = msg, path = chat) => { const b = writeBatch(m); b.set(doc(m, path), data); b.set(doc(m, `${path}/messages/${id}`), body); return b.commit(); };
+  await assertFails(start(head)); // not mutual: cannot open a normal conversation
+  await assertFails(start({ ...head, status: 'request', by: 'victim' }));
+  await assertFails(start({ ...head, status: 'request', by: 'mallory' }, 'other'));
+  await assertFails(start({ ...head, status: 'request', by: 'mallory' }, 'request', { ...msg, share: { id: 'a', title: 't', source: 's', kind: 'news' } }));
+  await assertFails(start({ ...head, members: ['mallory', 'victim'], status: 'request', by: 'mallory' }, 'request', msg, 'chats/victim_mallory'));
+  await assertSucceeds(start({ ...head, status: 'request', by: 'mallory' }));
+  await assertFails(setDoc(doc(m, `${chat}/messages/2`), msg));
+  await assertFails(updateDoc(doc(m, chat), { lastMessage: 'spam', lastAt: 2 }));
+  await assertFails(updateDoc(doc(m, `${chat}/messages/request`), { text: 'changed' }));
+  await assertFails(updateDoc(doc(m, chat), { status: deleteField(), by: deleteField() }));
+  await assertFails(setDoc(doc(v, `${chat}/messages/3`), { from: 'victim', text: 'hi', createdAt: 2 }));
+  await assertSucceeds(updateDoc(doc(v, chat), { status: 'declined' }));
+  await assertFails(updateDoc(doc(m, chat), { status: 'request' }));
+  await assertSucceeds(updateDoc(doc(v, chat), { status: deleteField(), by: deleteField() }));
+  await assertSucceeds(setDoc(doc(m, `${chat}/messages/4`), msg));
+  await assertSucceeds(setDoc(doc(v, `${chat}/messages/5`), { from: 'victim', text: 'hi', createdAt: 3 }));
+  await assertSucceeds(updateDoc(doc(v, chat), { lastMessage: 'hi', lastAt: 3, lastFrom: 'victim' }));
+});
+
+test('friends on both sides write without a request', async () => {
+  await env.withSecurityRulesDisabled(async c => {
+    await setDoc(doc(c.firestore(), 'users/ann'), { name: 'a', username: 'ann', private: false, friends: ['ben'] });
+    await setDoc(doc(c.firestore(), 'users/ben'), { name: 'b', username: 'ben', private: false, friends: ['ann'] });
+  });
+  const a = env.authenticatedContext('ann').firestore();
+  const b = writeBatch(a);
+  b.set(doc(a, 'chats/ann_ben'), { members: ['ann', 'ben'], lastMessage: 'yo', lastAt: 1, lastFrom: 'ann' }, { merge: true });
+  b.set(doc(a, 'chats/ann_ben/messages/1'), { from: 'ann', text: 'yo', createdAt: 1 });
   await assertSucceeds(b.commit());
 });

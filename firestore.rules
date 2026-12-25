@@ -198,16 +198,35 @@ service cloud.firestore {
           && (!exists(/databases/$(database)/documents/private/$(otherMember(d)))
               || !(request.auth.uid in get(/databases/$(database)/documents/private/$(otherMember(d))).data.get('blocked', [])));
       }
+      // Friends on both sides write freely. Otherwise the first message is a request (status "request", "by" = sender)
+      // that the other person accepts (status removed) or declines.
+      function mutual(d) {
+        return otherMember(d) in get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('friends', [])
+          && request.auth.uid in get(/databases/$(database)/documents/users/$(otherMember(d))).data.get('friends', []);
+      }
       allow read: if request.auth != null && request.auth.uid in resource.data.members;
-      // First message: you can only start a chat with someone you added as a friend (stops cold spam).
+      // You can only start a conversation with someone you added.
       allow create: if request.auth != null
         && request.resource.data.members.size() == 2
         && request.auth.uid in request.resource.data.members
         && request.resource.data.members.hasAny(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.friends)
         && notBlockedBy(request.resource.data)
-        && chatId in [request.resource.data.members[0] + '_' + request.resource.data.members[1],
-                      request.resource.data.members[1] + '_' + request.resource.data.members[0]];
+        && request.resource.data.members[0] < request.resource.data.members[1]
+        && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1]
+        && (('status' in request.resource.data)
+            ? request.resource.data.status == 'request' && request.resource.data.by == request.auth.uid
+            : mutual(request.resource.data));
+      // Answering a request: the person who received it accepts or declines; it also opens once both added each other.
       allow update: if request.auth != null
+        && request.auth.uid in resource.data.members
+        && 'status' in resource.data
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'by'])
+        && notBlockedBy(resource.data)
+        && ((resource.data.by != request.auth.uid
+              && (!('status' in request.resource.data) || request.resource.data.status == 'declined'))
+            || (!('status' in request.resource.data) && mutual(resource.data)));
+      allow update: if request.auth != null
+        && !('status' in resource.data)
         && request.auth.uid in resource.data.members
         && request.resource.data.members == resource.data.members
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage', 'lastAt', 'lastFrom', 'reads', 'typing'])
@@ -236,11 +255,20 @@ service cloud.firestore {
           && (!(request.auth.uid in d.reactions) || d.reactions[request.auth.uid] in ['❤️', '😂', '😮', '😢', '👍', '🔥']);
       }
       match /messages/{messageId} {
+        function accepted() { return !('status' in get(/databases/$(database)/documents/chats/$(chatId)).data); }
+        // Before the answer: one plain text message from the sender, nothing else.
+        function mayWrite(m) {
+          let chat = getAfter(/databases/$(database)/documents/chats/$(chatId)).data;
+          return !('status' in chat)
+            || (chat.status == 'request' && chat.by == request.auth.uid && messageId == 'request'
+                && m.keys().hasOnly(['from', 'text', 'createdAt']) && m.text.size() <= 500);
+        }
         allow read: if request.auth != null
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members;
         allow create: if request.auth != null
           && request.auth.uid in getAfter(/databases/$(database)/documents/chats/$(chatId)).data.members
           && request.resource.data.from == request.auth.uid
+          && mayWrite(request.resource.data)
           && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt', 'share', 'replyTo'])
           && (!('share' in request.resource.data) || validShare(request.resource.data.share))
           && (!('replyTo' in request.resource.data) || validReply(request.resource.data.replyTo))
@@ -249,11 +277,13 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 1000;
         allow update: if request.auth != null
           && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.members
+          && accepted()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
           && reactionsOk(request.resource.data);
         // You can edit the text of your own text-only messages (never photos, voice or shares).
         allow update: if request.auth != null
           && resource.data.from == request.auth.uid
+          && accepted()
           && !('img' in resource.data) && !('audio' in resource.data) && !('share' in resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited'])
           && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
