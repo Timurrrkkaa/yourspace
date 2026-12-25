@@ -198,7 +198,7 @@ export default async function handler(req: any, res: any) {
     const msg = e instanceof Error ? e.message : '';
     if (msg === 'fast') { res.status(429).json({ error: 'One voice message per minute. Please wait a little.' }); return; }
     if (msg === 'rate') { res.status(429).json({ error: 'Daily voice message limit reached. Try again tomorrow.' }); return; }
-    if (msg.startsWith('transcribe-')) { res.status(503).json({ error: 'The safety check is unavailable right now. Try again later.', detail: msg }); return; }
+    if (msg.startsWith('transcribe-')) { res.status(503).json({ error: 'The safety check is unavailable right now. Try again later.' }); return; }
     if (msg === 'moderation-unavailable') { res.status(503).json({ error: 'The safety check is unavailable right now. Try again later.' }); return; }
     console.error('voice failed', msg);
     res.status(500).json({ error: 'Could not send the voice message.' });

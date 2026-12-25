@@ -186,6 +186,6 @@ export default async function handler(req: any, res: any) {
     if (msg === 'moderation-unavailable') { res.status(503).json({ error: 'The safety check is unavailable right now. Please try again later.' }); return; }
     if (msg === 'rate') { res.status(429).json({ error: `Limit reached: ${DAILY_IMAGES} photos per day.` }); return; }
     console.error('photo failed', msg);
-    res.status(500).json({ error: 'Could not upload the photo.', detail: msg.slice(0, 160) });
+    res.status(500).json({ error: 'Could not upload the photo.' });
   }
 }

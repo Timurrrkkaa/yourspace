@@ -154,6 +154,6 @@ export default async function handler(req: any, res: any) {
     const msg = e instanceof Error ? e.message : '';
     if (msg === 'moderation-unavailable') { res.status(503).json({ error: 'The safety check is unavailable right now. Please try again later.' }); return; }
     console.error('comment failed', msg);
-    res.status(500).json({ error: 'Could not post the comment.', detail: msg.slice(0, 160) });
+    res.status(500).json({ error: 'Could not post the comment.' });
   }
 }

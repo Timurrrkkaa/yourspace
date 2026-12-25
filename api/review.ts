@@ -149,6 +149,6 @@ export default async function handler(req: any, res: any) {
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';
     console.error('review failed', msg);
-    res.status(500).json({ error: 'Could not complete the action.', detail: msg.slice(0, 160) });
+    res.status(500).json({ error: 'Could not complete the action.' });
   }
 }

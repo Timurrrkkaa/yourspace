@@ -81,7 +81,7 @@ export default async function handler(req: any, res: any) {
     await run(req, res);
   } catch (e) {
     console.error('notify failed', e instanceof Error ? e.message : e);
-    res.status(500).json({ error: 'Push failed', detail: (e instanceof Error ? e.message : '').slice(0, 160) });
+    res.status(500).json({ error: 'Push failed' });
   }
 }
 
