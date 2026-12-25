@@ -100,8 +100,9 @@ minors), so keep the report button and review reports; add Terms/contact before 
 - **Legal pages:** `#terms` and `#privacy` (templates, not legal advice). Set `VITE_CONTACT_EMAIL` and `VITE_OPERATOR_NAME` in Vercel.
 - **App Check:** set `VITE_RECAPTCHA_SITE_KEY`; in the Firebase console register the reCAPTCHA v3 secret and keep "Unenforced"
   until the metrics look healthy, then enforce Firestore. Server functions use the service account, which App Check does not block.
-- **CSP:** shipped as `Content-Security-Policy-Report-Only` in `vercel.json`. Browse the app, then check Profile → Settings →
-  "Legal & security" for blocked resources; fix the policy, then rename the header to `Content-Security-Policy`.
+- **CSP:** enforced by the `Content-Security-Policy` header in `vercel.json`. If something stops loading, check Profile →
+  Settings → "Security check" for blocked resources and add the missing source (or rename the header back to
+  `Content-Security-Policy-Report-Only` while investigating).
 - `api/notify.ts` now reads Firestore with the service account; `pushSubs` and `presence` are owner-only in the rules.
 
 ## Aesthetic photos (Pexels)
