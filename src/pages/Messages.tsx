@@ -332,7 +332,7 @@ export function Messages({ selfId, chats, people, current, onSelect, onFriends }
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => pickPhoto(e.target.files?.[0])} />
             {!firstIsRequest && <button type="button" className="ib" aria-label={t("Send a photo")} disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="image" size={20} /></button>}
             {!firstIsRequest && voiceSupported() && !draft && <button type="button" className="ib" aria-label={t("Record a voice message")} disabled={busy} onClick={() => void beginVoice()}><Icon name="mic" size={20} /></button>}
-            <input ref={inputRef} className="input" placeholder={t("Message…")} autoComplete="off" maxLength={1000} aria-label={t("Message")} value={draft} onChange={e => { setDraft(e.target.value); if (cur && curChat && e.target.value) pingTyping(chatIdFor(selfId, cur), selfId); }} />
+            <input ref={inputRef} enterKeyHint="send" className="input" placeholder={t("Message…")} autoComplete="off" maxLength={1000} aria-label={t("Message")} value={draft} onChange={e => { setDraft(e.target.value); if (cur && curChat && e.target.value) pingTyping(chatIdFor(selfId, cur), selfId); }} />
             <button className="btn pri" aria-label={t("Send")} disabled={busy || !draft.trim()}><Icon name="send" size={18} /></button>
           </form>
         )}

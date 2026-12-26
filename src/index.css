@@ -218,7 +218,7 @@ label.f{display:block;font-size:var(--t-meta);font-weight:500;color:var(--mu);ma
 .mc{display:block;position:relative;break-inside:avoid;margin-bottom:24px}
 .mc .im{display:block;width:100%;position:relative;overflow:hidden;cursor:pointer;border-radius:var(--r);background:var(--s3)}
 .mc .im img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.2,.7,.3,1)}
-.mc:hover .im img{transform:scale(1.025)}
+@media(hover:hover){.mc:hover .im img{transform:scale(1.025)}}
 .mc button.im{padding:0}
 .mc .body{padding:10px 2px 0}
 .story{display:flex;flex-direction:column;gap:8px;width:100%;padding:18px 16px;text-align:left;border:1px solid var(--line);border-radius:var(--r);background:var(--s1);overflow-wrap:anywhere}
@@ -256,7 +256,7 @@ label.f{display:block;font-size:var(--t-meta);font-weight:500;color:var(--mu);ma
 .bc{display:block;width:100%;text-align:left}
 .bc .cv{position:relative}
 .bc .cv .cover{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:var(--r);background:var(--s2);transition:filter var(--fast),transform var(--fast)}
-.bc:hover .cv .cover{transform:translateY(-3px);filter:brightness(1.06)}
+@media(hover:hover){.bc:hover .cv .cover{transform:translateY(-3px);filter:brightness(1.06)}}
 .bc .t{display:block;margin-top:12px;font-size:var(--t-head);font-weight:600;letter-spacing:-.022em;line-height:1.3}
 .bc .m{display:flex;flex-wrap:wrap;column-gap:6px;margin-top:2px;color:var(--mu);font-size:var(--t-meta)}
 @media(max-width:560px){.bgrid{grid-template-columns:1fr 1fr;gap:24px 14px}.bc .t{font-size:var(--t-body)}.bc .m{font-size:var(--t-caption);flex-wrap:wrap}.bc .m .row{display:none}}
@@ -341,7 +341,7 @@ label.f{display:block;font-size:var(--t-meta);font-weight:500;color:var(--mu);ma
 .mh{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .hero{border-radius:var(--r);overflow:hidden;margin-bottom:16px}
 .hero img{display:block;width:100%;max-height:52vh;object-fit:cover}
-@media(max-width:600px){.ov{align-items:end;padding:0}.md{width:100%;max-height:92vh;border-radius:var(--r-xl) var(--r-xl) 0 0;padding-bottom:calc(26px + env(safe-area-inset-bottom))}}
+@media(max-width:600px){.ov{align-items:end;padding:0}.md{width:100%;max-height:92vh;max-height:92dvh;border-radius:var(--r-xl) var(--r-xl) 0 0;padding-bottom:calc(26px + env(safe-area-inset-bottom))}}
 /* Dialogs with a search box open at the top so the phone keyboard never hides them. */
 .ov.top{align-items:start;padding:max(12px,env(safe-area-inset-top)) 12px 12px}
 .ov.top .md{width:min(480px,100%);max-height:80dvh;margin:0 auto;border-radius:var(--r-l)}
@@ -410,7 +410,7 @@ label.f{display:block;font-size:var(--t-meta);font-weight:500;color:var(--mu);ma
   .chatwrap.open .chat,body.chat-open .chatwrap .chat{bottom:auto;top:var(--vvt,0);height:var(--vvh,100dvh)}
   body.kb .chatwrap.open .cf,body.kb.chat-open .cf{padding-bottom:10px}
   .chatwrap.open .chat .cp{padding-top:env(safe-area-inset-top)}
-  .chatwrap.open .cf,body.chat-open .cf{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+  .chatwrap.open .cf,body.chat-open .cf{padding-bottom:max(28px,calc(8px + env(safe-area-inset-bottom)))}
 }
 
 /* ---------- welcome / onboarding ---------- */
@@ -438,10 +438,10 @@ label.f{display:block;font-size:var(--t-meta);font-weight:500;color:var(--mu);ma
 /* ---------- tablet and phone shell ---------- */
 @media(max-width:860px){
   .app{display:block}.side{display:none}
-  .topbar{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 16px 0}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
   .main{padding:22px max(18px,env(safe-area-inset-right)) calc(116px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
   .today .sec{margin-top:32px}
-  .bottom{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:40;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;padding:5px;border-radius:var(--r-xl);background:color-mix(in srgb,var(--s1) 92%,transparent)}
+  .bottom{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:40;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;padding:5px;border-radius:var(--r-xl);background:color-mix(in srgb,var(--s1) 92%,transparent)}
   .greet .avlink{display:none}
   .bottom .navbtn{flex-direction:column;justify-content:center;gap:2px;padding:7px 2px;border-radius:var(--r-l);font-size:var(--t-micro);text-align:center}
   .bottom .navbtn:hover{background:transparent}
@@ -562,3 +562,23 @@ label.f{display:block;font-size:var(--t-meta);font-weight:500;color:var(--mu);ma
 @keyframes burst{0%{opacity:0;transform:scale(.3)}25%{opacity:1;transform:scale(1.15)}45%{transform:scale(.95)}75%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.1) translateY(-14px)}}
 .uc .grow>.sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plist .uc .grow{overflow:hidden}
+
+/* ---------- phones: fingers, keyboard, small screens ---------- */
+/* While the keyboard is up, a window sits in the part of the screen that is still visible (see Modal.tsx). */
+.ov.kb{bottom:auto}
+.ov.kb .md{max-height:100%}
+@media(pointer:coarse){
+  .btn,.seg button{min-height:44px}
+  .dots button{width:40px;height:40px}
+  .sw2::before{content:"";position:absolute;inset:-10px -4px}
+  .uc .nm{padding:11px 0;margin:-11px 0}
+  .srcline a{padding:12px 0;margin:-12px 0}
+  .legal-links a{display:inline-block;padding:12px 0}
+}
+/* Five choices (what to add to a board) do not fit side by side on a phone. */
+@media(max-width:420px){.seg:has(button:nth-child(5)) button{flex-direction:column;gap:3px;padding:6px 2px;min-width:0}}
+@media(max-width:360px){
+  .plist .uc{gap:10px;padding:12px 10px}
+  .plist .uc .av{width:42px!important;height:42px!important}
+}
+@media(pointer:coarse) and (max-width:360px){.dots{gap:6px}.dots button{width:38px;height:38px}}

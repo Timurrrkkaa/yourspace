@@ -66,7 +66,7 @@ export function PostSocial({ item }: { item: FeedItem }) {
         ))}
       </div>
       <form className="row" style={{ marginTop: 10 }} onSubmit={send}>
-        <input className="input" placeholder={t("Add a comment…")} aria-label={t("Add a comment")} maxLength={300} value={text} onChange={e => setText(e.target.value)} />
+        <input className="input" enterKeyHint="send" placeholder={t("Add a comment…")} aria-label={t("Add a comment")} maxLength={300} value={text} onChange={e => setText(e.target.value)} />
         <button className="btn pri sm" disabled={busy || !text.trim()}>{t("Post")}</button>
       </form>
     </div>

@@ -43,6 +43,25 @@ export function Modal({ title, subtitle, wide, top, onClose, children }: Props) 
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, [opener]);
+  // iPhone does not shrink the page when the keyboard opens, so the bottom of a window (its buttons) would sit under it.
+  useEffect(() => {
+    const vv = window.visualViewport, el = sheet.current, ov = el?.parentElement;
+    if (!vv || !el || !ov) return;
+    let up = false;
+    const fit = () => {
+      if (vv.scale > 1.05) return; // pinch zoom is left alone
+      const kb = window.innerHeight - vv.height > 140;
+      ov.classList.toggle('kb', kb);
+      ov.style.top = kb ? `${vv.offsetTop}px` : '';
+      ov.style.height = kb ? `${vv.height}px` : '';
+      // Once, as the keyboard arrives: bring the field being typed in into view.
+      if (kb && !up && el.contains(document.activeElement)) document.activeElement?.scrollIntoView({ block: 'nearest' });
+      up = kb;
+    };
+    fit();
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); };
+  }, []);
   useEffect(() => {
     const el = sheet.current;
     if (!el || top) return;

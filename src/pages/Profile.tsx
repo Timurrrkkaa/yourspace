@@ -195,7 +195,7 @@ export function Profile() {
       {isAdmin(user.uid) && <ModerationPanel />}
       <div className="card">
         <h3>{t("Legal & security")}</h3>
-        <p style={{ margin: '8px 0' }}><a href="#rules" target="_blank" rel="noopener">{t("Community rules")}</a> · <a href="#terms" target="_blank" rel="noopener">{t("Terms of Use")}</a> · <a href="#privacy" target="_blank" rel="noopener">{t("Privacy Policy")}</a></p>
+        <p className="legal-links" style={{ margin: '8px 0' }}><a href="#rules" target="_blank" rel="noopener">{t("Community rules")}</a> · <a href="#terms" target="_blank" rel="noopener">{t("Terms of Use")}</a> · <a href="#privacy" target="_blank" rel="noopener">{t("Privacy Policy")}</a></p>
         <p className="sub" style={{ fontSize: 'var(--t-meta)' }}>{t("Security check:")}{" "}{csp.length ? tn('blocked resource', csp.length) : t("no problem detected in this session.")}</p>
         {csp.length > 0 && <ul style={{ fontSize: 'var(--t-caption)', margin: '6px 0 0 16px' }}>{csp.slice(0, 8).map((c, i) => <li key={i} style={{ wordBreak: 'break-all' }}>{c}</li>)}</ul>}
       </div>

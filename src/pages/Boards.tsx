@@ -128,7 +128,7 @@ function AddPin({ boardId, onClose }: { boardId: string; onClose: () => void }) 
         </div>
       )}
       {(type === 'link' || type === 'article') && (
-        <div><label className="f" htmlFor="pu">{t("URL")}</label><input className="input" id="pu" placeholder={t("https://…")} inputMode="url" value={url} onChange={e => setUrl(e.target.value)} /></div>
+        <div><label className="f" htmlFor="pu">{t("URL")}</label><input className="input" id="pu" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder={t("https://…")} inputMode="url" value={url} onChange={e => setUrl(e.target.value)} /></div>
       )}
       {type === 'list' && (
         <div><label className="f" htmlFor="pl">{t("Items (one per line)")}</label><textarea className="ta" id="pl" rows={5} maxLength={2000} placeholder={t("Passport\nTickets\nCharger")} value={lines} onChange={e => setLines(e.target.value)} /></div>
@@ -210,7 +210,7 @@ function PinComments({ boardId, pin, ownerId, canWrite }: { boardId: string; pin
           {(c.authorId === user?.uid || ownerId === user?.uid) && <button className="ib" aria-label={t("Delete comment")} onClick={() => void deletePinComment(boardId, pin.id, c.id).catch(() => toast(t("Could not delete."), 'error'))}><Icon name="x" size={14} /></button>}
         </div>
       ))}
-      {canWrite && <form className="row" style={{ marginTop: 8 }} onSubmit={send}><input className="input" placeholder={t("Write a comment…")} aria-label={t("Comment on this item")} maxLength={300} value={text} onChange={e => setText(e.target.value)} /><button className="btn sm pri">{t("Send")}</button></form>}
+      {canWrite && <form className="row" style={{ marginTop: 8 }} onSubmit={send}><input className="input" enterKeyHint="send" placeholder={t("Write a comment…")} aria-label={t("Comment on this item")} maxLength={300} value={text} onChange={e => setText(e.target.value)} /><button className="btn sm pri">{t("Send")}</button></form>}
     </div>
   );
 }

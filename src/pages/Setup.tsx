@@ -105,7 +105,7 @@ export function Setup() {
               </div>
               <form onSubmit={next} noValidate>
                 <label className="f" htmlFor="un">{t("Username")}</label>
-                <input className="input" id="un" maxLength={24} autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} placeholder={t("e.g. alex.martin")} autoFocus />
+                <input className="input" id="un" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={24} autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} placeholder={t("e.g. alex.martin")} autoFocus />
                 <label className="f" htmlFor="bio">{t("Short bio (optional)")}</label>
                 <textarea className="ta" id="bio" maxLength={160} style={{ minHeight: 70 }} value={bio} onChange={e => setBio(e.target.value)} />
                 {askTerms && <TermsCheck defaultChecked={accepted} />}
