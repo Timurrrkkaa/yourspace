@@ -13,7 +13,9 @@ export const chatIdFor = (a: string, b: string) => [a, b].sort().join('_');
 
 /** Did each of the two add the other? */
 export async function isMutual(me: string, other: string) {
-  const [mine, theirs] = await Promise.all([getDoc(doc(db, 'users', me)), getDoc(doc(db, 'users', other))]);
+  // A private profile that did not add you cannot be read: then you are not friends on both sides.
+  const [mine, theirs] = await Promise.all([getDoc(doc(db, 'users', me)), getDoc(doc(db, 'users', other)).catch(() => null)]);
+  if (!theirs) return false;
   return !!(mine.data()?.friends ?? []).includes(other) && !!(theirs.data()?.friends ?? []).includes(me);
 }
 

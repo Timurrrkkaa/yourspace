@@ -3,7 +3,7 @@ import { useAuth } from './AuthContext';
 import { markChatRead, useChats, type Chat } from '../lib/chat';
 import { t, preview } from '../lib/i18n';
 
-interface ChatsCtx { chats: Chat[]; requests: Chat[]; unreadCount: number; isUnread: (c: Chat) => boolean; markRead: (chatId: string) => void }
+interface ChatsCtx { chats: Chat[]; requests: Chat[]; declined: Chat[]; unreadCount: number; isUnread: (c: Chat) => boolean; markRead: (chatId: string) => void }
 const Ctx = createContext<ChatsCtx>(null as unknown as ChatsCtx);
 export const useChatsCtx = () => useContext(Ctx);
 
@@ -16,6 +16,7 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
   const incoming = (c: Chat) => !!c.status && c.by !== uid;
   const chats = all.filter(c => !incoming(c));
   const requests = all.filter(c => incoming(c) && c.status === 'request');
+  const declined = all.filter(c => incoming(c) && c.status === 'declined');
   const isUnread = (c: Chat) => !c.status && c.lastFrom !== uid && c.lastAt > (c.reads?.[uid] ?? 0);
   const unreadCount = chats.filter(isUnread).length + requests.length;
 
@@ -38,5 +39,5 @@ export function ChatsProvider({ children }: { children: ReactNode }) {
   }, [unreadCount]);
 
   const markRead = (chatId: string) => { if (uid) markChatRead(chatId, uid).catch(() => {}); };
-  return <Ctx.Provider value={{ chats, requests, unreadCount, isUnread, markRead }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ chats, requests, declined, unreadCount, isUnread, markRead }}>{children}</Ctx.Provider>;
 }

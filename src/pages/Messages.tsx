@@ -56,7 +56,7 @@ function ShareCard({ m }: { m: Message }) {
 
 export function Messages({ selfId, chats, people, current, onSelect }: Props) {
   const toast = useToast();
-  const { isUnread, markRead, requests } = useChatsCtx();
+  const { isUnread, markRead, requests, declined } = useChatsCtx();
   const [showRequests, setShowRequests] = useState(false);
   const [ps, setPs] = useState<PushStatus | null>(null);
   useEffect(() => { pushStatus().then(setPs).catch(() => setPs('unsupported')); }, []);
@@ -164,7 +164,7 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     window.history.replaceState(null, '', `#social/${id}`);
     return () => { stopPresence(); setViewingChat(null); if (window.location.hash.startsWith('#social/')) window.history.replaceState(null, '', '#social'); };
   }, [cur, selfId]);
-  const curChat = [...chats, ...requests].find(c => c.members.includes(cur ?? '#'));
+  const curChat = [...chats, ...requests, ...declined].find(c => c.members.includes(cur ?? '#'));
   const incoming = !!curChat?.status && curChat.by !== selfId;
   const waiting = !!curChat?.status && curChat.by === selfId;
   const pending = incoming || waiting;

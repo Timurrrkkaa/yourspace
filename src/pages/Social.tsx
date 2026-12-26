@@ -113,10 +113,10 @@ export function Social() {
   const [q, setQ] = useState('');
   const [view, setView] = useState<Person | null>(null);
   const [chatWith, setChatWith] = useState<string | null>(null);
-  const { chats, unreadCount } = useChatsCtx();
+  const { chats, requests, unreadCount } = useChatsCtx();
 
   const friendIds = profile?.friends ?? [];
-  const partnerIds = chats.map(c => c.members.find(m => m !== user?.uid) ?? '').filter(Boolean);
+  const partnerIds = [...chats, ...requests].map(c => c.members.find(m => m !== user?.uid) ?? '').filter(Boolean);
   const [loaded, setLoaded] = useState(false);
   const real = usePeople([...friendIds, ...partnerIds], user?.uid ?? '', () => setLoaded(true));
   const blocked = profile?.blocked ?? [];
