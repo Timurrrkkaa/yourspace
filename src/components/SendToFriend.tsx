@@ -13,7 +13,7 @@ import { t } from '../lib/i18n';
 interface Friend { id: string; name: string; username: string; hue: number; photo: string | null }
 
 /** Sends a reference to a Feed item (title + source, never a copy of the image) to a friend as a chat message. */
-export function SendToFriend({ item, onClose }: { item: FeedItem; onClose: () => void }) {
+export function SendToFriend({ item, board, onClose }: { item?: FeedItem; board?: { id: string; name: string }; onClose: () => void }) {
   const { user, profile } = useAuth();
   const toast = useToast();
   const [friends, setFriends] = useState<Friend[] | null>(null);
@@ -30,6 +30,14 @@ export function SendToFriend({ item, onClose }: { item: FeedItem; onClose: () =>
 
   async function send(f: Friend) {
     if (!user) return;
+    if (board) {
+      // A board travels as its link; the chat shows a button to open it. Only public boards offer this.
+      const text = `${t('Look at this board: {name}', { name: board.name.slice(0, 60) })}\n${window.location.origin}/#boards/${board.id}`;
+      try { await sendMessage(user.uid, f.id, text); setSent(s => [...s, f.id]); toast(t('Sent to {name}', { name: f.name })); }
+      catch (e) { toast(errMsg(e, 'Could not send. Try again.'), 'error'); }
+      return;
+    }
+    if (!item) return;
     const share: Share = { id: item.id, title: item.title.slice(0, 200), source: item.source.slice(0, 60), kind: item.community ? 'post' : 'news', ...(item.url && item.url.startsWith('https://') && item.url.length <= 400 ? { url: item.url } : {}), ...(!item.community && item.img && item.img.length <= 600 && /^https:\/\/images\.(unsplash|pexels)\.com\//.test(item.img) ? { img: item.img } : {}) };
     try { await sendMessage(user.uid, f.id, item.title.slice(0, 140), share); setSent(s => [...s, f.id]); toast(t('Sent to {name}', { name: f.name })); }
     catch (e) { toast(errMsg(e, 'Could not send. Try again.'), 'error'); }

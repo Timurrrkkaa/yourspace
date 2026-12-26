@@ -15,7 +15,7 @@ import { State } from '../components/States';
 import { uniqueStories } from '../lib/dedupe';
 import { go } from '../lib/router';
 import { Explore } from '../components/Explore';
-import { forgetTaste, markSeen, personalisationOn, rankFeed, readTaste, setPersonalisation } from '../lib/rank';
+import { asked, forgetTaste, markSeen, personalisationOn, rankFeed, readTaste, setPersonalisation } from '../lib/rank';
 import { useToast } from '../context/ToastContext';
 import type { Category, FeedItem } from '../types';
 import { t } from '../lib/i18n';
@@ -33,21 +33,36 @@ function blocks(items: FeedItem[]) {
   return out;
 }
 
+/** Where the person was, so that coming back from another tab does not start over. Kept in memory only. */
+interface Memo { uid: string; view: 'foryou' | 'friends' | 'explore'; cat: 'All' | Category; q: string; count: number; y: number; version: number; at: number; key: string; ranked: FeedItem[] }
+let memo: Memo | null = null;
+const KEEP_MS = 30 * 60_000;
+
+function askedTopic(): Category | null {
+  try {
+    const c = sessionStorage.getItem('ys.feedcat');
+    sessionStorage.removeItem('ys.feedcat');
+    return CATS.includes(c as Category) ? (c as Category) : null;
+  } catch { return null; }
+}
+
 export function Feed() {
-  const { user, profile, toggleInterest, patch } = useAuth();
+  const { user, profile, toggleInterest, patch, setSourceHidden } = useAuth();
   const toast = useToast();
   const save = useSave();
   const [personal, setPersonal] = useState(personalisationOn);
-  const [version, setVersion] = useState(0); // bumps when the person changes how the Feed is chosen
+  const [back] = useState(() => (memo && memo.uid === user?.uid && Date.now() - memo.at < KEEP_MS ? memo : null));
+  const [topic] = useState(askedTopic);
+  const [version, setVersion] = useState(back?.version ?? 0); // bumps when the person changes how the Feed is chosen
   const prefs = usePrefs();
   const ui = useItemUI();
   const news = useNews();
   const posts = usePosts();
   const [posting, setPosting] = useState(false);
-  const [view, setView] = useState<'foryou' | 'friends' | 'explore'>('foryou');
-  const [cat, setCat] = useState<'All' | Category>('All');
-  const [q, setQ] = useState('');
-  const [count, setCount] = useState(12);
+  const [view, setView] = useState<'foryou' | 'friends' | 'explore'>(topic ? 'foryou' : back?.view ?? 'foryou');
+  const [cat, setCat] = useState<'All' | Category>(topic ?? back?.cat ?? 'All');
+  const [q, setQ] = useState(topic ? '' : back?.q ?? '');
+  const [count, setCount] = useState(topic ? 12 : back?.count ?? 12);
   const [custom, setCustom] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
 
@@ -55,6 +70,9 @@ export function Feed() {
   const interestsKey = profile?.interests.join(',') ?? '';
   const ranked = useMemo<FeedItem[]>(() => {
     if (!profile) return [];
+    const key = [user?.uid, view, cat, q, interestsKey, profile.friends.length, prefs.premium, prefs.mute, version, asked, news.updated, news.items.length, posts.items.map(p => p.id).join()].join('|');
+    if (memo?.key === key && Date.now() - memo.at < KEEP_MS) return memo.ranked; // same cards, same order, as when you left
+    const done = (l: FeedItem[]) => { memo = { uid: user?.uid ?? '', view, cat, q, version, count, y: memo?.key === key ? memo.y : 0, at: Date.now(), key, ranked: l }; return l; };
     const friendIds = profile.friends;
     const base = (view === 'friends' ? posts.items.filter(p => !!p.authorId && friendIds.includes(p.authorId)) : [...posts.items, ...news.items]).filter(i => !(i.authorId && profile.blocked.includes(i.authorId)));
     // Friends is a simple timeline; "For you" is ranked by the rules in lib/rank.ts.
@@ -67,14 +85,32 @@ export function Feed() {
       const words = prefs.mute.toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
       l = l.filter(i => !words.some(w => i.title.toLowerCase().includes(w)));
     }
-    return l;
+    return done(l);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, news.items, posts.items, cat, q, interestsKey, profile?.friends.length, prefs.premium, prefs.mute, version]);
 
   // Hiding something removes that card only: the rest of the Feed stays where it was (and Undo puts it back).
-  const list = useMemo(() => ranked.filter(i => !profile?.hidden.includes(i.id)), [ranked, profile?.hidden]);
+  const list = useMemo(() => ranked.filter(i => !profile?.hidden.includes(i.id) && !profile?.hiddenSources.includes(i.source)), [ranked, profile?.hidden, profile?.hiddenSources]);
 
-  useEffect(() => { setCount(12); }, [cat, q, view]);
+  const filters = `${view}|${cat}|${q}`;
+  const lastFilters = useRef(filters);
+  useEffect(() => { if (lastFilters.current !== filters) { lastFilters.current = filters; setCount(12); } }, [filters]);
+
+  useEffect(() => {
+    const on = () => { const c = askedTopic(); if (c) { setView('foryou'); setQ(''); setCat(c); window.scrollTo({ top: 0 }); } };
+    window.addEventListener('ys:feedcat', on);
+    return () => window.removeEventListener('ys:feedcat', on);
+  }, []);
+
+  // Remember the place in the Feed, and go back to it.
+  useEffect(() => { if (memo) { memo.count = count; memo.at = Date.now(); } }, [count]);
+  useEffect(() => {
+    const on = () => { if (memo && window.location.hash.startsWith('#feed')) { memo.y = window.scrollY; memo.at = Date.now(); } };
+    const y = !topic && back ? back.y : 0;
+    const frame = y ? window.requestAnimationFrame(() => { window.scrollTo(0, y); window.addEventListener('scroll', on, { passive: true }); }) : 0;
+    if (!y) window.addEventListener('scroll', on, { passive: true });
+    return () => { window.cancelAnimationFrame(frame); window.removeEventListener('scroll', on); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const el = sentinel.current;
@@ -149,6 +185,15 @@ export function Feed() {
             <p className="sub" style={{ margin: '10px 0', fontSize: 'var(--t-meta)' }}>{t("Fresh stories and your friends come first, things you have already seen move down, and about one card in six is from outside your usual topics. What you open and look at is remembered on this device only. Switch it off to see everything newest first.")}</p>
             <button className="btn sm" onClick={() => { forgetTaste(user?.uid ?? ''); save(patch({ catAdj: {} })); setVersion(v => v + 1); toast(t("The Feed forgot what it learned on this device"), 'ok'); }}>{t("Reset what it learned")}</button>
           </div>
+          {profile.hiddenSources.length > 0 && (
+            <div className="card" style={{ marginTop: 18, padding: 16 }}>
+              <b>{t("Hidden sources")}</b>
+              <p className="sub" style={{ margin: '4px 0 10px' }}>{t("Tap a name to see it again.")}</p>
+              <div className="chips" style={{ flexWrap: 'wrap' }}>
+                {profile.hiddenSources.map(s => <button key={s} className="chip" aria-label={t('Show {name} again', { name: s })} onClick={() => save(setSourceHidden(s, false))}>{s} <Icon name="x" size={14} /></button>)}
+              </div>
+            </div>
+          )}
           <div className={`card ${prefs.premium ? '' : 'lock'}`} style={{ marginTop: 18, padding: 16 }}>
             <div className="row between"><b><Icon name="crown" size={16} />{" "}{t("Mute keywords")}</b>{!prefs.premium && <span className="proto">Premium</span>}</div>
             <p className="sub" style={{ margin: '4px 0 10px' }}>{t("Hide posts with words you do not want to see (comma separated).")}</p>

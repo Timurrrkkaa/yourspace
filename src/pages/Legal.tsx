@@ -52,7 +52,7 @@ function Privacy() {
       <ul>
         <li><b>Account:</b> email address, name, password (stored only by Firebase Authentication, never readable by us), or Google sign-in details. To create and secure your account.</li>
         <li><b>Profile:</b> username, bio, profile photo, interests, city, friends and blocked lists, privacy choice, app language. To run your profile and personalise your Feed and weather.</li>
-        <li><b>Your content:</b> boards, saved items, notes, reminders, photos you publish and captions. To provide the service.</li>
+        <li><b>Your content:</b> boards, saved items, favourites, hidden posts and sources, notes, reminders, photos you publish and captions. To provide the service.</li>
         <li><b>Messages:</b> the messages you send and receive and when you read them. To deliver conversations.</li>
         <li><b>Last seen:</b> the time you last had YourSpace open, shown to the people you added as friends. You can turn it off in Profile → Settings; the stored time is then deleted.</li>
         <li><b>Notifications:</b> if you turn them on, a push subscription for your device, and a short “viewing this chat” signal so you are not notified about a conversation already on screen.</li>

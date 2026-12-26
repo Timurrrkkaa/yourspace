@@ -817,6 +817,22 @@ export const DICT: Record<string, [string, string]> = {
   'You have 50 notes, the maximum. Delete one to add another.': ['Tu as 50 notes, le maximum. Supprimes-en une pour en ajouter.', 'У тебя 50 заметок — это максимум. Удали одну, чтобы добавить новую.'],
   'Tap the message button next to a friend to write to them.': ['Touche le bouton message à côté d’un ami pour lui écrire.', 'Нажми на значок сообщения рядом с другом, чтобы написать.'],
   'See my friends': ['Voir mes amis', 'Мои друзья'],
+  'See more like this': ['Voir plus de ce genre', 'Показывать больше такого'],
+  'See less like this': ['Voir moins de ce genre', 'Показывать меньше такого'],
+  'Hides this post and shows less {cat}.': ['Masque cette publication et montre moins de {cat}.', 'Скрывает эту публикацию и показывает меньше «{cat}».'],
+  'We will show more {cat}': ['Tu verras plus de {cat}', 'Будем показывать больше «{cat}»'],
+  'Hide this source': ['Masquer cette source', 'Скрыть этот источник'],
+  'Source hidden. You can bring it back in Customize your Feed.': ['Source masquée. Tu peux la remettre dans Personnaliser ton fil.', 'Источник скрыт. Вернуть его можно в настройках ленты.'],
+  'Explore {cat}': ['Explorer {cat}', 'Открыть тему «{cat}»'],
+  'Hidden sources': ['Sources masquées', 'Скрытые источники'],
+  'Tap a name to see it again.': ['Touche un nom pour le revoir.', 'Нажми на название, чтобы снова его видеть.'],
+  'Show {name} again': ['Revoir {name}', 'Снова показывать {name}'],
+  'You liked or asked for more {cat}.': ['Tu as aimé ou demandé plus de {cat}.', 'Тебе нравилась тема «{cat}», или ты просил её больше.'],
+  'Favourite': ['Favori', 'Избранное'],
+  'Ideas close to this board': ['Des idées proches de ce tableau', 'Идеи, близкие к этой доске'],
+  'Only suggestions. Nothing is added unless you save it.': ['Ce ne sont que des suggestions. Rien n’est ajouté sans que tu l’enregistres.', 'Это только предложения. Ничего не добавится, пока ты сам не сохранишь.'],
+  'Look at this board: {name}': ['Regarde ce tableau : {name}', 'Посмотри эту доску: {name}'],
+  'Open board': ['Ouvrir le tableau', 'Открыть доску'],
 };
 
 /** French: [one, other]. Russian: [one, few, many]. */

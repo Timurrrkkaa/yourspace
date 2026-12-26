@@ -12,8 +12,8 @@ export interface Taste {
   at: number;                       // last update, used to let old habits fade
 }
 
-export type Signal = 'open' | 'like' | 'save' | 'share' | 'hide' | 'less';
-const WEIGHT: Record<Signal, number> = { open: 0.4, like: 0.7, save: 1, share: 0.8, hide: -0.8, less: -1.5 };
+export type Signal = 'open' | 'like' | 'save' | 'share' | 'hide' | 'less' | 'more';
+const WEIGHT: Record<Signal, number> = { open: 0.4, like: 0.7, save: 1, share: 0.8, hide: -0.8, less: -1.5, more: 1.2 };
 
 const key = (uid: string) => `ys.taste.${uid}`;
 const empty = (): Taste => ({ cats: {}, sources: {}, seen: {}, at: Date.now() });
@@ -42,7 +42,11 @@ export const forgetTaste = (uid: string) => { try { localStorage.removeItem(key(
 export const snapshotTaste = (uid: string) => { try { return localStorage.getItem(key(uid)) ?? '{}'; } catch { return '{}'; } };
 export const restoreTaste = (uid: string, raw: string) => { try { localStorage.setItem(key(uid), raw); } catch { /* ignore */ } };
 
+/** Goes up when the person asks for more or less of something, so the next visit to the Feed chooses again. */
+export let asked = 0;
+
 export function learn(uid: string | undefined, signal: Signal, item: FeedItem) {
+  if (signal === 'more' || signal === 'less') asked++;
   if (!uid || !personalisationOn()) return;
   const t = readTaste(uid);
   t.cats[item.cat] = clamp((t.cats[item.cat] ?? 0) + WEIGHT[signal]);
@@ -68,7 +72,7 @@ export function rankFeed(items: FeedItem[], profile: UserDoc, taste: Taste, disc
   const scored = items.map(i => {
     const followed = profile.interests.includes(i.cat);
     const s = (followed ? 2.5 : 0)
-      + (profile.catAdj[i.cat] ?? 0) * 0.6
+      + clamp(profile.catAdj[i.cat] ?? 0) * 0.6 // bounded: a few taps never take over the Feed
       + (taste.cats[i.cat] ?? 0) * 0.9
       + (taste.sources[i.source] ?? 0) * 0.5
       + 2.5 * Math.exp(-ageHours(i) / 36)                          // fresh stories first
@@ -93,6 +97,8 @@ export function rankFeed(items: FeedItem[], profile: UserDoc, taste: Taste, disc
       if (prev && i.cat === prev.cat) c += 100;                                   // never the same topic twice in a row
       if (out.slice(-4).filter(o => o.cat === i.cat).length >= 2) c += 3;
       if (recent.some(o => o.source === i.source && isPhoto(i))) c += 4;          // one photographer at a time
+      if (prev && i.source === prev.source) c += 3;                               // not the same publisher back to back
+      if (out.slice(-5).filter(o => o.source === i.source).length >= 2) c += 2;   // nor filling a whole screen
       if (i.look && out.slice(-6).some(o => o.look === i.look)) c += 2;           // and one look
       const run = out.slice(-2);
       if (run.length === 2 && run.every(o => isPhoto(o) === isPhoto(i))) c += 1.5; // let formats take turns, loosely
@@ -134,6 +140,7 @@ export function whyShown(item: FeedItem, profile: UserDoc, taste: Taste): string
   if (item.authorId && profile.friends.includes(item.authorId)) return 'A friend of yours posted it.';
   if (profile.interests.includes(item.cat as Category)) return `You follow ${item.cat}.`;
   if ((taste.cats[item.cat] ?? 0) > 0.5) return `You often open or save ${item.cat}.`;
+  if ((profile.catAdj[item.cat] ?? 0) >= 0.9) return `You liked or asked for more ${item.cat}.`;
   if (item.community) return 'A member of YourSpace shared it.';
   const close = profile.interests.find(c => RELATED[c]?.includes(item.cat as Category));
   if (close) return `Something close to ${close}, which you follow.`;

@@ -85,6 +85,10 @@ export interface UserDoc {
   notes: Note[];
   friends: string[];
   blocked: string[];
+  /** Publishers or photographers the person does not want to see in the Feed. Private. */
+  hiddenSources: string[];
+  /** Boards the person starred. Private. */
+  favBoards: string[];
   createdAt: number;
 }
 

@@ -55,7 +55,7 @@ const count = (list: FeedItem[], cat: string) => list.reduce((n, i) => n + (i.ca
 export function choose({ items, world, profile, taste, saved, liked, day = new Date().toDateString() }: PickInput, history: Store['history']): Pick | undefined {
   const before = new Set([...history.map(h => h.id), ...profile.hidden, ...profile.bookmarks, ...profile.liked, ...saved.map(i => i.id)]);
   const usable = items.filter(i => i.title && (i.summary || i.img) && i.authorId !== profile.uid && !(i.authorId && profile.blocked.includes(i.authorId))
-    && !profile.hidden.includes(i.id) && !inWorld(i, world));
+    && !profile.hidden.includes(i.id) && !profile.hiddenSources?.includes(i.source) && !inWorld(i, world));
   const fresh = usable.filter(i => !before.has(i.id));
   const pool = fresh.length ? fresh : usable.filter(i => !profile.hidden.includes(i.id) && i.id !== history[history.length - 1]?.id);
   if (!pool.length) return undefined;
@@ -116,7 +116,7 @@ export function dailyPick(input: PickInput): Pick | undefined {
   const kept = store.pick;
   if (kept && kept.day === day) {
     // Hidden from elsewhere (not through the card), or since promoted to World in 5: choose another one.
-    if (kept.dismissed || (!input.profile.hidden.includes(kept.item.id) && !inWorld(kept.item, input.world))) return kept;
+    if (kept.dismissed || (!input.profile.hidden.includes(kept.item.id) && !input.profile.hiddenSources?.includes(kept.item.source) && !inWorld(kept.item, input.world))) return kept;
   }
   const pick = choose({ ...input, day }, store.history);
   if (pick) writeStore(uid, { pick, history: [...store.history, { id: pick.item.id, cat: pick.item.cat }].slice(-60) });

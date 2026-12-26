@@ -616,3 +616,12 @@ h1,.page h2{font-family:var(--brandfont);letter-spacing:-.03em}
 }
 @keyframes page-right{from{opacity:0;transform:translateX(18px)}}
 @keyframes page-left{from{opacity:0;transform:translateX(-18px)}}
+
+/* Boards: favourites */
+.bc .cv{position:relative}
+.bc .fav{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff}
+.bc .fav svg,.tool.starred svg{fill:currentColor}
+.tool.starred{color:var(--accent)}
+.wsave{align-items:flex-end;gap:10px;margin-top:10px}
+.wsave .srcline{margin:0;min-width:0}
+.wsave .btn{flex:none}

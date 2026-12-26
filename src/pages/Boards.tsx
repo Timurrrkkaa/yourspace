@@ -1,4 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { activity, orderBoards } from '../lib/boardOrder';
+import { useSave } from '../lib/useSave';
+import { SendToFriend } from '../components/SendToFriend';
+import { RelatedDiscoveries } from '../components/RelatedDiscoveries';
+import { useEffect, useState, type FormEvent, useMemo } from 'react';
 import { errMsg } from '../lib/errors';
 import { collection, getDoc, doc, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -302,7 +306,10 @@ function InviteModal({ board, onClose }: { board: Board; onClose: () => void }) 
 }
 
 function BoardDetail({ board }: { board: Board }) {
-  const { user } = useAuth();
+  const { user, profile, setBoardFavourite } = useAuth();
+  const save = useSave();
+  const [sending, setSending] = useState(false);
+  const fav = !!profile?.favBoards.includes(board.id);
   const { pins, loading } = usePins(board.id);
   const toast = useToast();
   const [modal, setModal] = useState<'menu' | 'edit' | 'add' | 'delete' | 'invite' | 'leave' | null>(null);
@@ -316,6 +323,7 @@ function BoardDetail({ board }: { board: Board }) {
       <div className="navrow">
         <button className="backlnk" onClick={() => go('boards')}><Icon name="back" size={20} />{" "}{t("Boards")}</button>
         <div className="row" style={{ gap: 8 }}>
+          <button className={`tool ${fav ? 'starred' : ''}`} aria-pressed={fav} aria-label={t("Favourite")} onClick={() => save(setBoardFavourite(board.id, !fav))}><Icon name="star" /></button>
           <button className="tool" aria-label={t("Share board")} onClick={async () => { if (board.visibility !== 'public') { toast(t("Make the board public (Edit) to share a link.")); return; } const url = `${window.location.origin}/#boards/${board.id}`; try { if (navigator.share) await navigator.share({ title: board.name, url }); else { await navigator.clipboard.writeText(url); toast(t("Link copied"), 'ok'); } } catch { /* cancelled */ } }}><Icon name="share" /></button>
           <button className="tool" aria-label={t("More board actions")} onClick={() => setModal('menu')}><Icon name="more" /></button>
           <button className="tool pri" aria-label={t("Add item")} onClick={() => setModal('add')}><Icon name="plus" /></button>
@@ -339,6 +347,7 @@ function BoardDetail({ board }: { board: Board }) {
       {modal === 'menu' && (
         <Modal title={board.name} onClose={() => setModal(null)}>
           <div className="group">
+            {board.visibility === 'public' && <button onClick={() => { setModal(null); setSending(true); }}><Icon name="send" />{" "}{t("Send to a friend")}</button>}
             {isOwner && <button onClick={() => setModal('invite')}><Icon name="users" />{" "}{t("Invite friends")}</button>}
             {isOwner && <button onClick={() => setModal('edit')}><Icon name="edit" />{" "}{t("Edit board")}</button>}
             {isOwner && <button className="bad" onClick={() => setModal('delete')}><Icon name="trash" />{" "}{t("Delete board")}</button>}
@@ -346,6 +355,8 @@ function BoardDetail({ board }: { board: Board }) {
           </div>
         </Modal>
       )}
+      {sending && <SendToFriend board={board} onClose={() => setSending(false)} />}
+      {!loading && <RelatedDiscoveries board={board} pins={pins} />}
       {modal === 'edit' && <BoardForm board={board} onClose={() => setModal(null)} />}
       {modal === 'invite' && <InviteModal board={board} onClose={() => setModal(null)} />}
       {modal === 'leave' && (
@@ -392,7 +403,9 @@ export function Boards({ id }: { id?: string }) {
   const [starting, setStarting] = useState(false);
   const [kind, setKind] = useState<'all' | 'private' | 'public' | 'shared'>('all');
   const isShared = (b: Board) => b.ownerId !== user?.uid || !!b.collaborators?.length;
-  const listed = boards.filter(b => (kind === 'all' ? true : kind === 'shared' ? isShared(b) : b.visibility === kind));
+  const favs = profile?.favBoards ?? [];
+  const at = useMemo(() => (user && ready ? activity(user.uid, boards) : {}), [user, ready, boards]);
+  const listed = orderBoards(boards.filter(b => (kind === 'all' ? true : kind === 'shared' ? isShared(b) : b.visibility === kind)), favs, at);
   const board = id ? boards.find(b => b.id === id) : undefined;
 
   if (id) {
@@ -426,7 +439,7 @@ export function Boards({ id }: { id?: string }) {
       <div className="bgrid">
         {listed.map(b => (
           <button key={b.id} className="bc" aria-label={`${t('Open board {name}', { name: b.name })}, ${t(b.visibility)}, ${tn('item', b.pinCount)}${isShared(b) ? `, ${t('shared')}` : ''}`} onClick={() => go('boards', b.id)}>
-            <div className="cv"><BoardCover board={b} /><span className="t">{b.name}</span></div>
+            <div className="cv"><BoardCover board={b} /><span className="t">{b.name}</span>{favs.includes(b.id) && <span className="fav" aria-label={t("Favourite")}><Icon name="star" size={14} /></span>}</div>
             <div className="m"><span>{visIcon(b.visibility)} {b.visibility === 'public' ? t("Public") : t("Private")}</span><span>· {tn('item', b.pinCount)}</span>{isShared(b) && <span>· {b.ownerId !== user?.uid ? t("Shared with you") : t("With friends")}</span>}</div>
           </button>
         ))}

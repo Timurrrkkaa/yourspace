@@ -3,7 +3,7 @@
 // The Firestore functions are passed in, so that the database tests can run this exact code.
 import type * as Firestore from 'firebase/firestore';
 
-export const PRIVATE_KEYS = ['liked', 'bookmarks', 'hidden', 'catAdj', 'reminders', 'notes', 'blocked'] as const;
+export const PRIVATE_KEYS = ['liked', 'bookmarks', 'hidden', 'catAdj', 'reminders', 'notes', 'blocked', 'hiddenSources', 'favBoards'] as const;
 export const isPrivateKey = (k: string) => (PRIVATE_KEYS as readonly string[]).includes(k);
 
 type Data = Record<string, unknown>;

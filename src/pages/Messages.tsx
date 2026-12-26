@@ -1,3 +1,5 @@
+import { go } from '../lib/router';
+import { useItemUI } from '../components/feed';
 import { State } from '../components/States';
 import { arrayRemove, arrayUnion } from 'firebase/firestore';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
@@ -35,7 +37,14 @@ function dayLabel(at: number) {
 
 interface Props { selfId: string; chats: Chat[]; people: Record<string, Person>; current: string | null; onSelect: (id: string | null) => void; onFriends: () => void }
 
+/** A board link inside a message becomes a button. Only the board's id is used, never the address around it. */
+function BoardLink({ text }: { text: string }) {
+  const id = /#boards\/([A-Za-z0-9]{10,40})\b/.exec(text)?.[1];
+  return id ? <button type="button" className="btn sm" style={{ display: 'flex', marginTop: 8 }} onClick={e => { e.stopPropagation(); go('boards', id); }}><Icon name="grid" size={14} />{" "}{t("Open board")}</button> : null;
+}
+
 function ShareCard({ m }: { m: Message }) {
+  const ui = useItemUI();
   const news = useNews();
   const posts = usePosts();
   const s = m.share!;
@@ -49,7 +58,14 @@ function ShareCard({ m }: { m: Message }) {
         <b style={{ fontSize: 'var(--t-small)', display: 'block' }}>{s.title}</b>
         <span className="sub" style={{ fontSize: 'var(--t-caption)' }}><Credit source={s.source} url={s.url} />{s.kind === 'post' ? t(" · community photo") : ''}</span>
         {open && !/Unsplash$|Pexels$/.test(s.source) && <div><a href={open} target="_blank" rel="noopener noreferrer" style={{ fontSize: 'var(--t-meta)' }}>{t("Open article ↗")}</a></div>}
+        {found && (
+          <div className="row" style={{ marginTop: 8, gap: 6 }} onClick={e => e.stopPropagation()}>
+            <button type="button" className="btn sm" onClick={() => ui.open(found)}>{t("Open")}</button>
+            <button type="button" className="btn sm" onClick={() => ui.save(found)}><Icon name="bookmark" size={14} />{" "}{t("Save")}</button>
+          </div>
+        )}
       </div>
+      {ui.modals && <div onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>{ui.modals}</div>}
     </div>
   );
 }
@@ -289,7 +305,7 @@ export function Messages({ selfId, chats, people, current, onSelect, onFriends }
               <div className={`mrow ${mine ? 'me' : ''} ${joinUp ? 'jup' : ''} ${joinDown ? 'jdown' : ''}`}>
                 {m.replyTo && <div className="quote">{m.replyTo.text}</div>}
                 <div className={`bub ${m.share || m.img ? 'media' : ''} ${mine ? 'me' : ''}`} onClick={() => !pending && setSel(sel === m.id ? null : m.id)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') setSel(sel === m.id ? null : m.id); }}>
-                  {m.share ? <ShareCard m={m} /> : m.audio ? <audio controls preload="metadata" src={m.audio} onClick={e => e.stopPropagation()} style={{ maxWidth: '100%', height: 36 }} /> : m.img ? <img src={m.img} alt={t("Photo")} style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 'var(--r)' }} /> : m.text}
+                  {m.share ? <ShareCard m={m} /> : m.audio ? <audio controls preload="metadata" src={m.audio} onClick={e => e.stopPropagation()} style={{ maxWidth: '100%', height: 36 }} /> : m.img ? <img src={m.img} alt={t("Photo")} style={{ display: 'block', maxWidth: '100%', maxHeight: 320, borderRadius: 'var(--r)' }} /> : <>{m.text}<BoardLink text={m.text} /></>}
                 </div>
                 {(!joinDown || seen || m.edited) && <span className="seen">{[clock(m.createdAt), m.edited ? 'edited' : '', seen].filter(Boolean).join(' · ')}</span>}
                 {Object.keys(counts).length > 0 && <div className="rchips">{Object.entries(counts).map(([e, n]) => <span key={e} className={e === mineR ? 'on' : ''}>{e}{n > 1 ? ` ${n}` : ''}</span>)}</div>}

@@ -19,6 +19,10 @@ interface AuthCtx {
   hideItem: (id: string) => Promise<void>;
   unhideItem: (id: string) => Promise<void>;
   notInterested: (item: FeedItem) => Promise<void>;
+  seeMore: (item: FeedItem) => Promise<void>;
+  undoSeeMore: (item: FeedItem) => Promise<void>;
+  setSourceHidden: (source: string, hidden: boolean) => Promise<void>;
+  setBoardFavourite: (boardId: string, on: boolean) => Promise<void>;
   undoNotInterested: (item: FeedItem) => Promise<void>;
   toggleInterest: (cat: Category) => Promise<void>;
   logout: () => Promise<void>;
@@ -48,6 +52,8 @@ function normalize(uid: string, d: Partial<UserDoc>): UserDoc {
     notes: d.notes ?? [],
     friends: d.friends ?? [],
     blocked: d.blocked ?? [],
+    hiddenSources: d.hiddenSources ?? [],
+    favBoards: d.favBoards ?? [],
     createdAt: d.createdAt ?? 0,
   };
 }
@@ -130,6 +136,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     unhideItem: id => ready().then(() => updateDoc(own(), 'hidden', arrayRemove(id))),
     notInterested: item => ready().then(() => updateDoc(own(), 'hidden', arrayUnion(item.id), new FieldPath('catAdj', item.cat), increment(-1.5))),
     undoNotInterested: item => ready().then(() => updateDoc(own(), 'hidden', arrayRemove(item.id), new FieldPath('catAdj', item.cat), increment(1.5))),
+    seeMore: item => ready().then(() => updateDoc(own(), new FieldPath('catAdj', item.cat), increment(1))),
+    undoSeeMore: item => ready().then(() => updateDoc(own(), new FieldPath('catAdj', item.cat), increment(-1))),
+    setSourceHidden: (source, hidden) => ready().then(() => updateDoc(own(), 'hiddenSources', hidden ? arrayUnion(source) : arrayRemove(source))),
+    setBoardFavourite: (id, on) => ready().then(() => updateDoc(own(), 'favBoards', on ? arrayUnion(id) : arrayRemove(id))),
     toggleInterest: async cat => {
       const on = has(profile?.interests ?? [], cat);
       await updateDoc(ref(), 'interests', on ? arrayRemove(cat) : arrayUnion(cat));

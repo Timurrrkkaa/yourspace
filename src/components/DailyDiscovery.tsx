@@ -42,7 +42,7 @@ export function DailyDiscovery() {
     if (made && made.item.id !== kept?.item.id) markSeen(profile.uid, [made.item.id]); // so the Feed shows other things first
     return made;
     // Liking or saving must not swap today's pick.
-  }, [ready, day, profile?.uid, profile?.hidden.length, news.updated, change]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, day, profile?.uid, profile?.hidden.length, profile?.hiddenSources.length, news.updated, change]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!profile || !user) return null;
   const item = pick?.item;

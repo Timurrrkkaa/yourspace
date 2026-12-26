@@ -20,6 +20,7 @@ import { PostSocial } from './PostSocial';
 import { SendToFriend } from './SendToFriend';
 import type { FeedItem } from '../types';
 import { t, tn, tx } from '../lib/i18n';
+import { go } from '../lib/router';
 import { useSave } from '../lib/useSave';
 
 // Unsplash serves 1080 px by default: ask for a lighter file so pictures appear quickly on a phone.
@@ -195,7 +196,7 @@ function SaveSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
 }
 
 function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
-  const { user, profile, hideItem, unhideItem, notInterested, undoNotInterested, toggleInterest } = useAuth();
+  const { user, profile, hideItem, unhideItem, notInterested, undoNotInterested, toggleInterest, seeMore, undoSeeMore, setSourceHidden } = useAuth();
   const toast = useToast();
   const [sending, setSending] = useState(false);
   const follows = !!profile?.interests.includes(item.cat);
@@ -212,8 +213,11 @@ function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
       {profile && user && <p className="sub" style={{ margin: '8px 10px 4px' }}><b>{t("Why you see this:")}</b> {tx(whyShown(item, profile, readTaste(user.uid)))}</p>}
       <div style={{ marginTop: 8 }}>
         <button className="sr" onClick={() => setSending(true)}><Icon name="send" /><span className="grow"><b>{t("Send to a friend")}</b></span></button>
+        <button className="sr" onClick={act(() => { learn(user?.uid, 'more', item); return seeMore(item); }, t('We will show more {cat}', { cat: t(item.cat) }), () => undoSeeMore(item))}><Icon name="heart" /><span className="grow"><b>{t("See more like this")}</b></span></button>
+        <button className="sr" onClick={act(() => { learn(user?.uid, 'less', item); return notInterested(item); }, t('We will show less {cat}', { cat: t(item.cat) }), () => undoNotInterested(item))}><Icon name="ban" /><span className="grow"><b>{t("See less like this")}</b><br /><span className="sub">{t("Hides this post and shows less {cat}.", { cat: t(item.cat) })}</span></span></button>
         <button className="sr" onClick={act(() => { learn(user?.uid, 'hide', item); return hideItem(item.id); }, 'Post hidden', () => unhideItem(item.id))}><Icon name="eyeoff" /><span className="grow"><b>{t("Hide this post")}</b></span></button>
-        <button className="sr" onClick={act(() => { learn(user?.uid, 'less', item); return notInterested(item); }, t('We will show less {cat}', { cat: t(item.cat) }), () => undoNotInterested(item))}><Icon name="ban" /><span className="grow"><b>{t("Not interested in")}{" "}{t(item.cat)}</b><br /><span className="sub">{t("Show less like this")}</span></span></button>
+        {!item.community && <button className="sr" onClick={act(() => setSourceHidden(item.source, true), t('Source hidden. You can bring it back in Customize your Feed.'), () => setSourceHidden(item.source, false))}><Icon name="eyeoff" /><span className="grow"><b>{t("Hide this source")}</b><br /><span className="sub">{item.source}</span></span></button>}
+        <button className="sr" onClick={() => { onClose(); exploreTopic(item.cat); }}><Icon name="compass" /><span className="grow"><b>{t("Explore {cat}", { cat: t(item.cat) })}</b></span></button>
         <button className="sr" onClick={act(() => toggleInterest(item.cat), follows ? t('Unfollowed {cat}', { cat: t(item.cat) }) : t('Following {cat}', { cat: t(item.cat) }))}><Icon name="plus" /><span className="grow"><b>{t(follows ? 'Unfollow topic: {cat}' : 'Follow topic: {cat}', { cat: t(item.cat) })}</b></span></button>
         {item.url && <button className="sr" onClick={() => { onClose(); window.open(item.url, '_blank', 'noopener,noreferrer'); }}><Icon name="ext" /><span className="grow"><b>{t("View original source")}</b></span></button>}
         {item.community && isAdmin(user?.uid) && <button className="sr" onClick={act(async () => { await adminRemovePost(postIdOf(item.id)); await hideItem(item.id); }, 'Post removed')}><Icon name="ban" /><span className="grow"><b>{t("Remove this photo (moderator)")}</b></span></button>}
@@ -222,6 +226,13 @@ function MoreSheet({ item, onClose }: { item: FeedItem; onClose: () => void }) {
       {sending && <SendToFriend item={item} onClose={() => { setSending(false); onClose(); }} />}
     </Modal>
   );
+}
+
+/** Opens the Feed filtered on one topic, from anywhere. */
+export function exploreTopic(cat: string) {
+  try { sessionStorage.setItem('ys.feedcat', cat); } catch { /* ignore */ }
+  go('feed');
+  window.dispatchEvent(new Event('ys:feedcat'));
 }
 
 /** Shared open / save / more / share flows for feed items. Render `modals` once in the page. */

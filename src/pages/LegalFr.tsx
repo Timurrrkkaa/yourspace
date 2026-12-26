@@ -60,7 +60,7 @@ export function LegalFr({ kind, contact }: { kind: 'terms' | 'privacy' | 'rules'
       <ul>
         <li><b>Compte :</b> adresse e-mail, nom, mot de passe (conservé uniquement par Firebase Authentication, jamais lisible par nous) ou informations de connexion Google. Pour créer et sécuriser votre compte.</li>
         <li><b>Profil :</b> nom d’utilisateur, bio, photo de profil, centres d’intérêt, ville, listes d’amis et de personnes bloquées, choix de confidentialité, langue de l’application. Pour faire fonctionner votre profil et personnaliser votre fil et la météo.</li>
-        <li><b>Vos contenus :</b> tableaux, éléments enregistrés, notes, rappels, photos publiées et légendes. Pour fournir le service.</li>
+        <li><b>Vos contenus :</b> tableaux, éléments enregistrés, favoris, publications et sources masquées, notes, rappels, photos publiées et légendes. Pour fournir le service.</li>
         <li><b>Messages :</b> ceux que vous envoyez et recevez, et le moment où vous les lisez. Pour acheminer les conversations.</li>
         <li><b>Dernière connexion :</b> la dernière fois que YourSpace était ouvert, visible par les personnes que vous avez ajoutées en amis. Désactivable dans Profil → Réglages ; l’heure enregistrée est alors supprimée.</li>
         <li><b>Notifications :</b> si vous les activez, un abonnement push pour votre appareil et un court signal « discussion affichée » pour ne pas vous prévenir d’une conversation déjà à l’écran.</li>

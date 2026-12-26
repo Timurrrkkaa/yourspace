@@ -1,3 +1,7 @@
+import { useItemUI } from '../components/feed';
+import { useBoards } from '../context/BoardsContext';
+import { Icon } from '../components/Icon';
+import type { Category, FeedItem } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useNews, type WorldItem } from '../context/NewsContext';
 import { Avatar } from '../components/Avatar';
@@ -26,14 +30,23 @@ function Why({ n }: { n: WorldItem }) {
   if (!n.why) return null;
   return <p className="why"><b>{t("Why it matters")}</b> {n.why} <span className="ai">{t("AI-written")}</span></p>;
 }
-const Source = ({ n }: { n: WorldItem }) => (
-  <p className="srcline">{n.source} · {ago(n.date)} · <a href={n.url} target="_blank" rel="noopener noreferrer">{t("Read the original ↗")}</a></p>
-);
+const Source = ({ n, onSave }: { n: WorldItem; onSave: () => void }) => {
+  const { boards } = useBoards();
+  const saved = boards.some(b => b.savedSrc.includes(n.id));
+  return (
+    <div className="row between wsave">
+      <p className="srcline">{n.source} · {ago(n.date)} · <a href={n.url} target="_blank" rel="noopener noreferrer">{t("Read the original ↗")}</a></p>
+      <button type="button" className="btn sm" onClick={onSave} aria-label={saved ? t("Saved to a board. Change") : t("Save to a board")}><Icon name={saved ? 'check' : 'bookmark'} size={14} />{" "}{saved ? t("Saved") : t("Save")}</button>
+    </div>
+  );
+};
+const asItem = (n: WorldItem): FeedItem => ({ id: n.id, title: n.title, cat: n.tag as Category, kind: 'a', source: n.source, ratio: 0.66, seed: n.id, motif: 'orbit', dur: '', img: n.img, url: n.url, summary: n.summary, date: n.date });
 
 export function Today() {
   const { profile, patch } = useAuth();
   const save = useSave();
   const news = useNews();
+  const ui = useItemUI();
 
   if (!profile) return null;
 
@@ -72,7 +85,7 @@ export function Today() {
             <h3>{lead.title}</h3>
             <p className="desc">{lead.summary}</p>
             <Why n={lead} />
-            <Source n={lead} />
+            <Source n={lead} onSave={() => ui.save(news.byId(lead.id) ?? asItem(lead))} />
           </article>
         )}
         <div className="briefs">
@@ -82,7 +95,7 @@ export function Today() {
               <div className="more">
                 <p className="desc">{n.summary}</p>
                 <Why n={n} />
-                <Source n={n} />
+                <Source n={n} onSave={() => ui.save(news.byId(n.id) ?? asItem(n))} />
               </div>
             </details>
           ))}
@@ -92,6 +105,7 @@ export function Today() {
       <DailyDiscovery />
 
       <GetStarted />
+      {ui.modals}
     </div>
   );
 }
