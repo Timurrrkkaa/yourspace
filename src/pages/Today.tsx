@@ -58,7 +58,7 @@ export function Today() {
       <WeatherStrip city={profile.city} onCity={c => save(patch({ city: c }))} />
       <YourDay />
 
-      <section className="sec" aria-label={t("World in 5")}>
+      <section className="sec world" aria-label={t("World in 5")}>
         <div className="row between">
           <h2>{t("World in 5")}</h2>
           {news.updated && <span className="sub" style={{ fontSize: 'var(--t-meta)' }}>{t("Updated")}{" "}{ago(news.updated)}</span>}

@@ -45,7 +45,7 @@ export function VerifyEmail({ onDone, onSkip }: { onDone: () => void; onSkip: ()
     <div className="wl-main min-h-screen">
       <div className="wl-in" style={{ maxWidth: 460 }}>
         <Logo big />
-        <h1 style={{ fontSize: '1.875rem', margin: '18px 0 6px' }}>{t("Verify your email")}</h1>
+        <h1 style={{ fontSize: '2rem', margin: '18px 0 6px' }}>{t("Verify your email")}</h1>
         <p className="sub">{t("We sent a link to")}{" "}<b>{email}</b>{t(". Click it, and you can post photos and send pictures to friends right away.")}</p>
         <div className="card" style={{ padding: 14, marginTop: 16 }}>
           <b>{t("📬 Can't see it? Check your spam folder.")}</b>

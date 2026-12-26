@@ -585,3 +585,34 @@ label.f{display:block;font-size:var(--t-meta);font-weight:500;color:var(--mu);ma
   .plist .uc .av{width:42px!important;height:42px!important}
 }
 @media(pointer:coarse) and (max-width:360px){.dots{gap:6px}.dots button{width:38px;height:38px}}
+
+/* =====================================================================
+   Creative direction 2.0 — the few details that make it YourSpace.
+   Editorial headings in the logo's typeface (Latin; Cyrillic falls back to
+   Inter), a cobalt full stop after page titles, numbered headlines, and one
+   corner radius for everything that holds content.
+   ===================================================================== */
+:root{--t-page:clamp(2rem,6.4vw,2.75rem);--r-surface:var(--r-l)}
+@layer components{
+h1,.page h2{font-family:var(--brandfont);letter-spacing:-.03em}
+.largehd h1,.greet h1,.title h1,.settings h1,.phead h1{font-size:var(--t-page);line-height:1.12}
+.largehd h1::after,.greet h1::after,.settings h1::after{content:".";color:var(--ac2)}
+.lead h3,.disc h3,.masonry.lead>.mc:first-child .ttl{font-family:var(--brandfont);letter-spacing:-.025em}
+
+/* World in 5 reads like a contents page. */
+.world{counter-reset:story}
+.world .lead>.eyebrow,.world summary .eyebrow{counter-increment:story;display:flex;align-items:baseline;gap:8px}
+.world .lead>.eyebrow::before,.world summary .eyebrow::before{content:counter(story,decimal-leading-zero);font-family:var(--brandfont);font-weight:600;color:var(--ac2);font-variant-numeric:tabular-nums}
+
+/* Content sits on the larger radius; controls keep the smaller one. */
+.card,.mc .im,.story,.bc .cv .cover,.empty-disc{border-radius:var(--r-surface)}
+
+/* Empty screens share one mark. */
+.state>svg{box-sizing:content-box;padding:16px;margin-bottom:10px;border-radius:50%;background:color-mix(in srgb,var(--soft) 16%,transparent);color:var(--ac2)}
+
+/* Calmer screen changes. */
+.main[data-dir=fwd] .page{animation-duration:.32s;animation-name:page-right}
+.main[data-dir=back] .page{animation-duration:.32s;animation-name:page-left}
+}
+@keyframes page-right{from{opacity:0;transform:translateX(18px)}}
+@keyframes page-left{from{opacity:0;transform:translateX(-18px)}}
