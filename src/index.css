@@ -216,6 +216,9 @@ label.f{display:block;font-size:var(--t-meta);font-weight:500;color:var(--mu);ma
 @media(min-width:700px){.masonry:not(.lead){column-count:3;column-gap:22px}}
 @media(min-width:1180px){.masonry:not(.lead){column-count:4}}
 .mc{display:block;position:relative;break-inside:avoid;margin-bottom:24px}
+/* Your own photos: the bin sits on its picture, and the two never split across columns. */
+.myphoto{position:relative;break-inside:avoid}
+.photo-del,.photo-del:hover{position:absolute;top:8px;right:8px;z-index:2;background:rgba(0,0,0,.55);color:#fff;border-radius:50%}
 .mc .im{display:block;width:100%;position:relative;overflow:hidden;cursor:pointer;border-radius:var(--r);background:var(--s3)}
 .mc .im img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.2,.7,.3,1)}
 @media(hover:hover){.mc:hover .im img{transform:scale(1.025)}}

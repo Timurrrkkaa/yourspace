@@ -243,9 +243,9 @@ export function Profile() {
 
       {tab === 'photos' && (mine.length ? (
         <div className="masonry">{mine.map(it => (
-          <div key={it.id}>
+          <div key={it.id} className="myphoto">
             <FeedCard item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} />
-            <button className="btn sm ghost" style={{ marginTop: 6 }} onClick={async () => { if (!window.confirm(t("Delete this photo for everyone? This cannot be undone."))) return; try { await deletePost(it.id.replace(/^post_/, '')); posts.reload(); toast(t("Photo deleted"), 'ok'); } catch (e) { toast(errMsg(e, 'Could not delete the photo.'), 'error'); } }}>{t("Delete this photo")}</button>
+            <button className="ib photo-del" aria-label={t("Delete this photo")} title={t("Delete this photo")} onClick={async () => { if (!window.confirm(t("Delete this photo for everyone? This cannot be undone."))) return; try { await deletePost(it.id.replace(/^post_/, '')); posts.reload(); toast(t("Photo deleted"), 'ok'); } catch (e) { toast(errMsg(e, 'Could not delete the photo.'), 'error'); } }}><Icon name="trash" size={18} /></button>
           </div>
         ))}</div>
       ) : <State icon="image" title={t("No photos yet")} text={t("Share your first photo from the + button in the Feed.")}><button className="btn" onClick={() => go('feed')}>{t("Open Feed")}</button></State>)}
