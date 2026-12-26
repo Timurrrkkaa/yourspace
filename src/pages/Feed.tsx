@@ -107,7 +107,7 @@ export function Feed() {
   useEffect(() => {
     const on = () => { if (memo && window.location.hash.startsWith('#feed')) { memo.y = window.scrollY; memo.at = Date.now(); } };
     const y = !topic && back ? back.y : 0;
-    const frame = y ? window.requestAnimationFrame(() => { window.scrollTo(0, y); window.addEventListener('scroll', on, { passive: true }); }) : 0;
+    const frame = y ? window.requestAnimationFrame(() => { window.scrollTo({ top: y, behavior: 'instant' }); window.addEventListener('scroll', on, { passive: true }); }) : 0;
     if (!y) window.addEventListener('scroll', on, { passive: true });
     return () => { window.cancelAnimationFrame(frame); window.removeEventListener('scroll', on); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
