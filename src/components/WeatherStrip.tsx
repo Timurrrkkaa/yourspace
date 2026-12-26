@@ -25,7 +25,7 @@ export function WeatherStrip({ city, onCity }: { city: string; onCity: (c: strin
       <button className="wxs" aria-label={t("Weather, open the forecast")} onClick={() => setOpen(true)}>
         {d ? <Icon name={d.kind} size={26} /> : <Icon name="cloud" size={26} />}
         <span className="temp">{d ? `${d.now}°` : '–'}</span>
-        <span className="grow"><b>{d ? d.label : wx.error ? t("Weather unavailable") : t("Loading forecast…")}</b><span className="sub">{cityName(city)}{d ? ` · ${t('H {hi}° L {lo}°', { hi: d.days[0].hi, lo: d.days[0].lo })}` : ''}</span></span>
+        <span className="grow"><b>{d ? d.label : wx.error ? t("Weather unavailable") : t("Loading forecast…")}</b><span className="sub">{[city && cityName(city), d && t('H {hi}° L {lo}°', { hi: d.days[0].hi, lo: d.days[0].lo })].filter(Boolean).join(' · ')}</span></span>
         <span className="chev" aria-hidden="true">›</span>
       </button>
       {open && !pick && (

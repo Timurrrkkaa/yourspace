@@ -811,6 +811,12 @@ export const DICT: Record<string, [string, string]> = {
   'Doubtful, waiting for review': ['Douteuse, en attente', 'Спорное, ждёт проверки'],
   'Restore': ['Rétablir', 'Вернуть'],
   'Approve': ['Approuver', 'Одобрить'],
+  'Could not save. Check your connection and try again.': ['Impossible d’enregistrer. Vérifie ta connexion et réessaie.', 'Не удалось сохранить. Проверь интернет и попробуй ещё раз.'],
+  'Reminder deleted': ['Rappel supprimé', 'Напоминание удалено'],
+  'Note deleted': ['Note supprimée', 'Заметка удалена'],
+  'You have 50 notes, the maximum. Delete one to add another.': ['Tu as 50 notes, le maximum. Supprimes-en une pour en ajouter.', 'У тебя 50 заметок — это максимум. Удали одну, чтобы добавить новую.'],
+  'Tap the message button next to a friend to write to them.': ['Touche le bouton message à côté d’un ami pour lui écrire.', 'Нажми на значок сообщения рядом с другом, чтобы написать.'],
+  'See my friends': ['Voir mes amis', 'Мои друзья'],
 };
 
 /** French: [one, other]. Russian: [one, few, many]. */

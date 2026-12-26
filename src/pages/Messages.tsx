@@ -33,7 +33,7 @@ function dayLabel(at: number) {
   return new Date(at).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', ...(old ? { year: 'numeric' as const } : {}) });
 }
 
-interface Props { selfId: string; chats: Chat[]; people: Record<string, Person>; current: string | null; onSelect: (id: string | null) => void }
+interface Props { selfId: string; chats: Chat[]; people: Record<string, Person>; current: string | null; onSelect: (id: string | null) => void; onFriends: () => void }
 
 function ShareCard({ m }: { m: Message }) {
   const news = useNews();
@@ -54,7 +54,7 @@ function ShareCard({ m }: { m: Message }) {
   );
 }
 
-export function Messages({ selfId, chats, people, current, onSelect }: Props) {
+export function Messages({ selfId, chats, people, current, onSelect, onFriends }: Props) {
   const toast = useToast();
   const { isUnread, markRead, requests, declined } = useChatsCtx();
   const [showRequests, setShowRequests] = useState(false);
@@ -237,14 +237,15 @@ export function Messages({ selfId, chats, people, current, onSelect }: Props) {
     off: 'Get a notification when a friend writes to you, even when YourSpace is closed.',
     on: 'Notifications are on for this device ✓',
   };
-  const banner = ps && (
+  // Nothing to show when the site has no push keys: a member cannot do anything about it.
+  const banner = ps && ps !== 'unconfigured' && (
     <div className="card row between wrap chat-banner" style={{ padding: 14, marginBottom: 12 }}>
       <span style={{ opacity: ps === 'on' ? 0.7 : 1 }}>{msgFor[ps]}</span>
       {ps === 'on' && <button className="btn sm" onClick={() => testPush().then(m => toast(m)).catch(() => toast(t("Test failed: could not reach the server."), 'error'))}>{t("Send test")}</button>}
       {ps === 'off' && <button className="btn sm pri" onClick={turnOn}>{t("Turn on notifications")}</button>}
     </div>
   );
-  if (!hasRows) return <>{banner}<State icon="msg" title={t("No conversations yet")} text={t("Open a friend’s profile and tap Message.")} /></>;
+  if (!hasRows) return <>{banner}<State icon="msg" title={t("No conversations yet")} text={t("Tap the message button next to a friend to write to them.")}><button className="btn pri" onClick={onFriends}>{t("See my friends")}</button></State></>;
 
   return (
     <div className={open ? 'chatwrap open' : 'chatwrap'}>

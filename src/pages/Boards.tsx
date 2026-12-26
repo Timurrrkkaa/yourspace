@@ -412,8 +412,10 @@ export function Boards({ id }: { id?: string }) {
         <div className="card" style={{ marginBottom: 16 }}>
           <h3>{t("Start with a few boards")}</h3>
           <p className="sub" style={{ margin: '6px 0 12px' }}>{t("We can create private boards from your interests, so you can start saving right away. You can rename or delete them anytime.")}</p>
-          <button className="btn pri" disabled={starting} onClick={async () => { if (!user) return; setStarting(true); try { await createStarterBoards(user.uid, profile?.interests ?? []); } catch (e) { toast(errMsg(e, 'Could not create the boards. Please try again.'), 'error'); } finally { setStarting(false); } }}>{t("Create starter boards")}</button>{' '}
+          <div className="row wrap" style={{ gap: 8 }}>
+          <button className="btn pri" disabled={starting} onClick={async () => { if (!user) return; setStarting(true); try { await createStarterBoards(user.uid, profile?.interests ?? []); } catch (e) { toast(errMsg(e, 'Could not create the boards. Please try again.'), 'error'); } finally { setStarting(false); } }}>{t("Create starter boards")}</button>
           <button className="btn" onClick={() => setCreating(true)}>{t("Create my own")}</button>
+          </div>
         </div>
       )}
       {boards.length > 1 && <div className="boardfilter"><GlassTabs label={t("Show boards")} value={kind} onChange={setKind} options={[['all', 'filter|All'], ['private', 'filter|Private'], ['public', 'filter|Public'], ['shared', 'filter|Shared']]} /></div>}

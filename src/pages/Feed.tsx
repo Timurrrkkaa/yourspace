@@ -19,6 +19,7 @@ import { forgetTaste, markSeen, personalisationOn, rankFeed, readTaste, setPerso
 import { useToast } from '../context/ToastContext';
 import type { Category, FeedItem } from '../types';
 import { t } from '../lib/i18n';
+import { useSave } from '../lib/useSave';
 
 /** Columns, then now and then one picture across the whole width. Earlier blocks never change when more load. */
 function blocks(items: FeedItem[]) {
@@ -35,6 +36,7 @@ function blocks(items: FeedItem[]) {
 export function Feed() {
   const { user, profile, toggleInterest, patch } = useAuth();
   const toast = useToast();
+  const save = useSave();
   const [personal, setPersonal] = useState(personalisationOn);
   const [version, setVersion] = useState(0); // bumps when the person changes how the Feed is chosen
   const prefs = usePrefs();
@@ -137,7 +139,7 @@ export function Feed() {
       {custom && (
         <Modal title={t("Customize your Feed")} subtitle={t('Follow topics you care about. Your Feed adapts to what you follow, like and hide.')} onClose={() => setCustom(false)}>
           <div className="chips" style={{ flexWrap: 'wrap', marginTop: 14 }}>
-            {CATS.map(c => <button key={c} className="chip" aria-pressed={profile.interests.includes(c)} onClick={() => toggleInterest(c)}>{t(c)}</button>)}
+            {CATS.map(c => <button key={c} className="chip" aria-pressed={profile.interests.includes(c)} onClick={() => save(toggleInterest(c))}>{t(c)}</button>)}
           </div>
           <div className="card" style={{ marginTop: 18, padding: 16 }}>
             <div className="row between">
@@ -145,7 +147,7 @@ export function Feed() {
               <button className="sw2" aria-pressed={personal} aria-label={t("Personalise my Feed")} onClick={() => { setPersonalisation(!personal); setPersonal(!personal); setVersion(v => v + 1); }} />
             </div>
             <p className="sub" style={{ margin: '10px 0', fontSize: 'var(--t-meta)' }}>{t("Fresh stories and your friends come first, things you have already seen move down, and about one card in six is from outside your usual topics. What you open and look at is remembered on this device only. Switch it off to see everything newest first.")}</p>
-            <button className="btn sm" onClick={() => { forgetTaste(user?.uid ?? ''); void patch({ catAdj: {} }); setVersion(v => v + 1); toast(t("The Feed forgot what it learned on this device"), 'ok'); }}>{t("Reset what it learned")}</button>
+            <button className="btn sm" onClick={() => { forgetTaste(user?.uid ?? ''); save(patch({ catAdj: {} })); setVersion(v => v + 1); toast(t("The Feed forgot what it learned on this device"), 'ok'); }}>{t("Reset what it learned")}</button>
           </div>
           <div className={`card ${prefs.premium ? '' : 'lock'}`} style={{ marginTop: 18, padding: 16 }}>
             <div className="row between"><b><Icon name="crown" size={16} />{" "}{t("Mute keywords")}</b>{!prefs.premium && <span className="proto">Premium</span>}</div>

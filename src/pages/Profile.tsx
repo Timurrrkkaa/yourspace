@@ -29,6 +29,7 @@ import { usePeople } from './Social';
 import { SavedItems } from '../components/SavedItems';
 import { State, SkeletonRows } from '../components/States';
 import { errMsg } from '../lib/errors';
+import { useSave } from '../lib/useSave';
 import type { Category } from '../types';
 import { t, tn, tx } from '../lib/i18n';
 
@@ -125,6 +126,7 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
 
 export function Profile() {
   const { user, profile, patch, logout } = useAuth();
+  const save = useSave();
   const { boards } = useBoards();
   const toast = useToast();
   const [peopleLoaded, setPeopleLoaded] = useState(false);
@@ -173,11 +175,11 @@ export function Profile() {
         <h3>{t("Account privacy")}</h3>
         <div className="row between" style={{ marginTop: 12 }}>
           <span>{t("Private profile")}<br /><span className="sub">{t("Hidden from Discover; only people you added can open your profile")}</span></span>
-          <button className="sw2" aria-pressed={profile.private} aria-label={t("Private profile")} onClick={() => patch({ private: !profile.private })} />
+          <button className="sw2" aria-pressed={profile.private} aria-label={t("Private profile")} onClick={() => save(patch({ private: !profile.private }))} />
         </div>
         <div className="row between" style={{ marginTop: 16 }}>
           <span>{t("Show when I was last online")}<br /><span className="sub">{t("Only people you added as friends can see it, in your conversation")}</span></span>
-          <button className="sw2" aria-pressed={!profile.hideLastSeen} aria-label={t("Show when I was last online")} onClick={() => patch({ hideLastSeen: !profile.hideLastSeen })} />
+          <button className="sw2" aria-pressed={!profile.hideLastSeen} aria-label={t("Show when I was last online")} onClick={() => save(patch({ hideLastSeen: !profile.hideLastSeen }))} />
         </div>
       </div>
       <div className="card">
@@ -186,7 +188,7 @@ export function Profile() {
         {profile.blocked.map(id => (
           <div className="row between" key={id} style={{ marginTop: 10 }}>
             <span>{people[id]?.name ?? t("Member")}<span className="sub" style={{ display: 'block', fontSize: 'var(--t-caption)' }}>{people[id] ? '@' + people[id].username : ''}</span></span>
-            <button className="btn sm" onClick={() => patch({ blocked: arrayRemove(id) })}>{t("Unblock")}</button>
+            <button className="btn sm" onClick={() => save(patch({ blocked: arrayRemove(id) }))}>{t("Unblock")}</button>
           </div>
         ))}
       </div>

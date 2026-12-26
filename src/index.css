@@ -203,7 +203,8 @@ label.f{display:block;font-size:var(--t-meta);font-weight:500;color:var(--mu);ma
 .time{min-width:48px;font-size:var(--t-caption);font-weight:600;color:var(--ac2)}
 .ug{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));column-gap:var(--sp-6)}
 .uc{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
-.uc .nm{display:block;font-weight:600;text-align:left;cursor:pointer}
+.uc .nm{display:block;font-weight:600;text-align:left;cursor:pointer;padding:6px 0;margin:-6px 0}
+.srcline a{display:inline-block;padding:8px 0;margin:-8px 0}
 .sr{display:flex;align-items:center;gap:12px;width:100%;padding:10px;border-radius:var(--r);text-align:left;transition:background var(--fast)}
 .sr:hover{background:var(--s2)}
 .sr img{width:46px;height:46px;border-radius:var(--r-s);object-fit:cover}

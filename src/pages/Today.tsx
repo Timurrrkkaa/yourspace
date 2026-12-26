@@ -10,6 +10,7 @@ import { SkeletonRows } from '../components/States';
 import { hash } from '../lib/hash';
 import { go } from '../lib/router';
 import { t, locale } from '../lib/i18n';
+import { useSave } from '../lib/useSave';
 
 const LINES = [
   'Take it one thing at a time.',
@@ -31,6 +32,7 @@ const Source = ({ n }: { n: WorldItem }) => (
 
 export function Today() {
   const { profile, patch } = useAuth();
+  const save = useSave();
   const news = useNews();
 
   if (!profile) return null;
@@ -53,7 +55,7 @@ export function Today() {
         <button className="avlink" onClick={() => go('profile')} aria-label={t("Open your profile")}><Avatar name={profile.name} hue={profile.hue} photo={profile.photo} size={48} /></button>
       </header>
 
-      <WeatherStrip city={profile.city} onCity={c => void patch({ city: c })} />
+      <WeatherStrip city={profile.city} onCity={c => save(patch({ city: c }))} />
       <YourDay />
 
       <section className="sec" aria-label={t("World in 5")}>

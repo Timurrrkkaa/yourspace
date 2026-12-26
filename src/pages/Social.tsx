@@ -189,7 +189,7 @@ export function Social() {
               </State>
             ))}
 
-      {tab === 'messages' && user && <Messages selfId={user.uid} chats={chats} people={real} current={chatWith} onSelect={setChatWith} />}
+      {tab === 'messages' && user && <Messages selfId={user.uid} chats={chats} people={real} current={chatWith} onSelect={setChatWith} onFriends={() => setTab('friends')} />}
 
       {view && <PersonModal p={view} isFriend={friendIds.includes(view.id)} onClose={() => setView(null)}
         onToggle={() => (friendIds.includes(view.id) ? removeFriend(view) : addFriend(view))} onMessage={() => openChat(view.id)} onBlock={() => blockUser(view)} />}
