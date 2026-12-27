@@ -625,3 +625,23 @@ h1,.page h2{font-family:var(--brandfont);letter-spacing:-.03em}
 .wsave{align-items:flex-end;gap:10px;margin-top:10px}
 .wsave .srcline{margin:0;min-width:0}
 .wsave .btn{flex:none}
+
+/* Feed: one publication at a time. The page is the only thing that scrolls; it settles gently on the next card. */
+/* Touch screens only: with a mouse wheel, small notches could be pulled back and never get past a card. */
+@media(pointer:coarse){html.snapfeed{scroll-snap-type:y proximity;scroll-padding:12px 0 0}}
+@media(prefers-reduced-motion:reduce){html.snapfeed{scroll-snap-type:none}}
+.flow{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+.flow .pub{margin:0;scroll-snap-align:start}
+.pub.look .im{aspect-ratio:auto!important;height:clamp(340px,calc(100vh - 250px),720px);height:clamp(340px,calc(100svh - 250px),720px);border-radius:var(--r-surface)}
+.pub.look .body{padding-top:10px}
+.pub.read{padding:16px 16px 6px;border:1px solid var(--line);border-radius:var(--r-surface);background:var(--s1);overflow-wrap:anywhere}
+.pub.read .im{aspect-ratio:auto!important;height:clamp(220px,40vh,420px);height:clamp(220px,40svh,420px);border-radius:var(--r);margin-bottom:6px}
+.pub.read .body{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:8px 0 0}
+.pub.read .ttl{font-size:var(--t-title);line-height:1.25;letter-spacing:-.022em}
+.pub.read .sum{font-size:var(--t-body);line-height:1.55;color:var(--mu);margin:0}
+.pub.read .sum.clip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
+.pub.read .acts{margin-top:8px}
+.whyline{font-size:var(--t-meta);color:var(--mu);margin:0 0 8px}
+@media(max-width:560px){.flow .pub .acts [aria-label=Share]{display:inline-flex}}
+/* The top of the page is a resting place too, so the header and filters stay reachable. */
+html.snapfeed .largehd{scroll-snap-align:start;scroll-margin-top:140px}

@@ -13,6 +13,7 @@ export interface Taste {
 }
 
 export type Signal = 'open' | 'like' | 'save' | 'share' | 'hide' | 'less' | 'more';
+/** How much each action counts. Change these to tune the Feed. */
 const WEIGHT: Record<Signal, number> = { open: 0.4, like: 0.7, save: 1, share: 0.8, hide: -0.8, less: -1.5, more: 1.2 };
 
 const key = (uid: string) => `ys.taste.${uid}`;
@@ -44,6 +45,9 @@ export const restoreTaste = (uid: string, raw: string) => { try { localStorage.s
 
 /** Goes up when the person asks for more or less of something, so the next visit to the Feed chooses again. */
 export let asked = 0;
+
+/** The mix aimed at, out of ten cards: about six pictures and four things to read. */
+export const MIX = { pictures: 6, reading: 4 };
 
 export function learn(uid: string | undefined, signal: Signal, item: FeedItem) {
   if (signal === 'more' || signal === 'less') asked++;
@@ -102,6 +106,9 @@ export function rankFeed(items: FeedItem[], profile: UserDoc, taste: Taste, disc
       if (i.look && out.slice(-6).some(o => o.look === i.look)) c += 2;           // and one look
       const run = out.slice(-2);
       if (run.length === 2 && run.every(o => isPhoto(o) === isPhoto(i))) c += 1.5; // let formats take turns, loosely
+      const same = out.slice(-9).filter(o => isPhoto(o) === isPhoto(i)).length;
+      if (same >= (isPhoto(i) ? MIX.pictures : MIX.reading)) c += 2.5;             // keep the editorial mix
+      if (i.format && prev?.format === i.format) c += 1.5;                        // facts, places and ideas take turns
       if (prev && isPhoto(i) && isPhoto(prev) && near(i.color, prev.color)) c += 1;
       if (explore) c += x.followed || (taste.cats[i.cat] ?? 0) < 0 ? 50 : related.has(i.cat) ? -2 : 0;
       return c;

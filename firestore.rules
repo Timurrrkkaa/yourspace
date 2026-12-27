@@ -53,7 +53,7 @@ service cloud.firestore {
     // Pictures on boards: nothing, a link to the Feed's photo services and publishers, or an uploaded photo that
     // passed the safety check (/api/photo writes its fingerprint in "approved").
     function isKnownHost(s) {
-      return s.matches('https://([a-z0-9-]+[.])*(unsplash[.]com|pexels[.]com|bbci[.]co[.]uk|guim[.]co[.]uk|nyt[.]com|france24[.]com|lemde[.]fr)/.*');
+      return s.matches('https://([a-z0-9-]+[.])*(unsplash[.]com|pexels[.]com|bbci[.]co[.]uk|guim[.]co[.]uk|nyt[.]com|france24[.]com|lemde[.]fr|upload[.]wikimedia[.]org)/.*');
     }
     function boardImageOk(i) {
       return i == null

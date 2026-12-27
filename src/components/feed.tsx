@@ -54,9 +54,14 @@ interface CardProps {
   onShare: () => void;
   onMore?: () => void;
   big?: boolean; // a full-width card
+  full?: boolean; // the one-publication-per-screen layout
+  explain?: boolean; // say why it is here
 }
 
-export function FeedCard({ item, onOpen, onSave, onShare, onMore, big }: CardProps) {
+const EYEBROW = { know: 'Did you know', place: 'Places & culture', idea: 'Ideas' } as const;
+
+export function FeedCard({ item, onOpen, onSave, onShare, onMore, big, full, explain }: CardProps) {
+  const [expanded, setExpanded] = useState(false);
   const { user, profile, toggleLike } = useAuth();
   const save = useSave();
   const { boards } = useBoards();
@@ -79,31 +84,46 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore, big }: CardPro
   };
   const stock = item.kind === 'i' && !item.community; // its caption is an automatic description, not a title
   const words = item.kind === 'a' && !item.img;       // a story without a picture is shown as text, not with a drawn one
+  const read = !!full && item.kind === 'a';           // in the full layout every story shows its text
   return (
-    <article className={`mc ${big ? 'big' : ''} ${words ? 'words' : ''}`} data-id={item.id}>
-      {words ? (
+    <article className={`mc ${big ? 'big' : ''} ${words ? 'words' : ''} ${full ? (read ? 'pub read' : 'pub look') : ''}`} data-id={item.id}>
+      {explain && <p className="whyline">{t('You follow {cat}.', { cat: t(item.cat) })}</p>}
+      {words && !read ? (
         <button className="story" onClick={onOpen}>
           <span className="eyebrow">{t(item.cat)}</span>
           <span className="ttl">{item.title}</span>
           {item.summary && item.summary !== item.title && <span className="sum">{item.summary}</span>}
         </button>
-      ) : (
+      ) : words ? null : (
         <div className="im" role="button" tabIndex={0} aria-label={t('Open {title}', { title: item.title })} style={{ aspectRatio: `1/${item.ratio}`, background: item.color }}
           onClick={tap} onKeyDown={e => { if (e.key === 'Enter') onOpen(); }}>
-          <img {...sources(item, big)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={fallback(item)} />
+          <img {...sources(item, big || full)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={fallback(item)} />
           {burst > 0 && <span key={burst} className="burst" aria-hidden="true"><Icon name="heart" size={64} /></span>}
           {item.kind === 'v' && <span className="play"><span><Icon name="play" size={20} /></span></span>}
-          {!isPhoto && <span className="badge">{item.kind === 'v' ? `${item.dur} · ` : ''}{t(item.cat)}</span>}
+          {(!isPhoto || full) && !read && <span className="badge">{item.kind === 'v' ? `${item.dur} · ` : ''}{t(item.cat)}</span>}
         </div>
       )}
+      {read ? (
+        <div className="body">
+          <p className="eyebrow">{t(item.format ? EYEBROW[item.format] : 'News')} · {t(item.cat)}</p>
+          <button className="ttl" onClick={onOpen}>{item.title}</button>
+          {item.summary && item.summary !== item.title && <p className={`sum ${expanded ? '' : 'clip'}`}>{item.summary}</p>}
+          {!!item.summary && item.summary.length > 220 && <button className="lnk" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? t("Show less") : t("Read more")}</button>}
+          {item.why && <p className="why"><b>{t("Why it matters")}</b> {item.why} <span className="ai">{t("AI-written")}</span></p>}
+          <p className="meta">{item.source}{item.date ? ' · ' + ago(item.date) : ''}{item.url && <> · <a href={item.url} target="_blank" rel="noopener noreferrer">{t("Read the original ↗")}</a></>}</p>
+          {item.format && <p className="meta"><a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>{item.imgPage && <> · <a href={item.imgPage} target="_blank" rel="noopener noreferrer">{t("Picture: Wikimedia Commons ↗")}</a></>}</p>}
+        </div>
+      ) : (
       <div className="body">
         {!words && !stock && <button className="ttl" onClick={onOpen}>{item.title}</button>}
         <p className="meta"><Credit source={item.source} url={item.url} />{item.date ? ' · ' + ago(item.date) : ''}</p>
       </div>
+      )}
       <div className="acts">
         <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label={t("Like")} onClick={() => { if (!liked) learn(user?.uid, 'like', item); save(toggleLike(item)); }}><Icon name="heart" /></button>
         <button className={`ib ${saved ? 'on' : ''}`} aria-label={saved ? t("Saved. Change boards") : t("Save")} title={t("Save")} onClick={onSave}><Icon name="bookmark" /></button>
         <button className="ib" aria-label={t("Share")} onClick={onShare}><Icon name="share" /></button>
+        {full && item.community && <button className="ib" aria-label={t("Comments")} onClick={onOpen}><Icon name="msg" /></button>}
         {onMore && <button className="ib" style={{ marginLeft: 'auto' }} aria-label={t("More options")} onClick={onMore}><Icon name="more" /></button>}
       </div>
     </article>
@@ -130,6 +150,7 @@ function ItemModal({ item, onClose, onSave, onShare }: { item: FeedItem; onClose
       <h2 style={{ fontSize: 'var(--t-title)' }}>{item.title}</h2>
       <p className="sub" style={{ margin: '6px 0 10px' }}><Credit source={item.source} url={item.url} />{item.date ? ' · ' + ago(item.date) : ''}</p>
       <p>{item.summary || t(BLURB[item.cat])}</p>
+      {item.format && <p className="sub" style={{ fontSize: 'var(--t-meta)', marginTop: 8 }}><a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>{item.imgPage && <> · <a href={item.imgPage} target="_blank" rel="noopener noreferrer">{t("Picture: Wikimedia Commons ↗")}</a></>}</p>}
       <div className="row wrap" style={{ marginTop: 18 }}>
         <button className="btn pri" onClick={onSave}><Icon name={saved ? 'check' : 'bookmark'} size={16} /> {saved ? t("Saved") : t("Save")}</button>
         <button className="btn" onClick={() => setSending(true)}><Icon name="send" size={16} />{" "}{t("Send to a friend")}</button>

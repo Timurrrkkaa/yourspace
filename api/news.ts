@@ -85,7 +85,7 @@ const SOURCES: Source[] = [
   { cat: 'World', source: 'Le Monde in English', url: 'https://www.lemonde.fr/en/rss/une.xml' },
 ];
 
-export interface RawItem { id: string; title: string; cat: string; source: string; url: string; img: string | null; summary: string; date: string; kind?: 'i'; ratio?: number; dl?: string; color?: string; look?: string }
+export interface RawItem { format?: 'know' | 'place' | 'idea'; imgPage?: string; id: string; title: string; cat: string; source: string; url: string; img: string | null; summary: string; date: string; kind?: 'i'; ratio?: number; dl?: string; color?: string; look?: string }
 
 const decode = (s: string) => s
   .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
@@ -133,7 +133,8 @@ export function parseFeed(xml: string, src: Source): RawItem[] {
       cat: src.cat,
       source: src.source,
       url: url.split('?')[0],
-      img: pickImage(block),
+      // Publishers' pictures are not shown unless permission was obtained (then set NEWS_IMAGES=1 in Vercel).
+      img: process.env.NEWS_IMAGES === '1' ? pickImage(block) : null,
       summary: text(tag(block, 'description')).slice(0, 180),
       date: isNaN(when.getTime()) ? new Date().toISOString() : when.toISOString(),
     });
@@ -416,10 +417,73 @@ async function loadWhy(world: RawItem[]): Promise<Record<string, string>> {
   } catch { return {}; } // the news must never fail because of this extra line
 }
 
+// Knowledge, places and ideas: a hand-picked list of subjects, told by the opening lines of their Wikipedia article
+// (CC BY-SA, credited and linked in the app). Free, no key. A new selection each day, asked for once per instance.
+type Kind = 'know' | 'place' | 'idea';
+export const SUBJECTS: { cat: string; format: Kind; titles: string[] }[] = [
+  { cat: 'Education', format: 'know', titles: ['Tardigrade', 'Bioluminescence', 'Octopus', 'Aurora', 'Black hole', 'Mycorrhizal network', 'Axolotl', 'Placebo', 'Circadian rhythm', 'Synesthesia', 'Turritopsis dohrnii', 'Fata Morgana (mirage)', 'Sailing stones', 'Singing sand', 'Coral reef', 'Voyager Golden Record', 'Zeigarnik effect', 'Mere-exposure effect', 'Antikythera mechanism', 'Library of Alexandria', 'Rosetta Stone', 'Voynich manuscript', 'Terracotta Army', 'Göbekli Tepe', 'Silk Road', 'Great Zimbabwe', 'Nazca lines', 'Dead Sea Scrolls', 'Lascaux', 'Svalbard Global Seed Vault'] },
+  { cat: 'Travel', format: 'place', titles: ['Petra', 'Machu Picchu', 'Salar de Uyuni', 'Socotra', 'Plitvice Lakes National Park', 'Cappadocia', 'Hallstatt', 'Chefchaouen', 'Waitomo Caves', "Giant's Causeway", 'Zhangjiajie National Forest Park', 'Lofoten', 'Faroe Islands', 'Atacama Desert', 'Yakushima', 'Matera', 'Mont-Saint-Michel', 'Cinque Terre'] },
+  { cat: 'Culture', format: 'place', titles: ['Kintsugi', 'Hanami', 'Wabi-sabi', 'Day of the Dead', 'Diwali', 'Flamenco', 'Hygge', 'Origami', 'Bauhaus', 'Art Nouveau', 'Brutalist architecture', 'Sagrada Família', 'Fallingwater', 'Great Mosque of Djenné', 'Chand Baori', 'Hundertwasserhaus', 'Habitat 67', 'Ukiyo-e'] },
+  { cat: 'Technology', format: 'idea', titles: ['Biomimicry', 'Vertical farming', 'Desalination', 'Quantum computing', 'CRISPR gene editing', 'Solar sail', 'Tidal power', 'Passive house', 'Circular economy', 'Open-source software', '15-minute city', 'Cultured meat', 'Reusable launch vehicle', 'Electronic paper', 'High Line', 'Rewilding', 'Cross-laminated timber', 'Graphene'] },
+];
+const PER_DAY = 10; // subjects of each kind
+
+/** Today's turn: the next PER_DAY names of each list, going round. */
+export function subjectsFor(day: number) {
+  return SUBJECTS.flatMap(g => Array.from({ length: Math.min(PER_DAY, g.titles.length) }, (_, k) => ({ cat: g.cat, format: g.format, title: g.titles[(day * PER_DAY + k) % g.titles.length] })));
+}
+
+interface WikiPage { title?: string; extract?: string; fullurl?: string; missing?: boolean; thumbnail?: { source?: string; width?: number; height?: number } }
+
+export function parseSubjects(pages: WikiPage[], asked: ReturnType<typeof subjectsFor>, renamed: Record<string, string> = {}): RawItem[] {
+  const out: RawItem[] = [];
+  for (const p of pages) {
+    const want = asked.find(a => (renamed[a.title] ?? a.title) === p.title);
+    const summary = (p.extract ?? '').replace(/\s+/g, ' ').trim();
+    if (!want || p.missing || summary.length < 80 || !p.fullurl?.startsWith('https://en.wikipedia.org/')) continue;
+    // Only pictures from Wikimedia Commons (free licences), with a link to the page naming the author.
+    const src = p.thumbnail?.source ?? '';
+    const file = /^https:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?]+)/.exec(src)?.[1];
+    out.push({
+      id: hashId(p.fullurl), title: p.title!, cat: want.cat, format: want.format, source: 'Wikipedia', url: p.fullurl,
+      img: file ? src : null, imgPage: file ? `https://commons.wikimedia.org/wiki/File:${file}` : undefined,
+      ratio: file && p.thumbnail?.width && p.thumbnail.height ? ratioOf(p.thumbnail.width, p.thumbnail.height) : undefined,
+      summary: summary.length > 600 ? `${summary.slice(0, 597).replace(/\s+\S*$/, '')}…` : summary, date: '',
+    });
+  }
+  return out;
+}
+
+let knowCache: { day: number; items: RawItem[]; retryAt: number } | null = null;
+async function loadKnowledge(): Promise<RawItem[]> {
+  const day = Math.floor(Date.now() / 86_400_000);
+  if (knowCache && (knowCache.day === day && knowCache.items.length || Date.now() < knowCache.retryAt)) return knowCache.items;
+  const asked = subjectsFor(day);
+  const groups = Array.from({ length: Math.ceil(asked.length / 20) }, (_, i) => asked.slice(i * 20, i * 20 + 20));
+  const found = await Promise.all(groups.map(async g => {
+    const q = new URLSearchParams({ action: 'query', format: 'json', formatversion: '2', redirects: '1', prop: 'extracts|pageimages|info', inprop: 'url',
+      exintro: '1', explaintext: '1', exsentences: '3', exlimit: '20', piprop: 'thumbnail', pithumbsize: '960', pilicense: 'free', pilimit: '20', titles: g.map(x => x.title).join('|') });
+    const r = await getJson<{ query?: { pages?: WikiPage[]; redirects?: { from: string; to: string }[]; normalized?: { from: string; to: string }[] } }>(
+      `https://en.wikipedia.org/w/api.php?${q}`, { 'user-agent': 'YourSpace/1.0 (https://github.com/Timurrrkkaa/yourspace)' });
+    const renamed: Record<string, string> = {};
+    for (const step of [r.data?.query?.normalized, r.data?.query?.redirects]) {
+      for (const { from, to } of step ?? []) {
+        const asName = g.find(x => (renamed[x.title] ?? x.title) === from)?.title;
+        if (asName) renamed[asName] = to;
+      }
+    }
+    return parseSubjects(r.data?.query?.pages ?? [], g, renamed);
+  }));
+  const items = found.flat();
+  // A failure keeps what we had and is not retried for a while.
+  knowCache = { day: items.length ? day : knowCache?.day ?? 0, items: items.length ? items : knowCache?.items ?? [], retryAt: items.length ? 0 : Date.now() + 10 * 60_000 };
+  return knowCache.items;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default async function handler(_req: any, res: any) {
-  const [lists, photos] = await Promise.all([Promise.all(SOURCES.map(load)), loadPhotos()]);
-  const all = [...lists.flat(), ...photos];
+  const [lists, photos, knowledge] = await Promise.all([Promise.all(SOURCES.map(load)), loadPhotos(), loadKnowledge().catch(() => [])]);
+  const all = [...lists.flat(), ...photos, ...knowledge];
   if (!all.length) { res.status(502).json({ error: 'No news source reachable' }); return; }
 
   const seen = new Set<string>();

@@ -172,6 +172,8 @@ test('board pictures: only checked uploads or known photo links, also when bypas
   await assertFails(add('e', { img: other }));
   await assertFails(add('f', { img: 'https://evil.example/x.jpg' }));
   await assertFails(add('g', { img: 'https://unsplash.com.evil.example/x.jpg' }));
+  await assertSucceeds(add('w', { img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/960px-X.jpg' }));
+  await assertFails(add('x', { img: 'https://upload.wikimedia.org.evil.example/x.jpg' }));
   await assertFails(add('h', { img: null, url: 'javascript:alert(1)' }));
   await assertFails(updateDoc(doc(bob, 'boards/shared/pins/a'), { img: other }));
   const alice = as('alice');

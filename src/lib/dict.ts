@@ -833,6 +833,15 @@ export const DICT: Record<string, [string, string]> = {
   'Only suggestions. Nothing is added unless you save it.': ['Ce ne sont que des suggestions. Rien n’est ajouté sans que tu l’enregistres.', 'Это только предложения. Ничего не добавится, пока ты сам не сохранишь.'],
   'Look at this board: {name}': ['Regarde ce tableau : {name}', 'Посмотри эту доску: {name}'],
   'Open board': ['Ouvrir le tableau', 'Открыть доску'],
+  'Did you know': ['Le savais-tu ?', 'А ты знал?'],
+  'Places & culture': ['Lieux et culture', 'Места и культура'],
+  'News': ['Actu', 'Новости'],
+  'Read more': ['Lire la suite', 'Читать дальше'],
+  'Show less': ['Réduire', 'Свернуть'],
+  'Picture: Wikimedia Commons ↗': ['Image : Wikimedia Commons ↗', 'Изображение: Wikimedia Commons ↗'],
+  'Layout': ['Affichage', 'Вид ленты'],
+  'One at a time': ['Une à une', 'По одной'],
+  'Grid': ['Grille', 'Сетка'],
 };
 
 /** French: [one, other]. Russian: [one, few, many]. */

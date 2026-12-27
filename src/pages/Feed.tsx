@@ -64,6 +64,14 @@ export function Feed() {
   const [q, setQ] = useState(topic ? '' : back?.q ?? '');
   const [count, setCount] = useState(topic ? 12 : back?.count ?? 12);
   const [custom, setCustom] = useState(false);
+  const [grid, setGrid] = useState(() => { try { return localStorage.getItem('ys.feedlayout') === 'grid'; } catch { return false; } });
+  const layout = (g: boolean) => { setGrid(g); try { localStorage.setItem('ys.feedlayout', g ? 'grid' : 'cards'); } catch { /* ignore */ } };
+  const flow = !grid && view !== 'explore';
+  // One scrolling system (the page itself), which settles gently on the next publication.
+  useEffect(() => {
+    document.documentElement.classList.toggle('snapfeed', flow);
+    return () => document.documentElement.classList.remove('snapfeed');
+  }, [flow]);
   const sentinel = useRef<HTMLDivElement>(null);
 
   // Rank once per filter change so liking a post does not reshuffle the feed.
@@ -135,7 +143,7 @@ export function Feed() {
   }, [user, view, list, count]);
 
   if (!profile) return null;
-  const lead = list.length > 3 && view === 'foryou' ? 1 : 0;
+  const lead = grid && list.length > 3 && view === 'foryou' ? 1 : 0;
   const shown = list.slice(lead, lead + count);
   const card = (it: FeedItem, big?: boolean) => <FeedCard key={it.id} big={big} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />;
 
@@ -161,7 +169,9 @@ export function Feed() {
       <div style={{ height: 14 }} />
       {list.length === 0 && news.status === 'loading' && view !== 'friends' && <SkeletonCards />}
       {lead === 1 && <div className="masonry lead">{card(list[0], true)}</div>}
-      {blocks(shown).map(b => (b.wide ? <div className="wide" key={b.items[0].id}>{card(b.items[0], true)}</div> : <Masonry key={b.items[0].id} items={b.items} render={it => card(it)} />))}
+      {flow ? (
+        <div className="flow">{shown.map((it, i) => <FeedCard key={it.id} full explain={view === 'foryou' && personal && i % 6 === 1 && profile.interests.includes(it.cat)} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />)}</div>
+      ) : blocks(shown).map(b => (b.wide ? <div className="wide" key={b.items[0].id}>{card(b.items[0], true)}</div> : <Masonry key={b.items[0].id} items={b.items} render={it => card(it)} />))}
       {list.length === 0 ? (
         news.status === 'loading' && view !== 'friends' ? null
           : view === 'friends' ? <State icon="users" title={t("Nothing from your friends yet")} text={t("Add friends in Social, and invite them to post.")}><button className="btn pri" onClick={() => go('social')}>{t("Find friends")}</button></State>
@@ -176,6 +186,13 @@ export function Feed() {
         <Modal title={t("Customize your Feed")} subtitle={t('Follow topics you care about. Your Feed adapts to what you follow, like and hide.')} onClose={() => setCustom(false)}>
           <div className="chips" style={{ flexWrap: 'wrap', marginTop: 14 }}>
             {CATS.map(c => <button key={c} className="chip" aria-pressed={profile.interests.includes(c)} onClick={() => save(toggleInterest(c))}>{t(c)}</button>)}
+          </div>
+          <div className="card" style={{ marginTop: 18, padding: 16 }}>
+            <b>{t("Layout")}</b>
+            <div className="chips" style={{ marginTop: 10 }}>
+              <button className="chip" aria-pressed={!grid} onClick={() => layout(false)}>{t("One at a time")}</button>
+              <button className="chip" aria-pressed={grid} onClick={() => layout(true)}>{t("Grid")}</button>
+            </div>
           </div>
           <div className="card" style={{ marginTop: 18, padding: 16 }}>
             <div className="row between">

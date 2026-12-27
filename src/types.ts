@@ -22,6 +22,12 @@ export interface FeedItem {
   dl?: string;
   summary?: string;
   date?: string;
+  /** Wikipedia subjects: a fact, a place or culture, an idea. */
+  format?: 'know' | 'place' | 'idea';
+  /** Page naming the author and licence of the picture. */
+  imgPage?: string;
+  /** "Why it matters" of a World in 5 story (written by AI). */
+  why?: string;
   /** Photo published by a member (not a news article). */
   community?: boolean;
   authorId?: string;

@@ -3,7 +3,7 @@
 import { call } from './posts';
 
 /** Same list as isKnownHost in firestore.rules. */
-const KNOWN_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(unsplash\.com|pexels\.com|bbci\.co\.uk|guim\.co\.uk|nyt\.com|france24\.com|lemde\.fr)\//;
+const KNOWN_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(unsplash\.com|pexels\.com|bbci\.co\.uk|guim\.co\.uk|nyt\.com|france24\.com|lemde\.fr|upload\.wikimedia\.org)\//;
 
 /** Returns the picture to store. An uploaded photo is checked first (throws if refused); an unknown link is left out. */
 export async function boardImage(img: string | null | undefined): Promise<string | null> {

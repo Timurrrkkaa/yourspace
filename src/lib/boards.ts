@@ -74,7 +74,7 @@ export async function saveItemToBoard(boardId: string, item: FeedItem) {
   const img = await boardImage(item.img);
   const batch = writeBatch(db);
 
-  batch.set(pinRef, {
+  const pin = {
     src: item.id,
     title: item.title,
     type: item.kind === 'a' ? 'article' : item.kind === 'v' ? 'video' : 'image',
@@ -86,14 +86,22 @@ export async function saveItemToBoard(boardId: string, item: FeedItem) {
     ratio: item.ratio,
     source: item.source,
     createdAt: Date.now(),
-  });
+  };
+  batch.set(pinRef, pin);
 
   batch.update(doc(db, 'boards', boardId), {
     pinCount: increment(1),
     savedSrc: arrayUnion(item.id),
   });
 
-  await batch.commit();
+  try { await batch.commit(); } catch (e) {
+    // Database rules published before Wikipedia pictures were added refuse them: save the item without its picture.
+    if (!img?.startsWith('https://upload.wikimedia.org/') || (e as { code?: string }).code !== 'permission-denied') throw e;
+    const again = writeBatch(db);
+    again.set(pinRef, { ...pin, img: null });
+    again.update(doc(db, 'boards', boardId), { pinCount: increment(1), savedSrc: arrayUnion(item.id) });
+    await again.commit();
+  }
 
   // Notify Unsplash only after the photo has been successfully saved.
   trackDownload(item.dl);
