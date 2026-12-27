@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePrefs } from '../context/PrefsContext';
 import { FeedCard, useItemUI } from '../components/feed';
+import { FocusFeed } from '../components/FocusFeed';
 import { Masonry } from '../components/Masonry';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/Modal';
@@ -34,7 +35,7 @@ function blocks(items: FeedItem[]) {
 }
 
 /** Where the person was, so that coming back from another tab does not start over. Kept in memory only. */
-interface Memo { uid: string; view: 'foryou' | 'friends' | 'explore'; cat: 'All' | Category; q: string; count: number; y: number; version: number; at: number; key: string; ranked: FeedItem[] }
+interface Memo { uid: string; view: 'foryou' | 'friends' | 'explore'; cat: 'All' | Category; q: string; count: number; y: number; id?: string; version: number; at: number; key: string; ranked: FeedItem[] }
 let memo: Memo | null = null;
 const KEEP_MS = 30 * 60_000;
 
@@ -66,12 +67,8 @@ export function Feed() {
   const [custom, setCustom] = useState(false);
   const [grid, setGrid] = useState(() => { try { return localStorage.getItem('ys.feedlayout') === 'grid'; } catch { return false; } });
   const layout = (g: boolean) => { setGrid(g); try { localStorage.setItem('ys.feedlayout', g ? 'grid' : 'cards'); } catch { /* ignore */ } };
-  const flow = !grid && view !== 'explore';
-  // One scrolling system (the page itself), which settles gently on the next publication.
-  useEffect(() => {
-    document.documentElement.classList.toggle('snapfeed', flow);
-    return () => document.documentElement.classList.remove('snapfeed');
-  }, [flow]);
+  const focus = !grid && view !== 'explore'; // one publication per screen
+  const [searching, setSearching] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
 
   // Rank once per filter change so liking a post does not reshuffle the feed.
@@ -80,7 +77,8 @@ export function Feed() {
     if (!profile) return [];
     const key = [user?.uid, view, cat, q, interestsKey, profile.friends.length, prefs.premium, prefs.mute, version, asked, news.updated, news.items.length, posts.items.map(p => p.id).join()].join('|');
     if (memo?.key === key && Date.now() - memo.at < KEEP_MS) return memo.ranked; // same cards, same order, as when you left
-    const done = (l: FeedItem[]) => { memo = { uid: user?.uid ?? '', view, cat, q, version, count, y: memo?.key === key ? memo.y : 0, at: Date.now(), key, ranked: l }; return l; };
+    const same = memo?.view === view && memo.cat === cat && memo.q === q && memo.uid === user?.uid;
+    const done = (l: FeedItem[]) => { memo = { uid: user?.uid ?? '', view, cat, q, version, count, y: memo?.key === key ? memo.y : 0, id: same ? memo?.id : undefined, at: Date.now(), key, ranked: l }; return l; };
     const friendIds = profile.friends;
     const base = (view === 'friends' ? posts.items.filter(p => !!p.authorId && friendIds.includes(p.authorId)) : [...posts.items, ...news.items]).filter(i => !(i.authorId && profile.blocked.includes(i.authorId)));
     // Friends is a simple timeline; "For you" is ranked by the rules in lib/rank.ts.
@@ -140,15 +138,57 @@ export function Feed() {
     }), { threshold: 0.6 });
     document.querySelectorAll('.mc[data-id]').forEach(el => io.observe(el));
     return () => { io.disconnect(); timers.forEach(t => window.clearTimeout(t)); };
-  }, [user, view, list, count]);
+  }, [user, view, list, count, focus]);
 
   if (!profile) return null;
   const lead = grid && list.length > 3 && view === 'foryou' ? 1 : 0;
-  const shown = list.slice(lead, lead + count);
+  // The publication being looked at is always among those on the page, even after the order changes.
+  const kept = focus && memo?.id ? list.findIndex(i => i.id === memo!.id) : -1;
+  const shown = list.slice(lead, lead + Math.max(count, kept + 4));
   const card = (it: FeedItem, big?: boolean) => <FeedCard key={it.id} big={big} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />;
+  const note = (it: FeedItem, i: number) => view !== 'foryou' || !personal ? undefined
+    : i % 6 === 1 && profile.interests.includes(it.cat) ? t('You follow {cat}.', { cat: t(it.cat) })
+      : cat === 'All' && i % 6 === 5 && isSurprise(it, profile, readTaste(user?.uid ?? '')) ? t('A discovery outside your usual topics.') : undefined;
+
+  const tabs = <GlassTabs label={t("Feed view")} value={view} onChange={setView} options={[['foryou', 'For you'], ['friends', 'Friends'], ['explore', 'Explore']]} />;
+  const search = (
+    <div className="feedsearch">
+      <div className="search">
+        <span aria-hidden="true"><Icon name="search" size={18} /></span>
+        <input className="input" type="search" placeholder={t("Search the feed")} aria-label={t("Search the feed")} value={q} onChange={e => setQ(e.target.value)} />
+      </div>
+    </div>
+  );
+  const topics = <GlassTabs scroll label={t("Filter by category")} value={cat} onChange={setCat} options={(['All', ...CATS.filter(c => profile.interests.includes(c)), ...CATS.filter(c => !profile.interests.includes(c))] as const).map(c => [c, c] as const)} />;
+  const blocked = posts.error ? <p className="sub" role="alert" style={{ color: 'var(--danger)', marginTop: 10 }}>{posts.error === 'permission-denied' ? t("Community photos are blocked: publish the latest firestore.rules in Firebase (Firestore → Rules).") : t("Could not load the community photos.")}</p> : null;
+  const none = news.status === 'loading' && view !== 'friends' ? null
+    : view === 'friends' ? <State icon="users" title={t("Nothing from your friends yet")} text={t("Add friends in Social, and invite them to post.")}><button className="btn pri" onClick={() => go('social')}>{t("Find friends")}</button></State>
+      : news.status === 'error' && !q ? <State error icon="ban" title={t("Could not load the news")} text={t("Check your connection and try again.")}><button className="btn pri" onClick={news.reload}>{t("Try again")}</button></State>
+        : <State icon="search" title={t("Nothing here")} text={t("Try another topic or another search.")}>{(q || cat !== 'All') && <button className="btn" onClick={() => { setQ(''); setCat('All'); }}>{t("Show everything")}</button>}</State>;
+  const caughtUp = <State icon="check" title={t("You are all caught up")} text={t("New stories arrive throughout the day.")}><button className="btn" onClick={() => { setView('explore'); window.scrollTo({ top: 0 }); }}>{t("Explore the community")}</button></State>;
+  const filtered = cat !== 'All' || !!q;
 
   return (
     <>
+      {focus ? (
+        <>
+          <header className="focushead">
+            <h1 className="sr-only">{t("Feed")}</h1>
+            {tabs}
+            <button className={`tool ${filtered ? 'starred' : ''}`} aria-label={t("Search and topics")} onClick={() => setSearching(true)}><Icon name="search" /></button>
+            <button className="tool pri" aria-label={t("Post a photo")} onClick={() => setPosting(true)}><Icon name="plus" /></button>
+          </header>
+          {filtered && <button className="chip filterchip" onClick={() => { setQ(''); setCat('All'); }} aria-label={t("Show everything")}>{[cat !== 'All' ? t(cat) : '', q].filter(Boolean).join(' · ')} <Icon name="x" size={14} /></button>}
+          {blocked}
+          <FocusFeed
+            key={filters} items={shown} startId={memo?.id}
+            onAt={(i, id) => { if (memo) { memo.id = id; memo.at = Date.now(); } if (i >= shown.length - 3 && shown.length < list.length) setCount(shown.length + 12); }}
+            render={(it, i, near) => <FeedCard full near={near} note={note(it, i)} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />}
+            tail={list.length === 0 ? none ?? <div className="sk loading" role="status" aria-label={t("Loading")} />
+              : shown.length < list.length ? <p className="sub">{t("Loading more…")}</p> : caughtUp}
+          />
+        </>
+      ) : <>
       <header className="largehd">
         <h1>{t("Feed")}</h1>
         <div className="row" style={{ gap: 8 }}>
@@ -156,34 +196,29 @@ export function Feed() {
           <button className="tool pri" aria-label={t("Post a photo")} onClick={() => setPosting(true)}><Icon name="plus" /></button>
         </div>
       </header>
-      <div className="views"><GlassTabs label={t("Feed view")} value={view} onChange={setView} options={[['foryou', 'For you'], ['friends', 'Friends'], ['explore', 'Explore']]} /></div>
+      <div className="views">{tabs}</div>
       {view === 'explore' ? <Explore ui={ui} /> : <>
-      <div className="feedsearch">
-        <div className="search">
-          <span aria-hidden="true"><Icon name="search" size={18} /></span>
-          <input className="input" type="search" placeholder={t("Search the feed")} aria-label={t("Search the feed")} value={q} onChange={e => setQ(e.target.value)} />
-        </div>
-      </div>
-      <GlassTabs scroll label={t("Filter by category")} value={cat} onChange={setCat} options={(['All', ...CATS.filter(c => profile.interests.includes(c)), ...CATS.filter(c => !profile.interests.includes(c))] as const).map(c => [c, c] as const)} />
-      {posts.error && <p className="sub" role="alert" style={{ color: 'var(--danger)', marginTop: 10 }}>{posts.error === 'permission-denied' ? t("Community photos are blocked: publish the latest firestore.rules in Firebase (Firestore → Rules).") : t("Could not load the community photos.")}</p>}
+      {search}
+      {topics}
+      {blocked}
       <div style={{ height: 14 }} />
       {list.length === 0 && news.status === 'loading' && view !== 'friends' && <SkeletonCards />}
       {lead === 1 && <div className="masonry lead">{card(list[0], true)}</div>}
-      {flow ? (
-        <div className="flow">{shown.map((it, i) => <FeedCard key={it.id} full note={view !== 'foryou' || !personal ? undefined
-            : i % 6 === 1 && profile.interests.includes(it.cat) ? t('You follow {cat}.', { cat: t(it.cat) })
-            : cat === 'All' && i % 6 === 5 && isSurprise(it, profile, readTaste(user?.uid ?? '')) ? t('A discovery outside your usual topics.') : undefined} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />)}</div>
-      ) : blocks(shown).map(b => (b.wide ? <div className="wide" key={b.items[0].id}>{card(b.items[0], true)}</div> : <Masonry key={b.items[0].id} items={b.items} render={it => card(it)} />))}
-      {list.length === 0 ? (
-        news.status === 'loading' && view !== 'friends' ? null
-          : view === 'friends' ? <State icon="users" title={t("Nothing from your friends yet")} text={t("Add friends in Social, and invite them to post.")}><button className="btn pri" onClick={() => go('social')}>{t("Find friends")}</button></State>
-            : news.status === 'error' && !q ? <State error icon="ban" title={t("Could not load the news")} text={t("Check your connection and try again.")}><button className="btn pri" onClick={news.reload}>{t("Try again")}</button></State>
-              : <State icon="search" title={t("Nothing here")} text={t("Try another topic or another search.")}>{(q || cat !== 'All') && <button className="btn" onClick={() => { setQ(''); setCat('All'); }}>{t("Show everything")}</button>}</State>
-      ) : count + lead < list.length ? <div className="sentinel" ref={sentinel}>{t("Loading more…")}</div> : (
-        <State icon="check" title={t("You are all caught up")} text={t("New stories arrive throughout the day.")}><button className="btn" onClick={() => { setView('explore'); window.scrollTo({ top: 0 }); }}>{t("Explore the community")}</button></State>
-      )}
+      {blocks(shown).map(b => (b.wide ? <div className="wide" key={b.items[0].id}>{card(b.items[0], true)}</div> : <Masonry key={b.items[0].id} items={b.items} render={it => card(it)} />))}
+      {list.length === 0 ? none : count + lead < list.length ? <div className="sentinel" ref={sentinel}>{t("Loading more…")}</div> : caughtUp}
+      </>}
       </>}
 
+      {searching && (
+        <Modal title={t("Search and topics")} onClose={() => setSearching(false)}>
+          <div style={{ marginTop: 12 }}>{search}</div>
+          {topics}
+          <div className="row between wrap" style={{ marginTop: 18 }}>
+            <button className="btn" onClick={() => { setSearching(false); setCustom(true); }}><Icon name="sliders" size={16} />{" "}{t("Customize your Feed")}</button>
+            <button className="btn pri" onClick={() => setSearching(false)}>{t("Done")}</button>
+          </div>
+        </Modal>
+      )}
       {custom && (
         <Modal title={t("Customize your Feed")} subtitle={t('Follow topics you care about. Your Feed adapts to what you follow, like and hide.')} onClose={() => setCustom(false)}>
           <div className="chips" style={{ flexWrap: 'wrap', marginTop: 14 }}>

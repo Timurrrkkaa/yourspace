@@ -845,6 +845,10 @@ export const DICT: Record<string, [string, string]> = {
   // Editorial Feed
   'A discovery outside your usual topics.': ['Une découverte en dehors de tes sujets habituels.', 'Находка за пределами твоих обычных тем.'],
   'In a board': ['Enregistré', 'Сохранено'],
+  'Publications': ['Publications', 'Публикации'],
+  'Previous publication': ['Publication précédente', 'Предыдущая публикация'],
+  'Next publication': ['Publication suivante', 'Следующая публикация'],
+  'Search and topics': ['Recherche et thèmes', 'Поиск и темы'],
 };
 
 /** French: [one, other]. Russian: [one, few, many]. */
