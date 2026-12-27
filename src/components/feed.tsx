@@ -1,5 +1,6 @@
 import { PhotoViewer } from './PhotoViewer';
-import { useState, type ReactNode, useEffect, useRef } from 'react';
+import { useState, type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import { roleOf } from '../lib/editorial';
 import { errMsg } from '../lib/errors';
 import { art } from '../lib/art';
 import { hash } from '../lib/hash';
@@ -55,12 +56,12 @@ interface CardProps {
   onMore?: () => void;
   big?: boolean; // a full-width card
   full?: boolean; // the one-publication-per-screen layout
-  explain?: boolean; // say why it is here
+  note?: string;     // one line saying why it is here
 }
 
 const EYEBROW = { know: 'Did you know', place: 'Places & culture', idea: 'Ideas' } as const;
 
-export function FeedCard({ item, onOpen, onSave, onShare, onMore, big, full, explain }: CardProps) {
+export function FeedCard({ item, onOpen, onSave, onShare, onMore, big, full, note }: CardProps) {
   const [expanded, setExpanded] = useState(false);
   const { user, profile, toggleLike } = useAuth();
   const save = useSave();
@@ -86,8 +87,9 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore, big, full, exp
   const words = item.kind === 'a' && !item.img;       // a story without a picture is shown as text, not with a drawn one
   const read = !!full && item.kind === 'a';           // in the full layout every story shows its text
   return (
-    <article className={`mc ${big ? 'big' : ''} ${words ? 'words' : ''} ${full ? (read ? 'pub read' : 'pub look') : ''}`} data-id={item.id}>
-      {explain && <p className="whyline">{t('You follow {cat}.', { cat: t(item.cat) })}</p>}
+    <article className={`mc ${big ? 'big' : ''} ${words ? 'words' : ''} ${full ? (read ? `pub read ${roleOf(item)}` : 'pub look') : ''}`} data-id={item.id}
+      style={full ? { '--ratio': item.ratio } as CSSProperties : undefined}>
+      {note && <p className="whyline">{note}</p>}
       {words && !read ? (
         <button className="story" onClick={onOpen}>
           <span className="eyebrow">{t(item.cat)}</span>
@@ -121,7 +123,9 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore, big, full, exp
       )}
       <div className="acts">
         <button className={`ib heart ${liked ? 'on' : ''}`} aria-pressed={liked} aria-label={t("Like")} onClick={() => { if (!liked) learn(user?.uid, 'like', item); save(toggleLike(item)); }}><Icon name="heart" /></button>
-        <button className={`ib ${saved ? 'on' : ''}`} aria-label={saved ? t("Saved. Change boards") : t("Save")} title={t("Save")} onClick={onSave}><Icon name="bookmark" /></button>
+        {full ? (
+          <button className={`savebtn ${saved ? 'on' : ''}`} aria-label={saved ? t("Saved. Change boards") : t("Save to board")} onClick={onSave}><Icon name={saved ? 'check' : 'bookmark'} size={18} />{saved ? t("In a board") : t("Save")}</button>
+        ) : <button className={`ib ${saved ? 'on' : ''}`} aria-label={saved ? t("Saved. Change boards") : t("Save")} title={t("Save")} onClick={onSave}><Icon name="bookmark" /></button>}
         <button className="ib" aria-label={t("Share")} onClick={onShare}><Icon name="share" /></button>
         {full && item.community && <button className="ib" aria-label={t("Comments")} onClick={onOpen}><Icon name="msg" /></button>}
         {onMore && <button className="ib" style={{ marginLeft: 'auto' }} aria-label={t("More options")} onClick={onMore}><Icon name="more" /></button>}

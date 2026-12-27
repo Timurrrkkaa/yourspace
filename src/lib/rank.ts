@@ -1,3 +1,4 @@
+import { RELATED, sequence } from './editorial';
 import { hash } from './hash';
 import type { Category, FeedItem, UserDoc } from '../types';
 
@@ -46,9 +47,6 @@ export const restoreTaste = (uid: string, raw: string) => { try { localStorage.s
 /** Goes up when the person asks for more or less of something, so the next visit to the Feed chooses again. */
 export let asked = 0;
 
-/** The mix aimed at, out of ten cards: about six pictures and four things to read. */
-export const MIX = { pictures: 6, reading: 4 };
-
 export function learn(uid: string | undefined, signal: Signal, item: FeedItem) {
   if (signal === 'more' || signal === 'less') asked++;
   if (!uid || !personalisationOn()) return;
@@ -82,64 +80,28 @@ export function rankFeed(items: FeedItem[], profile: UserDoc, taste: Taste, disc
       + 2.5 * Math.exp(-ageHours(i) / 36)                          // fresh stories first
       + (i.community ? 2 : 0) + (i.authorId && profile.friends.includes(i.authorId) ? 2 : 0)
       + (i.kind === 'i' && !i.community ? 1 : 0)
+      - (i.kind === 'a' && !i.summary ? 0.8 : 0)                   // a headline alone says less
       - Math.min(i.kind === 'i' ? 6 : 3, (taste.seen[i.id] ?? 0) * (i.kind === 'i' ? 4 : 1.5)) // already looked at (a photo once is enough)
       + (hash(i.id + day) % 100) / 90;                             // a slightly different mix every day
-    return { i, s, followed };
-  }).sort((a, b) => b.s - a.s);
+    return { item: i, score: s };
+  }).sort((a, b) => b.score - a.score);
 
-  // Mix: the best card that does not look like the ones just before it. No fixed ratio of photos and articles.
-  const related = new Set(profile.interests.flatMap(c => RELATED[c] ?? []).filter(c => !profile.interests.includes(c)));
-  const pool = [...scored];
-  const out: FeedItem[] = [];
-  while (pool.length) {
-    const prev = out[out.length - 1];
-    const recent = out.slice(-8);
-    const explore = discovery && out.length % 6 === 5;
-    const cost = (x: (typeof pool)[number]) => {
-      const i = x.i;
-      let c = 0;
-      if (prev && i.cat === prev.cat) c += 100;                                   // never the same topic twice in a row
-      if (out.slice(-4).filter(o => o.cat === i.cat).length >= 2) c += 3;
-      if (recent.some(o => o.source === i.source && isPhoto(i))) c += 4;          // one photographer at a time
-      if (prev && i.source === prev.source) c += 3;                               // not the same publisher back to back
-      if (out.slice(-5).filter(o => o.source === i.source).length >= 2) c += 2;   // nor filling a whole screen
-      if (i.look && out.slice(-6).some(o => o.look === i.look)) c += 2;           // and one look
-      const run = out.slice(-2);
-      if (run.length === 2 && run.every(o => isPhoto(o) === isPhoto(i))) c += 1.5; // let formats take turns, loosely
-      const same = out.slice(-9).filter(o => isPhoto(o) === isPhoto(i)).length;
-      if (same >= (isPhoto(i) ? MIX.pictures : MIX.reading)) c += 2.5;             // keep the editorial mix
-      if (i.format && prev?.format === i.format) c += 1.5;                        // facts, places and ideas take turns
-      if (prev && isPhoto(i) && isPhoto(prev) && near(i.color, prev.color)) c += 1;
-      if (explore) c += x.followed || (taste.cats[i.cat] ?? 0) < 0 ? 50 : related.has(i.cat) ? -2 : 0;
-      return c;
-    };
-    let at = 0, best = -Infinity;
-    for (let k = 0; k < pool.length && k < 60; k++) { // the pool is sorted: looking further only finds weaker cards
-      const v = pool[k].s - cost(pool[k]);
-      if (v > best) { best = v; at = k; }
-    }
-    // Everything near the top is the same topic: look further for another one.
-    if (prev && pool[at].i.cat === prev.cat) { const other = pool.findIndex(x => x.i.cat !== prev.cat); if (other >= 0) at = other; }
-    out.push(pool.splice(at, 1)[0].i);
-  }
-  return out;
+  // Relevance is settled; the editorial layer now decides the order.
+  return sequence(scored, {
+    follows: c => profile.interests.includes(c),
+    dislikes: c => disliked(c, profile, taste),
+    interests: profile.interests,
+    surprise: discovery,
+  });
 }
 
-const isPhoto = (i: FeedItem) => i.kind === 'i';
-function near(a?: string, b?: string) {
-  if (!a || !b) return false;
-  const rgb = (h: string) => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16));
-  const x = rgb(a), y = rgb(b);
-  return Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) + Math.abs(x[2] - y[2]) < 48;
-}
+const disliked = (cat: Category, profile: UserDoc, taste: Taste) => (profile.catAdj[cat] ?? 0) < 0 || (taste.cats[cat] ?? 0) < 0;
 
-/** Topics that sit close to each other: discovery starts next door to what you already follow. */
-const RELATED: Partial<Record<Category, Category[]>> = {
-  Travel: ['Photography', 'Culture'], Culture: ['Photography', 'Travel', 'Education'], Photography: ['Travel', 'Culture'],
-  Technology: ['Business', 'Education'], Business: ['Technology', 'Motivation'], Sports: ['Motivation', 'Lifestyle'],
-  Motivation: ['Personal development', 'Sports'], 'Personal development': ['Motivation', 'Lifestyle', 'Education'],
-  Lifestyle: ['Travel', 'Personal development'], Education: ['Culture', 'Technology'],
-};
+/** Truly outside what this person usually looks at: only then may the Feed say so. */
+export function isSurprise(item: FeedItem, profile: UserDoc, taste: Taste): boolean {
+  return personalisationOn() && profile.interests.length > 0 && !profile.interests.includes(item.cat)
+    && !item.community && (taste.cats[item.cat] ?? 0) <= 0.5 && (profile.catAdj[item.cat] ?? 0) === 0 && (taste.cats[item.cat] ?? 0) >= 0;
+}
 
 /** A plain-language answer to "Why am I seeing this?". */
 export function whyShown(item: FeedItem, profile: UserDoc, taste: Taste): string {

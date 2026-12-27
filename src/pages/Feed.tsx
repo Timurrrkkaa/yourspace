@@ -15,7 +15,7 @@ import { State } from '../components/States';
 import { uniqueStories } from '../lib/dedupe';
 import { go } from '../lib/router';
 import { Explore } from '../components/Explore';
-import { asked, forgetTaste, markSeen, personalisationOn, rankFeed, readTaste, setPersonalisation } from '../lib/rank';
+import { asked, forgetTaste, isSurprise, markSeen, personalisationOn, rankFeed, readTaste, setPersonalisation } from '../lib/rank';
 import { useToast } from '../context/ToastContext';
 import type { Category, FeedItem } from '../types';
 import { t } from '../lib/i18n';
@@ -170,7 +170,9 @@ export function Feed() {
       {list.length === 0 && news.status === 'loading' && view !== 'friends' && <SkeletonCards />}
       {lead === 1 && <div className="masonry lead">{card(list[0], true)}</div>}
       {flow ? (
-        <div className="flow">{shown.map((it, i) => <FeedCard key={it.id} full explain={view === 'foryou' && personal && i % 6 === 1 && profile.interests.includes(it.cat)} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />)}</div>
+        <div className="flow">{shown.map((it, i) => <FeedCard key={it.id} full note={view !== 'foryou' || !personal ? undefined
+            : i % 6 === 1 && profile.interests.includes(it.cat) ? t('You follow {cat}.', { cat: t(it.cat) })
+            : cat === 'All' && i % 6 === 5 && isSurprise(it, profile, readTaste(user?.uid ?? '')) ? t('A discovery outside your usual topics.') : undefined} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />)}</div>
       ) : blocks(shown).map(b => (b.wide ? <div className="wide" key={b.items[0].id}>{card(b.items[0], true)}</div> : <Masonry key={b.items[0].id} items={b.items} render={it => card(it)} />))}
       {list.length === 0 ? (
         news.status === 'loading' && view !== 'friends' ? null

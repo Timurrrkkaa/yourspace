@@ -645,3 +645,19 @@ h1,.page h2{font-family:var(--brandfont);letter-spacing:-.03em}
 @media(max-width:560px){.flow .pub .acts [aria-label=Share]{display:inline-flex}}
 /* The top of the page is a resting place too, so the header and filters stay reachable. */
 html.snapfeed .largehd{scroll-snap-align:start;scroll-margin-top:140px}
+
+/* ---------- editorial rhythm: each kind of card has its own shape, one typography and one action row ---------- */
+.flow .pub{container-type:inline-size}
+/* a photo keeps its own proportions (within limits), so two in a row do not look like the same template */
+.pub.look .im{height:clamp(320px,calc(var(--ratio,1.2) * 90vw),calc(100svh - 250px));height:clamp(320px,calc(var(--ratio,1.2) * 100cqw),max(320px,calc(100svh - 250px)))}
+.pub.read.news .ttl{font-family:var(--brandfont);font-size:calc(var(--t-title) * 1.12);line-height:1.2}
+.pub.read.news .eyebrow{padding-bottom:8px;border-bottom:2px solid var(--tx);align-self:stretch}
+.pub.read.knowledge{border-left:3px solid var(--ac)}
+.pub.read.world .im{height:clamp(280px,52svh,520px)}
+.pub.read.world .ttl{font-family:var(--brandfont)}
+.savebtn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;margin:0 4px;border-radius:999px;border:1px solid var(--line);background:var(--s2);color:var(--tx);font:600 var(--t-meta)/1 var(--font);cursor:pointer}
+.savebtn.on{color:var(--ac);border-color:var(--ac)}
+@media(pointer:coarse){.savebtn{min-height:44px}}
+.savebtn{white-space:nowrap;flex:none}
+.flow .pub .acts{flex-wrap:wrap}
+@media(max-width:360px){.savebtn{padding:0 10px;margin:0}.pub.read .acts{margin-left:-10px}}

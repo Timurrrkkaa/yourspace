@@ -842,6 +842,9 @@ export const DICT: Record<string, [string, string]> = {
   'Layout': ['Affichage', 'Вид ленты'],
   'One at a time': ['Une à une', 'По одной'],
   'Grid': ['Grille', 'Сетка'],
+  // Editorial Feed
+  'A discovery outside your usual topics.': ['Une découverte en dehors de tes sujets habituels.', 'Находка за пределами твоих обычных тем.'],
+  'In a board': ['Enregistré', 'Сохранено'],
 };
 
 /** French: [one, other]. Russian: [one, few, many]. */
