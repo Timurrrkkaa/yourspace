@@ -109,7 +109,7 @@ function PersonModal({ p, isFriend, onToggle, onMessage, onBlock, onClose }: { p
 export function Social() {
   const { user, profile, patch } = useAuth();
   const toast = useToast();
-  const [tab, setTab] = useState<'friends' | 'discover' | 'messages'>('friends');
+  const [tab, setTab] = useState<'friends' | 'discover' | 'messages'>(() => (profile?.friends.length ? 'messages' : 'friends'));
   const [q, setQ] = useState('');
   const [view, setView] = useState<Person | null>(null);
   const [chatWith, setChatWith] = useState<string | null>(null);
@@ -160,7 +160,7 @@ export function Social() {
     );
   };
 
-  const tabs = [['friends', t('Friends ({n})', { n: friendIds.length })], ['discover', 'Discover'], ['messages', unreadCount ? t('Messages ({n})', { n: unreadCount }) : 'Messages']] as const;
+  const tabs = [['messages', unreadCount ? t('Messages ({n})', { n: unreadCount }) : 'Messages'], ['friends', t('Friends ({n})', { n: friendIds.length })], ['discover', 'Discover']] as const;
   const list = (tab === 'friends' ? friends : discover).filter(match);
 
   return (

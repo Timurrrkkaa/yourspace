@@ -183,7 +183,7 @@ export function Feed() {
           <FocusFeed
             key={filters} items={shown} startId={memo?.id}
             onAt={(i, id) => { if (memo) { memo.id = id; memo.at = Date.now(); } if (i >= shown.length - 3 && shown.length < list.length) setCount(shown.length + 12); }}
-            render={(it, i, near) => <FeedCard full near={near} note={note(it, i)} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onMore={() => ui.more(it)} />}
+            render={(it, i, near) => <FeedCard full near={near} note={note(it, i)} item={it} onOpen={() => ui.open(it)} onSave={() => ui.save(it)} onShare={() => ui.share(it)} onSend={() => ui.send(it)} onMore={() => ui.more(it)} />}
             tail={list.length === 0 ? none ?? <div className="sk loading" role="status" aria-label={t("Loading")} />
               : shown.length < list.length ? <p className="sub">{t("Loading more…")}</p> : caughtUp}
           />

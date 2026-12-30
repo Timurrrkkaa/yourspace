@@ -54,6 +54,7 @@ interface CardProps {
   onSave: () => void;
   onShare: () => void;
   onMore?: () => void;
+  onSend?: () => void; // send to a friend inside YourSpace
   big?: boolean; // a full-width card
   full?: boolean; // the one-publication-per-screen layout
   note?: string;     // one line saying why it is here
@@ -62,7 +63,7 @@ interface CardProps {
 
 const EYEBROW = { know: 'Did you know', place: 'Places & culture', idea: 'Ideas' } as const;
 
-export function FeedCard({ item, onOpen, onSave, onShare, onMore, big, full, note, near }: CardProps) {
+export function FeedCard({ item, onOpen, onSave, onShare, onMore, onSend, big, full, note, near }: CardProps) {
   const { user, profile, toggleLike } = useAuth();
   const save = useSave();
   const { boards } = useBoards();
@@ -101,7 +102,8 @@ export function FeedCard({ item, onOpen, onSave, onShare, onMore, big, full, not
       {full ? (
         <button className={`savebtn ${saved ? 'on' : ''}`} aria-label={saved ? t("Saved. Change boards") : t("Save to board")} onClick={onSave}><Icon name={saved ? 'check' : 'bookmark'} size={18} />{saved ? t("In a board") : t("Save")}</button>
       ) : <button className={`ib ${saved ? 'on' : ''}`} aria-label={saved ? t("Saved. Change boards") : t("Save")} title={t("Save")} onClick={onSave}><Icon name="bookmark" /></button>}
-      <button className="ib" aria-label={t("Share")} onClick={onShare}><Icon name="share" /></button>
+      {onSend && <button className="ib" aria-label={t("Send to a friend")} title={t("Send to a friend")} onClick={onSend}><Icon name="send" /></button>}
+      <button className="ib" aria-label={t("Share")} title={t("Share")} onClick={onShare}><Icon name="share" /></button>
       {full && item.community && <button className="ib" aria-label={t("Comments")} onClick={onOpen}><Icon name="msg" /></button>}
       {onMore && <button className="ib" style={{ marginLeft: 'auto' }} aria-label={t("More options")} onClick={onMore}><Icon name="more" /></button>}
     </div>
@@ -281,7 +283,7 @@ export function exploreTopic(cat: string) {
 
 /** Shared open / save / more / share flows for feed items. Render `modals` once in the page. */
 export function useItemUI() {
-  const [view, setView] = useState<{ kind: 'open' | 'save' | 'more'; item: FeedItem } | null>(null);
+  const [view, setView] = useState<{ kind: 'open' | 'save' | 'more' | 'send'; item: FeedItem } | null>(null);
   const toast = useToast();
   const { user } = useAuth();
   const close = () => setView(null);
@@ -299,11 +301,13 @@ export function useItemUI() {
   if (view?.kind === 'open') modals = <ItemModal item={view.item} onClose={close} onSave={() => setView({ kind: 'save', item: view.item })} onShare={() => share(view.item)} />;
   if (view?.kind === 'save') modals = <SaveSheet item={view.item} onClose={close} />;
   if (view?.kind === 'more') modals = <MoreSheet item={view.item} onClose={close} />;
+  if (view?.kind === 'send') modals = <SendToFriend item={view.item} onClose={close} />;
 
   return {
     open: (item: FeedItem) => { learn(user?.uid, 'open', item); setView({ kind: 'open', item }); },
     save: (item: FeedItem) => setView({ kind: 'save', item }),
     more: (item: FeedItem) => setView({ kind: 'more', item }),
+    send: (item: FeedItem) => setView({ kind: 'send', item }),
     share,
     modals,
   };

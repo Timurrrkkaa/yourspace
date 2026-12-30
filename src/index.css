@@ -703,3 +703,8 @@ html.focusfeed .page{flex:1;min-height:0;display:flex;flex-direction:column}
 .slide .pub.read .body>.txt{flex:0 1 auto}
 @container (max-height:600px){.slide .pub.read.noimg .ttl{font-size:var(--t-title);-webkit-line-clamp:4}}
 @container (max-height:320px){.slide .pub.read .ttl{-webkit-line-clamp:2}}
+/* five or six actions must stay on one line, down to the smallest phones */
+.slide .pub .acts{flex-wrap:nowrap}
+.slide .pub .acts .ib{flex:0 1 44px;min-width:34px;padding:0}
+.slide .pub .savebtn{margin:0 2px}
+@container (max-width:340px){.slide .pub .savebtn{font-size:0;gap:0;padding:0 11px;min-width:44px;justify-content:center}}
